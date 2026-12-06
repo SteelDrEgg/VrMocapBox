@@ -1,0 +1,307 @@
+{
+  "sources": [
+    {
+      "id": "in",
+      "kind": "vmc",
+      "name": "VMC \u8F93\u5165",
+      "settings": {
+        "port": 39540
+      }
+    }
+  ],
+  "outputs": [
+    {
+      "id": "out",
+      "kind": "vmc",
+      "name": "VMC \u8F93\u51FA",
+      "settings": {
+        "host": "127.0.0.1",
+        "port": 39539,
+        "rateHz": 60
+      }
+    }
+  ],
+  "routes": [
+    {
+      "outputId": "out",
+      "path": "Root",
+      "sourceId": "in"
+    },
+    {
+      "outputId": "out",
+      "path": "Body/Hips",
+      "sourceId": "in"
+    },
+    {
+      "outputId": "out",
+      "path": "Body/Spine",
+      "sourceId": "in"
+    },
+    {
+      "outputId": "out",
+      "path": "Body/Chest",
+      "sourceId": "in"
+    },
+    {
+      "outputId": "out",
+      "path": "Body/UpperChest",
+      "sourceId": "in"
+    },
+    {
+      "outputId": "out",
+      "path": "Body/Neck",
+      "sourceId": "in"
+    },
+    {
+      "outputId": "out",
+      "path": "Body/Head",
+      "sourceId": "in"
+    },
+    {
+      "outputId": "out",
+      "path": "Body/LeftEye",
+      "sourceId": "in"
+    },
+    {
+      "outputId": "out",
+      "path": "Body/RightEye",
+      "sourceId": "in"
+    },
+    {
+      "outputId": "out",
+      "path": "Body/Jaw",
+      "sourceId": "in"
+    },
+    {
+      "outputId": "out",
+      "path": "Body/LeftShoulder",
+      "sourceId": "in"
+    },
+    {
+      "outputId": "out",
+      "path": "Body/LeftUpperArm",
+      "sourceId": "in"
+    },
+    {
+      "outputId": "out",
+      "path": "Body/LeftLowerArm",
+      "sourceId": "in"
+    },
+    {
+      "outputId": "out",
+      "path": "Body/LeftHand",
+      "sourceId": "in"
+    },
+    {
+      "outputId": "out",
+      "path": "Body/LeftThumbProximal",
+      "sourceId": "in"
+    },
+    {
+      "outputId": "out",
+      "path": "Body/LeftThumbIntermediate",
+      "sourceId": "in"
+    },
+    {
+      "outputId": "out",
+      "path": "Body/LeftThumbDistal",
+      "sourceId": "in"
+    },
+    {
+      "outputId": "out",
+      "path": "Body/LeftIndexProximal",
+      "sourceId": "in"
+    },
+    {
+      "outputId": "out",
+      "path": "Body/LeftIndexIntermediate",
+      "sourceId": "in"
+    },
+    {
+      "outputId": "out",
+      "path": "Body/LeftIndexDistal",
+      "sourceId": "in"
+    },
+    {
+      "outputId": "out",
+      "path": "Body/LeftMiddleProximal",
+      "sourceId": "in"
+    },
+    {
+      "outputId": "out",
+      "path": "Body/LeftMiddleIntermediate",
+      "sourceId": "in"
+    },
+    {
+      "outputId": "out",
+      "path": "Body/LeftMiddleDistal",
+      "sourceId": "in"
+    },
+    {
+      "outputId": "out",
+      "path": "Body/LeftRingProximal",
+      "sourceId": "in"
+    },
+    {
+      "outputId": "out",
+      "path": "Body/LeftRingIntermediate",
+      "sourceId": "in"
+    },
+    {
+      "outputId": "out",
+      "path": "Body/LeftRingDistal",
+      "sourceId": "in"
+    },
+    {
+      "outputId": "out",
+      "path": "Body/LeftLittleProximal",
+      "sourceId": "in"
+    },
+    {
+      "outputId": "out",
+      "path": "Body/LeftLittleIntermediate",
+      "sourceId": "in"
+    },
+    {
+      "outputId": "out",
+      "path": "Body/LeftLittleDistal",
+      "sourceId": "in"
+    },
+    {
+      "outputId": "out",
+      "path": "Body/LeftUpperLeg",
+      "sourceId": "in"
+    },
+    {
+      "outputId": "out",
+      "path": "Body/LeftLowerLeg",
+      "sourceId": "in"
+    },
+    {
+      "outputId": "out",
+      "path": "Body/LeftFoot",
+      "sourceId": "in"
+    },
+    {
+      "outputId": "out",
+      "path": "Body/LeftToes",
+      "sourceId": "in"
+    },
+    {
+      "outputId": "out",
+      "path": "Body/RightShoulder",
+      "sourceId": "in"
+    },
+    {
+      "outputId": "out",
+      "path": "Body/RightUpperArm",
+      "sourceId": "in"
+    },
+    {
+      "outputId": "out",
+      "path": "Body/RightLowerArm",
+      "sourceId": "in"
+    },
+    {
+      "outputId": "out",
+      "path": "Body/RightHand",
+      "sourceId": "in"
+    },
+    {
+      "outputId": "out",
+      "path": "Body/RightThumbProximal",
+      "sourceId": "in"
+    },
+    {
+      "outputId": "out",
+      "path": "Body/RightThumbIntermediate",
+      "sourceId": "in"
+    },
+    {
+      "outputId": "out",
+      "path": "Body/RightThumbDistal",
+      "sourceId": "in"
+    },
+    {
+      "outputId": "out",
+      "path": "Body/RightIndexProximal",
+      "sourceId": "in"
+    },
+    {
+      "outputId": "out",
+      "path": "Body/RightIndexIntermediate",
+      "sourceId": "in"
+    },
+    {
+      "outputId": "out",
+      "path": "Body/RightIndexDistal",
+      "sourceId": "in"
+    },
+    {
+      "outputId": "out",
+      "path": "Body/RightMiddleProximal",
+      "sourceId": "in"
+    },
+    {
+      "outputId": "out",
+      "path": "Body/RightMiddleIntermediate",
+      "sourceId": "in"
+    },
+    {
+      "outputId": "out",
+      "path": "Body/RightMiddleDistal",
+      "sourceId": "in"
+    },
+    {
+      "outputId": "out",
+      "path": "Body/RightRingProximal",
+      "sourceId": "in"
+    },
+    {
+      "outputId": "out",
+      "path": "Body/RightRingIntermediate",
+      "sourceId": "in"
+    },
+    {
+      "outputId": "out",
+      "path": "Body/RightRingDistal",
+      "sourceId": "in"
+    },
+    {
+      "outputId": "out",
+      "path": "Body/RightLittleProximal",
+      "sourceId": "in"
+    },
+    {
+      "outputId": "out",
+      "path": "Body/RightLittleIntermediate",
+      "sourceId": "in"
+    },
+    {
+      "outputId": "out",
+      "path": "Body/RightLittleDistal",
+      "sourceId": "in"
+    },
+    {
+      "outputId": "out",
+      "path": "Body/RightUpperLeg",
+      "sourceId": "in"
+    },
+    {
+      "outputId": "out",
+      "path": "Body/RightLowerLeg",
+      "sourceId": "in"
+    },
+    {
+      "outputId": "out",
+      "path": "Body/RightFoot",
+      "sourceId": "in"
+    },
+    {
+      "outputId": "out",
+      "path": "Body/RightToes",
+      "sourceId": "in"
+    }
+  ],
+  "channelTimeoutSeconds": 1
+}

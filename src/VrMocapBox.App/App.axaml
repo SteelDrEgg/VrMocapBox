@@ -1,0 +1,81 @@
+<Application xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="VrMocapBox.App.App"
+             RequestedThemeVariant="Default">
+  <Application.Resources>
+    <ResourceDictionary>
+      <!-- Colors live here (per theme variant); views only use DynamicResource. Badge colors come from the endpoint UI modules. -->
+      <ResourceDictionary.ThemeDictionaries>
+        <ResourceDictionary x:Key="Light">
+          <SolidColorBrush x:Key="AppWindowBackgroundBrush" Color="#EEF0F3" />
+          <SolidColorBrush x:Key="AppPanelBrush" Color="#FFFFFF" />
+          <SolidColorBrush x:Key="AppPanelHeaderBrush" Color="#E3E7EC" />
+          <SolidColorBrush x:Key="AppPanelBorderBrush" Color="#D8DCE2" />
+          <SolidColorBrush x:Key="AppCardHoverBrush" Color="#EEF1F5" />
+          <SolidColorBrush x:Key="AppCardSelectedBrush" Color="#D2E2FA" />
+          <SolidColorBrush x:Key="AppNavSelectedBrush" Color="#DCE5F2" />
+          <SolidColorBrush x:Key="AppInsetBrush" Color="#F0F2F5" />
+          <SolidColorBrush x:Key="AppGripBrush" Color="#B4BAC3" />
+          <SolidColorBrush x:Key="AppBadgeNeutralBrush" Color="#E1E5EA" />
+          <SolidColorBrush x:Key="AppBadgeTextBrush" Color="#3A4048" />
+          <SolidColorBrush x:Key="AppDimBrush" Color="#5F6670" />
+          <SolidColorBrush x:Key="AppHoverBrush" Color="#14000000" />
+          <SolidColorBrush x:Key="AppErrorBrush" Color="#C0392B" />
+          <SolidColorBrush x:Key="AppWarnBackgroundBrush" Color="#33FFB300" />
+          <SolidColorBrush x:Key="AppWarnBorderBrush" Color="#D99200" />
+          <SolidColorBrush x:Key="ExpanderHeaderBackground" Color="#F0F2F5" />
+          <SolidColorBrush x:Key="ExpanderContentBackground" Color="#F0F2F5" />
+        </ResourceDictionary>
+        <ResourceDictionary x:Key="Dark">
+          <SolidColorBrush x:Key="AppWindowBackgroundBrush" Color="#17191C" />
+          <SolidColorBrush x:Key="AppPanelBrush" Color="#23262A" />
+          <SolidColorBrush x:Key="AppPanelHeaderBrush" Color="#2D3136" />
+          <SolidColorBrush x:Key="AppPanelBorderBrush" Color="#33373D" />
+          <SolidColorBrush x:Key="AppCardHoverBrush" Color="#2C3035" />
+          <SolidColorBrush x:Key="AppCardSelectedBrush" Color="#2E4A78" />
+          <SolidColorBrush x:Key="AppNavSelectedBrush" Color="#38414E" />
+          <SolidColorBrush x:Key="AppInsetBrush" Color="#1C1F22" />
+          <SolidColorBrush x:Key="AppGripBrush" Color="#5A616A" />
+          <SolidColorBrush x:Key="AppBadgeNeutralBrush" Color="#3A4047" />
+          <SolidColorBrush x:Key="AppBadgeTextBrush" Color="#D8DCE1" />
+          <SolidColorBrush x:Key="AppDimBrush" Color="#A0A7B0" />
+          <SolidColorBrush x:Key="AppHoverBrush" Color="#22FFFFFF" />
+          <SolidColorBrush x:Key="AppErrorBrush" Color="#FF6B6B" />
+          <SolidColorBrush x:Key="AppWarnBackgroundBrush" Color="#40FFB300" />
+          <SolidColorBrush x:Key="AppWarnBorderBrush" Color="#FFB300" />
+          <SolidColorBrush x:Key="ExpanderHeaderBackground" Color="#2D3136" />
+          <SolidColorBrush x:Key="ExpanderContentBackground" Color="#2D3136" />
+        </ResourceDictionary>
+      </ResourceDictionary.ThemeDictionaries>
+
+      <!-- 24x24 icon geometries (PathIcon) -->
+      <StreamGeometry x:Key="IconPlus">M19,13h-6v6h-2v-6H5v-2h6V5h2v6h6V13z</StreamGeometry>
+      <StreamGeometry x:Key="IconTrash">M6,19c0,1.1 0.9,2 2,2h8c1.1,0 2,-0.9 2,-2V7H6V19z M19,4h-3.5l-1,-1h-5l-1,1H5v2h14V4z</StreamGeometry>
+      <StreamGeometry x:Key="IconPlay">M8,5v14l11,-7z</StreamGeometry>
+      <StreamGeometry x:Key="IconStop">M6,6h12v12H6z</StreamGeometry>
+    </ResourceDictionary>
+  </Application.Resources>
+  <Application.Styles>
+    <FluentTheme />
+    <Style Selector="TextBlock.dim"><Setter Property="Foreground" Value="{DynamicResource AppDimBrush}" /></Style>
+    <Style Selector=":is(TextBlock).mono"><Setter Property="FontFamily" Value="Consolas, Courier New, monospace" /></Style>
+    <Style Selector="TextBlock.stale"><Setter Property="Opacity" Value="0.45" /></Style>
+    <Style Selector="Button.small"><Setter Property="Padding" Value="8,3" /><Setter Property="MinHeight" Value="26" /></Style>
+    <!-- dots of the splitter grips -->
+    <Style Selector="Ellipse.grip">
+      <Setter Property="Width" Value="5" />
+      <Setter Property="Height" Value="5" />
+      <Setter Property="Fill" Value="{DynamicResource AppGripBrush}" />
+    </Style>
+    <!-- square icon buttons (panel footers) -->
+    <Style Selector="Button.icon">
+      <Setter Property="Width" Value="32" />
+      <Setter Property="Height" Value="32" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+      <Setter Property="CornerRadius" Value="8" />
+    </Style>
+    <Style Selector="Button.icon PathIcon"><Setter Property="Width" Value="16" /><Setter Property="Height" Value="16" /></Style>
+  </Application.Styles>
+</Application>

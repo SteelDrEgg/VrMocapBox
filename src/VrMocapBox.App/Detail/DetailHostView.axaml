@@ -1,0 +1,53 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="using:VrMocapBox.App.Detail"
+             x:Class="VrMocapBox.App.Detail.DetailHostView"
+             x:DataType="d:DetailHostVm">
+  <Grid ColumnDefinitions="140,*,Auto">
+    <!-- left: page navigation (pill style) -->
+    <ListBox x:Name="Nav" Grid.Column="0" ItemsSource="{Binding Pages}" SelectedItem="{Binding SelectedPage}" Margin="0,0,8,0" Background="Transparent">
+      <ListBox.Styles>
+        <Style Selector="ListBoxItem">
+          <Setter Property="CornerRadius" Value="15" />
+          <Setter Property="Padding" Value="14,6" />
+          <Setter Property="Margin" Value="0,1" />
+          <Setter Property="FontSize" Value="14" />
+        </Style>
+        <Style Selector="ListBoxItem:pointerover /template/ ContentPresenter#PART_ContentPresenter"><Setter Property="Background" Value="{DynamicResource AppCardHoverBrush}" /></Style>
+        <Style Selector="ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter"><Setter Property="Background" Value="{DynamicResource AppNavSelectedBrush}" /></Style>
+        <Style Selector="ListBoxItem:selected:pointerover /template/ ContentPresenter#PART_ContentPresenter"><Setter Property="Background" Value="{DynamicResource AppNavSelectedBrush}" /></Style>
+      </ListBox.Styles>
+      <ListBox.ItemTemplate>
+        <DataTemplate x:DataType="d:IDetailPage">
+          <TextBlock Text="{Binding Title}" />
+        </DataTemplate>
+      </ListBox.ItemTemplate>
+    </ListBox>
+
+    <!-- center: the selected page -->
+    <ContentControl x:Name="PageHost" Grid.Column="1" Content="{Binding SelectedPage}" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
+
+    <!-- right: outline of the page sections -->
+    <ItemsControl x:Name="OutlineList" Grid.Column="2" Width="150" Margin="8,0,0,0" ItemsSource="{Binding Outline}" IsVisible="{Binding HasOutline}">
+      <ItemsControl.ItemTemplate>
+        <DataTemplate x:DataType="d:OutlineItem">
+          <Button Classes="outline" Click="OnOutlineClick" Content="{Binding Title}" />
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
+      <ItemsControl.Styles>
+        <Style Selector="Button.outline">
+          <Setter Property="Background" Value="Transparent" />
+          <Setter Property="BorderThickness" Value="0" />
+          <Setter Property="FontSize" Value="12" />
+          <Setter Property="Padding" Value="8,3" />
+          <Setter Property="HorizontalAlignment" Value="Stretch" />
+          <Setter Property="HorizontalContentAlignment" Value="Left" />
+          <Setter Property="Foreground" Value="{DynamicResource AppDimBrush}" />
+        </Style>
+        <Style Selector="Button.outline:pointerover /template/ ContentPresenter">
+          <Setter Property="Background" Value="{DynamicResource AppHoverBrush}" />
+        </Style>
+      </ItemsControl.Styles>
+    </ItemsControl>
+  </Grid>
+</UserControl>

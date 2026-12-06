@@ -1,0 +1,47 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:VrMocapBox.App.Dialogs"
+        xmlns:l="using:VrMocapBox.App.Localization"
+        x:Class="VrMocapBox.App.Dialogs.SteamVrSettingsDialog"
+        x:DataType="vm:SteamVrSettingsVm"
+        Title="{l:Tr app.steamvr.title}" Width="560" SizeToContent="Height" CanResize="False" WindowStartupLocation="CenterOwner">
+  <StackPanel Margin="16" Spacing="10">
+    <StackPanel IsVisible="{Binding HasDriver}" Spacing="6">
+      <TextBlock Text="{l:Tr app.driver.title}" FontWeight="Bold" FontSize="14" />
+      <TextBlock Text="{l:Tr app.driver.intro}" Classes="dim" TextWrapping="Wrap" />
+      <StackPanel DataContext="{Binding Driver}" x:DataType="vm:VmbDriverVm" Spacing="6">
+        <TextBlock TextWrapping="Wrap"><Run Text="{l:Tr app.driver.install_state}" /><Run Text="{Binding InstallState}" /></TextBlock>
+        <TextBlock Classes="dim" FontSize="11" TextWrapping="Wrap"><Run Text="{l:Tr app.driver.install_dir}" /><Run Text="{Binding InstallDir}" /></TextBlock>
+        <TextBlock IsVisible="{Binding HasRegisteredText}" Text="{Binding RegisteredText}" Classes="dim" FontSize="11" TextWrapping="Wrap" />
+        <TextBlock TextWrapping="Wrap"><Run Text="{l:Tr app.driver.runtime_state}" /><Run Text="{Binding RuntimeState}" /></TextBlock>
+        <TextBlock IsVisible="{Binding HasRoomMatrix}" TextWrapping="Wrap"><Run Text="{l:Tr app.driver.room_matrix}" /><Run Text="{Binding RoomMatrix}" /></TextBlock>
+        <TextBlock IsVisible="{Binding HasProviderError}" Classes="dim" FontSize="11" TextWrapping="Wrap"><Run Text="{l:Tr app.driver.provider_error}" /><Run Text="{Binding ProviderError}" /></TextBlock>
+        <Border IsVisible="{Binding ShowRestart}" Background="{DynamicResource AppWarnBackgroundBrush}" BorderBrush="{DynamicResource AppWarnBorderBrush}" BorderThickness="1" CornerRadius="4" Padding="8,6">
+          <TextBlock Text="{Binding RestartText}" TextWrapping="Wrap" />
+        </Border>
+        <WrapPanel>
+          <Button Content="{Binding InstallLabel}" Command="{Binding InstallDriverCommand}" IsEnabled="{Binding CanInstall}" Margin="0,0,8,6" />
+          <Button Content="{l:Tr app.driver.uninstall}" Command="{Binding UninstallDriverCommand}" IsEnabled="{Binding CanUninstall}" Margin="0,0,8,6" />
+          <Button Content="{l:Tr app.steamvr.btn_refresh}" Command="{Binding RefreshCommand}" IsEnabled="{Binding !IsBusy}" Margin="0,0,8,6" />
+        </WrapPanel>
+        <TextBlock Text="{Binding Message}" TextWrapping="Wrap" />
+      </StackPanel>
+      <Separator Margin="0,4" />
+    </StackPanel>
+    <TextBlock Text="{l:Tr app.steamvr.settings_title}" FontWeight="Bold" FontSize="14" />
+    <TextBlock Text="{l:Tr app.steamvr.settings_intro}" TextWrapping="Wrap" />
+    <TextBlock Text="{Binding FilePath}" Classes="dim" FontSize="11" TextWrapping="Wrap" />
+    <Border Padding="8" Background="{DynamicResource AppInsetBrush}" CornerRadius="4"><TextBlock Text="{Binding StatusText}" Classes="mono" FontSize="12" /></Border>
+    <Border IsVisible="{Binding HasBlockReason}" Background="{DynamicResource AppWarnBackgroundBrush}" BorderBrush="{DynamicResource AppWarnBorderBrush}" BorderThickness="1" CornerRadius="4" Padding="8,6">
+      <TextBlock Text="{Binding BlockReason}" TextWrapping="Wrap" />
+    </Border>
+    <WrapPanel>
+      <Button Content="{l:Tr app.steamvr.btn_no_hmd}" Command="{Binding NoHmdCommand}" IsEnabled="{Binding CanModify}" Margin="0,0,8,6" />
+      <Button Content="{l:Tr app.steamvr.btn_null_hmd}" Command="{Binding NullHmdCommand}" IsEnabled="{Binding CanModify}" Margin="0,0,8,6" />
+      <Button Content="{l:Tr app.steamvr.btn_restore}" Command="{Binding RestoreCommand}" IsEnabled="{Binding CanRestore}" Margin="0,0,8,6" />
+      <Button Content="{l:Tr app.steamvr.btn_refresh}" Command="{Binding RefreshCommand}" Margin="0,0,8,6" />
+    </WrapPanel>
+    <TextBlock Text="{Binding Message}" TextWrapping="Wrap" />
+    <Button Content="{l:Tr app.dialog.close}" HorizontalAlignment="Right" Click="OnClose" IsCancel="True" MinWidth="80" />
+  </StackPanel>
+</Window>

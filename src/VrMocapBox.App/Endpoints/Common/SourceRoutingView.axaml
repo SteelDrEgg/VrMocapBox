@@ -1,0 +1,59 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="using:VrMocapBox.App.Localization"
+             xmlns:c="using:VrMocapBox.App.Endpoints.Common"
+             x:Class="VrMocapBox.App.Endpoints.Common.SourceRoutingView"
+             x:DataType="c:SourceRoutingPage">
+  <DockPanel>
+    <StackPanel DockPanel.Dock="Top" Spacing="2" Margin="0,0,0,6">
+      <TextBlock Text="{Binding ChannelSummary}" Classes="dim" />
+      <TextBlock Text="{Binding LastError}" Foreground="{DynamicResource AppErrorBrush}" IsVisible="{Binding HasLastError}" />
+    </StackPanel>
+
+    <!-- column header -->
+    <DockPanel DockPanel.Dock="Top" Margin="22,0,0,2">
+      <ItemsControl DockPanel.Dock="Right" ItemsSource="{Binding Columns}">
+        <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="c:OutputColumnVm">
+            <TextBlock Width="72" Text="{Binding Name}" TextAlignment="Center" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" MaxHeight="32" Padding="2,0" FontSize="11" VerticalAlignment="Bottom" ToolTip.Tip="{Binding Name}" />
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+      <TextBlock DockPanel.Dock="Right" Width="240" Text="{l:Tr app.routing.current_value}" Classes="dim" FontSize="11" VerticalAlignment="Bottom" />
+      <TextBlock Text="{l:Tr app.routing.channel_header}" Classes="dim" FontSize="11" VerticalAlignment="Bottom" />
+    </DockPanel>
+
+    <TreeView ItemsSource="{Binding Roots}">
+      <TreeView.Styles>
+        <Style Selector="TreeViewItem" x:DataType="c:ChannelNodeVm">
+          <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay}" />
+          <Setter Property="MinHeight" Value="24" />
+        </Style>
+      </TreeView.Styles>
+      <TreeView.DataTemplates>
+        <TreeDataTemplate DataType="c:ChannelNodeVm" ItemsSource="{Binding Children}">
+          <DockPanel>
+            <ItemsControl DockPanel.Dock="Right" ItemsSource="{Binding Cells}">
+              <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="c:RouteCellVm">
+                  <Border Width="72">
+                    <CheckBox HorizontalAlignment="Center" MinWidth="0" Padding="0" IsThreeState="True"
+                              IsChecked="{Binding IsChecked}" IsEnabled="{Binding IsEnabled}" ToolTip.Tip="{Binding Tip}" />
+                  </Border>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <Grid DockPanel.Dock="Right" Width="240" IsVisible="{Binding IsLeaf}" Margin="0,0,8,0" ColumnDefinitions="*,Auto">
+              <ProgressBar Minimum="0" Maximum="1" Value="{Binding ScalarFraction}" Height="10" VerticalAlignment="Center" IsVisible="{Binding IsScalar}" />
+              <TextBlock Grid.Column="1" Text="{Binding ValueText}" Classes="mono" Classes.stale="{Binding IsStale}" FontSize="12" VerticalAlignment="Center" Margin="8,0,0,0" IsVisible="{Binding IsScalar}" />
+              <TextBlock Grid.ColumnSpan="2" Text="{Binding ValueText}" Classes="mono" Classes.stale="{Binding IsStale}" FontSize="12" VerticalAlignment="Center" HorizontalAlignment="Left" Margin="4,0" IsVisible="{Binding !IsScalar}" />
+            </Grid>
+            <TextBlock Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+          </DockPanel>
+        </TreeDataTemplate>
+      </TreeView.DataTemplates>
+    </TreeView>
+  </DockPanel>
+</UserControl>

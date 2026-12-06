@@ -1,0 +1,21 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="using:VrMocapBox.App.Localization"
+             xmlns:vm="using:VrMocapBox.App.Endpoints.Vmc"
+             x:Class="VrMocapBox.App.Endpoints.Vmc.UnknownAddressesPageView"
+             x:DataType="vm:UnknownAddressesPage">
+  <Grid RowDefinitions="Auto,Auto,*" Margin="0,0,12,0">
+    <TextBlock Text="{l:Tr app.vmc.unknown_hint}" Classes="dim" FontSize="12" TextWrapping="Wrap" MaxWidth="640" HorizontalAlignment="Left" />
+    <TextBlock Grid.Row="1" Text="{Binding Summary}" FontWeight="SemiBold" Margin="0,10,0,6" IsVisible="{Binding !IsEmpty}" />
+    <TextBlock Grid.Row="2" Text="{l:Tr app.vmc.unknown_empty}" Classes="dim" Margin="0,12,0,0" IsVisible="{Binding IsEmpty}" />
+    <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto" IsVisible="{Binding !IsEmpty}">
+      <ItemsControl ItemsSource="{Binding Items}">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="x:String">
+            <SelectableTextBlock Text="{Binding}" Classes="mono" FontSize="12" Margin="0,1" />
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+    </ScrollViewer>
+  </Grid>
+</UserControl>

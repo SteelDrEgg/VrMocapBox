@@ -1,0 +1,27 @@
+{
+  "sources": [
+    {
+      "id": "steamvr",
+      "kind": "steamvr",
+      "name": "SteamVR",
+      "settings": {
+        "rateHz": 60,
+        "excludeVirtual": true
+      }
+    }
+  ],
+  "outputs": [
+    {
+      "id": "to-machine2",
+      "kind": "vmc",
+      "name": "\u53D1\u9001\u5230\u673A\u5668 2",
+      "settings": {
+        "host": "192.168.1.2",
+        "port": 39540,
+        "rateHz": 90
+      }
+    }
+  ],
+  "routes": [],
+  "channelTimeoutSeconds": 1
+}

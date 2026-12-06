@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="..\VrMocapBox.Core\VrMocapBox.Core.csproj" />
+  </ItemGroup>
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <!-- Vendored Valve openvr_api.cs (unmodified) triggers a few compiler warnings. -->
+    <NoWarn>$(NoWarn);CS0649;CS0169;CS0414;CS0108;CS0114;CS0618;CS0219;CS8981;CS1591;CS8632</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="VrMocapBox.Adapters.SteamVR.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Update="OpenVR\openvr_api.dll" CopyToOutputDirectory="PreserveNewest" Link="openvr_api.dll" />
+    <None Update="OpenVR\LICENSE;OpenVR\README.txt" CopyToOutputDirectory="Never" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="Locales\*.json" LogicalName="Locales/%(Filename)%(Extension)" />
+  </ItemGroup>
+
+</Project>

@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="..\VrMocapBox.Core\VrMocapBox.Core.csproj" />
+    <ProjectReference Include="..\VrMocapBox.Osc\VrMocapBox.Osc.csproj" />
+    <ProjectReference Include="..\VrMocapBox.Adapters.Vmc\VrMocapBox.Adapters.Vmc.csproj" />
+    <ProjectReference Include="..\VrMocapBox.Adapters.SteamVR\VrMocapBox.Adapters.SteamVR.csproj" />
+    <ProjectReference Include="..\VrMocapBox.Adapters.Vmt\VrMocapBox.Adapters.Vmt.csproj" />
+  </ItemGroup>
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <!-- source-generated COM / LibraryImport (WindowsFirewallStore) emit unsafe code -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="VrMocapBox.Runtime.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="Locales\*.json" LogicalName="Locales/%(Filename)%(Extension)" />
+  </ItemGroup>
+
+</Project>

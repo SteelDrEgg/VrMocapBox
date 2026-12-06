@@ -1,0 +1,244 @@
+using System.Globalization;
+using Avalonia;
+using Avalonia.Controls.ApplicationLifetimes;
+using Avalonia.Markup.Xaml;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
+using VrMocapBox.App.Detail;
+using VrMocapBox.App.Dialogs;
+using VrMocapBox.App.Endpoints.Common;
+using VrMocapBox.App.Services;
+using VrMocapBox.App.Shell;
+using VrMocapBox.Core;
+using VrMocapBox.Runtime;
+
+namespace VrMocapBox.App;
+
+public partial class App : Application
+{
+    public override void Initialize()
+    {
+        L.EnsureRegistered(); // App locale files (Tr / Loc.T need them before the first window)
+        AvaloniaXamlLoader.Load(this);
+    }
+
+    public override void OnFrameworkInitializationCompleted()
+    {
+        if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
+        {
+            if (Program.ScreenshotDir is { } shotDir) { VrMocapBox.App.Services.ScreenshotMode.Run(desktop, shotDir); base.OnFrameworkInitializationCompleted(); return; }
+            bool smoke = Program.SmokeTest;
+
+            // Preferences and language come first: the window reads localized texts while it is created.
+            // Smoke tests never touch the real preferences file.
+            AppPreferencesStore? store = smoke ? null : new AppPreferencesStore(RuntimePaths.Default);
+            var prefs = store?.Load() ?? new AppPreferences();
+            Loc.AddOverrideDirectory(Path.Combine(AppContext.BaseDirectory, "locales"));
+            Loc.Language = smoke ? "zh-CN" : AppPreferences.ResolveLanguage(prefs.Language, CultureInfo.CurrentUICulture, Loc.AvailableLanguages);
+
+            var host = new EngineHost(new RuntimeServices(startDriver: true), ownsServices: true);
+            var window = new MainWindow();
+            IDialogService dialogs = smoke ? new AutoDialogService() : new DialogService(() => window);
+            // smoke tests never read or change the real firewall
+            IFirewallAccess firewall = smoke ? new SmokeFirewallAccess() : new WindowsFirewallAccess();
+            var vm = new MainViewModel(host, dialogs, new ProfileSession(host, autosave: !smoke), store, prefs, firewall);
+            window.DataContext = vm;
+            window.Attach(vm);
+            desktop.MainWindow = window;
+            desktop.Exit += (_, _) => { vm.Dispose(); host.Dispose(); };
+            vm.Initialize(smoke ? SmokeProfile() : null);
+            if (smoke) RunSmoke(desktop, vm, host, (AutoDialogService)dialogs, (SmokeFirewallAccess)firewall);
+        }
+        base.OnFrameworkInitializationCompleted();
+    }
+
+    private static readonly List<Avalonia.Controls.Window> _smokeDialogs = new();
+
+    // The smoke profile deliberately uses Chinese names (CJK paths through the UI); see the allowlist in the App localization test.
+    private static ProfileConfig SmokeProfile()
+    {
+        var empty = System.Text.Json.JsonSerializer.SerializeToElement(new { port = 0 });
+        var outS = System.Text.Json.JsonSerializer.SerializeToElement(new { host = "127.0.0.1", port = 39539, rateHz = 30 });
+        return new ProfileConfig(
+            [new("smoke-in", "vmc", "Smoke 输入", empty)],
+            [new("smoke-out", "vmc", "Smoke 输出", outS)],
+            []);
+    }
+
+    private static bool HasText(IClassicDesktopStyleApplicationLifetime desktop, string text)
+        => desktop.MainWindow!.GetVisualDescendants().OfType<Avalonia.Controls.TextBlock>().Any(t => t.Text == text);
+
+    private static void Require(bool condition, string what)
+    {
+        if (!condition) throw new Exception("smoke: " + what);
+    }
+
+    /// <summary>Exercises the shell (panels, selection, add / settings / routing / delete, language, firewall notice) for ~3 s, then exits with code 0.</summary>
+    private static void RunSmoke(IClassicDesktopStyleApplicationLifetime desktop, MainViewModel vm, EngineHost host, AutoDialogService dialogs, SmokeFirewallAccess firewall)
+    {
+        int step = 0;
+        string? addedSource = null, addedSource2 = null, addedOutput = null;
+        var timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(100) };
+        timer.Tick += (_, _) =>
+        {
+            try
+            {
+                step++;
+                if (step == 2)
+                {
+                    var src = host.Engine.FindSource("smoke-in")!;
+                    foreach (var b in new[] { "Hips", "LeftHand", "LeftIndexProximal" })
+                        src.Store.WriteBone(new ChannelDescriptor(ChannelPath.Body(b), ChannelType.BoneLocal), BoneLocal.Identity);
+                    src.Store.WritePose(new ChannelDescriptor(ChannelPath.Root, ChannelType.TrackedPose), TrackedPose.Identity);
+                    src.Store.WriteScalar(new ChannelDescriptor(ChannelPath.Face("JawOpen"), ChannelType.Scalar), 0.5f);
+                    vm.Sources.SelectedCard = vm.Sources.Cards.First(c => c.Id == "smoke-in");
+                    Require(vm.Detail is not null && vm.SelectedCard?.Id == "smoke-in", "selecting a source builds its detail");
+                }
+                if (step == 3)
+                {
+                    // the startup check found "not allowed": the notice is shown with its fix button
+                    Require(vm.Firewall.IsSupported && vm.Firewall.ShowNotice && vm.Firewall.CanFix, "firewall notice shown at startup");
+                    Require(HasText(desktop, vm.Firewall.NoticeText) && vm.Firewall.NoticeText.Contains("39540"), "firewall notice text rendered");
+                    vm.Firewall.FixCommand.Execute(null); // confirmation (auto-accepted) -> fake elevated fix -> re-check
+                }
+                if (step == 6)
+                {
+                    Require(firewall.AllowCalls == 1 && !vm.Firewall.ShowNotice, "firewall fix ran once and the notice went away");
+                    Require(dialogs.Confirmations.Count == 1, "firewall fix asked for confirmation");
+                    dialogs.Confirmations.Clear();
+                    vm.Firewall.CheckCommand.Execute(null); // Tools / Windows Firewall: "allowed" -> message
+                }
+                if (step == 8) Require(dialogs.Messages.Count == 1 && firewall.AllowCalls == 1, "firewall menu check shows the allowed state");
+                if (step == 3)
+                {
+                    // instantiate every dialog once so XAML/binding problems surface
+                    var conflict = new ConflictVm("A", "B", [new RouteConflict("out", ChannelPath.Body("Hips"), "x", "y"), new RouteConflict("out", ChannelPath.Body("LeftHand"), "x", "y")], id => id);
+                    _smokeDialogs.Add(new ConflictDialog { DataContext = conflict });
+                    _smokeDialogs.Add(new SteamVrSettingsDialog { DataContext = new SteamVrSettingsVm(dialogs, driver: new VmbDriverVm(dialogs, new DefaultVmbDriverBackend(VrMocapBox.Adapters.Vmt.VmbDriverInstaller.CreateDefault(), host.Driver))) });
+                    foreach (var dlg in _smokeDialogs) dlg.Show();
+                }
+                if (step == 7) foreach (var dlg in _smokeDialogs) dlg.Close();
+                if (step == 9)
+                {
+                    // edit = recreate with the same id; routes must survive
+                    host.ReplaceSource("smoke-in", "Smoke 输入 (已编辑)", System.Text.Json.JsonSerializer.SerializeToElement(new { port = 0 }));
+                    var conflictMsg = EndpointValidator.CheckSourcePort(host.Registry, host.Engine, null, "vmc", System.Text.Json.JsonSerializer.SerializeToElement(new { port = 39539 }));
+                    vm.Tick(true);
+                    Require(vm.Sources.Cards.Any(c => c.Name == "Smoke 输入 (已编辑)"), "the source card follows a rebuilt endpoint");
+                }
+                vm.Tick();
+                if (step == 4)
+                {
+                    // source -> routing page
+                    if (vm.Detail is null || !vm.Detail.SelectKey("routing") || vm.Detail.SelectedPage is not SourceRoutingPage)
+                        throw new Exception("source routing page not available");
+                }
+                if (step == 5 && vm.Detail?.SelectedPage is SourceRoutingPage d)
+                {
+                    // route the whole Body group to the output through the same path the checkbox uses
+                    var body = d.Roots.First(r => r.Name == "Body");
+                    d.SetRoutedAsync(body, host.Engine.FindOutput("smoke-out")!, true).GetAwaiter().GetResult();
+                }
+                if (step == 8)
+                {
+                    // selecting an output clears the source selection (one selection across both panels); the "routing" page key is kept
+                    vm.Outputs.SelectedCard = vm.Outputs.Cards.First();
+                    Require(vm.Sources.SelectedCard is null && vm.SelectedCard?.Id == "smoke-out", "selection must move to the output");
+                    if (vm.Detail?.SelectedPage is not OutputRoutingPage) throw new Exception("output routing page not selected");
+                }
+                if (step == 10 && vm.Detail is { } det)
+                {
+                    // settings page: edit, revert, edit again, apply (renames the output)
+                    det.SelectKey("settings");
+                    var sp = det.SelectedPage as SettingsPage ?? throw new Exception("settings page not available");
+                    sp.Name = "Smoke 输出 (已改名)";
+                    if (!sp.IsDirty) throw new Exception("settings page should be dirty");
+                    sp.RevertCommand.Execute(null);
+                    if (sp.IsDirty || sp.Name != "Smoke 输出") throw new Exception("revert failed: " + sp.Name);
+                    sp.Name = "Smoke 输出 (已改名)";
+                    if (!sp.TryApply()) throw new Exception("apply failed: " + sp.Error);
+                }
+                if (step == 11)
+                {
+                    if (host.Engine.FindOutput("smoke-out")?.Name != "Smoke 输出 (已改名)") throw new Exception("output was not renamed");
+                    if (vm.Detail?.SelectedPage is not SettingsPage { IsDirty: false } sp2 || sp2.Name != "Smoke 输出 (已改名)")
+                        throw new Exception("settings page was not kept after apply: " + vm.Detail?.SelectedPage?.Key);
+                    Require(vm.Outputs.SelectedCard?.Name == "Smoke 输出 (已改名)", "output card follows the rename");
+                    vm.SetLanguageCommand.Execute("en-US");
+                }
+                if (step == 12)
+                {
+                    if (vm.Detail?.SelectedPage?.Key != "settings" || vm.Detail.Pages[0].Title != "Status")
+                        throw new Exception("detail was not rebuilt for en-US: " + vm.Detail?.Pages[0].Title);
+                    // {l:Tr} bindings and panel titles follow the language too
+                    if (!HasText(desktop, "Name")) throw new Exception("Tr binding did not switch to en-US");
+                    Require(HasText(desktop, "Sources") && vm.Outputs.Title == "Outputs", "panel titles did not switch to en-US");
+                    Require(HasText(desktop, "Start") && HasText(desktop, "Stop"), "title bar Tr bindings did not switch to en-US");
+                    Require(vm.Languages.Count >= 2 && vm.Languages.Single(l => l.IsCurrent).Code == "en-US", "language menu state");
+                    vm.SetLanguageCommand.Execute("zh-CN");
+                }
+                if (step == 14)
+                {
+                    int routes = host.Engine.Routes.GetRoutesForOutput("smoke-out").Count;
+                    if (routes != 4 || vm.Detail?.SelectedPage?.Key != "settings" || vm.Detail.Pages[0].Title != "状态") throw new Exception($"unexpected routes={routes} / page={vm.Detail?.SelectedPage?.Key}");
+                    if (!HasText(desktop, "名称")) throw new Exception("Tr binding did not switch back to zh-CN");
+                    Require(HasText(desktop, "启动") && !HasText(desktop, "Start"), "title bar Tr bindings did not switch back to zh-CN");
+                    vm.Detail.SelectKey("routing");
+                    if (vm.Detail.SelectedPage is not OutputRoutingPage { Roots.Count: > 0 }) throw new Exception("output routing page is empty");
+                }
+                if (step == 15)
+                {
+                    // "+" on the sources panel (twice): unique default names, non-conflicting ports, selected, settings page shown
+                    var vmcSource = vm.Sources.AddKinds.First(k => k.Kind == "vmc");
+                    vm.Sources.AddCommand.Execute(vmcSource);
+                    addedSource = vm.Sources.SelectedCard?.Id;
+                    vm.Sources.AddCommand.Execute(vmcSource);
+                    addedSource2 = vm.Sources.SelectedCard?.Id;
+                    Require(addedSource is not null && addedSource2 is not null && addedSource != addedSource2, "added sources are selected");
+                    var names = host.Engine.Sources.Select(s => s.Name).ToList();
+                    Require(names.Distinct().Count() == names.Count, "default source names are unique: " + string.Join(", ", names));
+                    var ports = new[] { addedSource, addedSource2 }.Select(id => host.Engine.FindSource(id!)!.GetSettings().GetProperty("port").GetInt32()).ToList();
+                    Require(ports[0] != ports[1] && ports.All(p => p != 0), "default source ports are unique");
+                    Require(EndpointValidator.CheckSourcePort(host.Registry, host.Engine, addedSource2, "vmc", host.Engine.FindSource(addedSource2!)!.GetSettings()) is null, "default port does not conflict");
+                    Require(vm.Detail?.SelectedPage?.Key == "settings" && vm.Outputs.SelectedCard is null, "added source opens its settings page and clears the output selection");
+                }
+                if (step == 16)
+                {
+                    // "+" on the outputs panel: selecting it clears the source selection
+                    vm.Outputs.AddCommand.Execute(vm.Outputs.AddKinds.First(k => k.Kind == "vmc"));
+                    addedOutput = vm.Outputs.SelectedCard?.Id;
+                    Require(addedOutput is not null && vm.Sources.SelectedCard is null, "added output replaces the selection");
+                    Require(vm.Detail?.SelectedPage?.Key == "settings", "added output opens its settings page");
+                    Require(vm.Outputs.Cards.Select(c => c.Name).Distinct().Count() == vm.Outputs.Cards.Count, "default output names are unique");
+                }
+                if (step == 17)
+                {
+                    // trash: confirmation is auto-accepted by the smoke dialog service; the selection and detail go away
+                    int outputs = vm.Outputs.Cards.Count;
+                    vm.Outputs.DeleteCommand.Execute(null);
+                    Require(dialogs.Confirmations.Count == 1 && vm.Outputs.Cards.Count == outputs - 1 && host.Engine.FindOutput(addedOutput!) is null, "output deleted after confirmation");
+                    Require(vm.Detail is null && vm.SelectedCard is null, "deleting the selected endpoint clears the detail");
+                    vm.Sources.SelectedCard = vm.Sources.Cards.First(c => c.Id == addedSource);
+                    vm.Sources.DeleteCommand.Execute(null);
+                    Require(dialogs.Confirmations.Count == 2 && host.Engine.FindSource(addedSource!) is null, "source deleted after confirmation");
+                    vm.Sources.SelectedCard = vm.Sources.Cards.First(c => c.Id == addedSource2);
+                    vm.Sources.DeleteCommand.Execute(null);
+                    Require(host.Engine.Sources.Count == 1 && vm.TitleBarText.Length > 0, "added sources removed");
+                }
+                if (step == 19)
+                {
+                    Program.SmokeExitCode = 0;
+                    timer.Stop();
+                    desktop.Shutdown(0);
+                }
+            }
+            catch (Exception ex)
+            {
+                Console.Error.WriteLine("smoke: " + ex);
+                timer.Stop();
+                desktop.Shutdown(1);
+            }
+        };
+        timer.Start();
+    }
+}

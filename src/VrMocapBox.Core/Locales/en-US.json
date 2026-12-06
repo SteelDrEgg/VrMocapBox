@@ -1,0 +1,9 @@
+{
+  "_language": "English",
+  "core.section.basic": "Basic settings",
+  "core.profile.unknown_source_kind": "Unknown source kind '{0}' (id '{1}'); skipped.",
+  "core.profile.unknown_output_kind": "Unknown output kind '{0}' (id '{1}'); skipped.",
+  "core.profile.create_source_failed": "Failed to create source '{0}' ({1}): {2}",
+  "core.profile.create_output_failed": "Failed to create output '{0}' ({1}): {2}",
+  "core.profile.route_skipped": "Route {0} -> {1} '{2}' skipped: endpoint missing."
+}

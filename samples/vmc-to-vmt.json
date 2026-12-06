@@ -1,0 +1,26 @@
+{
+  "sources": [
+    {
+      "id": "from-machine1",
+      "kind": "vmc",
+      "name": "\u6765\u81EA\u673A\u5668 1",
+      "settings": {
+        "port": 39540
+      }
+    }
+  ],
+  "outputs": [
+    {
+      "id": "vmt",
+      "kind": "vmt",
+      "name": "SteamVR 输出",
+      "settings": {
+        "rateHz": 60,
+        "space": "room",
+        "deviceType": 1
+      }
+    }
+  ],
+  "routes": [],
+  "channelTimeoutSeconds": 1
+}

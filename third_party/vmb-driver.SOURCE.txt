@@ -1,0 +1,16 @@
+VMB SteamVR driver (vendored build output)
+
+Source:    https://github.com/SteelDrEgg/VMB-VMT  (fork of gpsnmeajp/VirtualMotionTracker, MIT)
+Commit:    93b145e  (master)
+Build:     Visual Studio 2022, toolset v143, Release x64, without debug information
+           (no /Zi, link /DEBUG:NO, so no local .pdb path is embedded in the DLL)
+Contents:  build/vmb/ from that commit, without .pdb/.exp/.lib/.lastcodeanalysissucceeded
+Licenses:  LICENSE (MIT) and 3rd_licence.txt copied from the root of that repository
+Driver:    name "vmb", OSC receive 39580, send 39581, serials VMB_0..VMB_57, version VMB_016
+
+To update: build VMB-VMT without debug information, e.g.
+             msbuild vmt_driver.vcxproj -p:Configuration=Release -p:Platform=x64
+               -p:ForceImportAfterCppTargets=<file setting ClCompile DebugInformationFormat=None
+                                              and Link GenerateDebugInformation=false>
+           copy build/vmb/ over third_party/vmb-driver/ (same exclusions), copy LICENSE and
+           3rd_licence.txt again, then update the commit line above.

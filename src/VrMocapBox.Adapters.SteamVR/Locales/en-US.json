@@ -1,0 +1,19 @@
+{
+  "_language": "English",
+  "steamvr.kind": "SteamVR (source)",
+  "steamvr.short": "SteamVR In",
+  "steamvr.default_name": "SteamVR",
+  "steamvr.field.rate_hz": "Sample rate (Hz)",
+  "steamvr.field.exclude_virtual": "Exclude virtual devices (VMT/VMB) to avoid feedback loops",
+  "steamvr.status.only_one": "Only one SteamVR source can run at a time (\"{0}\" is already running)",
+  "steamvr.status.waiting": "Waiting for SteamVR...",
+  "steamvr.status.waiting_error": "Waiting for SteamVR... ({0})",
+  "steamvr.status.source_error": "SteamVR source error: {0}; retrying...",
+  "steamvr.status.runtime_missing": "SteamVR runtime is not installed",
+  "steamvr.status.openvr_unavailable": "OpenVR library unavailable: {0}",
+  "steamvr.status.init_failed": "SteamVR init failed: {0}",
+  "steamvr.status.quitting": "SteamVR is quitting; waiting for SteamVR...",
+  "steamvr.status.connection_lost": "Lost connection to SteamVR ({0}); waiting for SteamVR...",
+  "steamvr.status.connected.one": "Connected to SteamVR, {0} device",
+  "steamvr.status.connected.other": "Connected to SteamVR, {0} devices"
+}

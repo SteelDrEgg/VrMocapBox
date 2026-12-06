@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>vrmocapbox-cli</AssemblyName>
+    <RootNamespace>VrMocapBox.Cli</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\VrMocapBox.Core\VrMocapBox.Core.csproj" />
+    <ProjectReference Include="..\VrMocapBox.Runtime\VrMocapBox.Runtime.csproj" />
+    <ProjectReference Include="..\VrMocapBox.Adapters.SteamVR\VrMocapBox.Adapters.SteamVR.csproj" />
+    <ProjectReference Include="..\VrMocapBox.Adapters.Vmt\VrMocapBox.Adapters.Vmt.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="Locales\*.json" LogicalName="Locales/%(Filename)%(Extension)" />
+  </ItemGroup>
+
+</Project>

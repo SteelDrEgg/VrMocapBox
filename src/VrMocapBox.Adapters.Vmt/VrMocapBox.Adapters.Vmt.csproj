@@ -1,0 +1,28 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="..\VrMocapBox.Core\VrMocapBox.Core.csproj" />
+    <ProjectReference Include="..\VrMocapBox.Osc\VrMocapBox.Osc.csproj" />
+    <ProjectReference Include="..\VrMocapBox.Adapters.SteamVR\VrMocapBox.Adapters.SteamVR.csproj" />
+  </ItemGroup>
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+  <!-- Prebuilt VMB SteamVR driver, copied to <output>\driver\vmb\ (kept out of the single-file bundle). -->
+  <ItemGroup>
+    <None Include="..\..\third_party\vmb-driver\**\*"
+          Link="driver\vmb\%(RecursiveDir)%(Filename)%(Extension)"
+          CopyToOutputDirectory="PreserveNewest"
+          CopyToPublishDirectory="PreserveNewest"
+          ExcludeFromSingleFile="true" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="Locales\*.json" LogicalName="Locales/%(Filename)%(Extension)" />
+  </ItemGroup>
+
+</Project>

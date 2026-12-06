@@ -1,2 +1,5 @@
 # Auto detect text files and perform LF normalization
 * text=auto
+
+# Vendored driver: keep bytes exactly as built
+third_party/vmb-driver/** -text

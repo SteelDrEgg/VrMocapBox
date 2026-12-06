@@ -1,0 +1,1 @@
+$env:DOTNET_ROOT="$env:USERPROFILE\.dotnet"; & "$env:USERPROFILE\.dotnet\dotnet.exe" run --project src/VrMocapBox.App

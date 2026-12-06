@@ -1,0 +1,63 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:s="using:VrMocapBox.App.Shell"
+             x:Class="VrMocapBox.App.Shell.EndpointPanelView"
+             x:DataType="s:EndpointPanelVm">
+  <Border CornerRadius="12" Background="{DynamicResource AppPanelBrush}" BorderBrush="{DynamicResource AppPanelBorderBrush}" BorderThickness="1" ClipToBounds="True">
+    <Grid RowDefinitions="Auto,*,Auto">
+      <!-- header strip -->
+      <Border Background="{DynamicResource AppPanelHeaderBrush}" Padding="14,8">
+        <TextBlock Text="{Binding Title}" FontWeight="SemiBold" />
+      </Border>
+
+      <!-- cards -->
+      <ListBox x:Name="CardList" Grid.Row="1" Classes="cards" ItemsSource="{Binding Cards}" SelectedItem="{Binding SelectedCard}"
+               Background="Transparent" Padding="4" DoubleTapped="OnCardDoubleTapped">
+        <ListBox.Styles>
+          <Style Selector="ListBoxItem">
+            <Setter Property="CornerRadius" Value="8" />
+            <Setter Property="Padding" Value="10,7" />
+            <Setter Property="Margin" Value="4,2" />
+          </Style>
+          <!-- selected = accent-tinted card, hover = subtle background (overrides the Fluent selection colors) -->
+          <Style Selector="ListBoxItem:pointerover /template/ ContentPresenter#PART_ContentPresenter"><Setter Property="Background" Value="{DynamicResource AppCardHoverBrush}" /></Style>
+          <Style Selector="ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter"><Setter Property="Background" Value="{DynamicResource AppCardSelectedBrush}" /></Style>
+          <Style Selector="ListBoxItem:selected:pointerover /template/ ContentPresenter#PART_ContentPresenter"><Setter Property="Background" Value="{DynamicResource AppCardSelectedBrush}" /></Style>
+          <Style Selector="TextBlock.details"><Setter Property="Foreground" Value="{DynamicResource AppDimBrush}" /></Style>
+          <Style Selector="TextBlock.details.error"><Setter Property="Foreground" Value="{DynamicResource AppErrorBrush}" /></Style>
+        </ListBox.Styles>
+        <ListBox.ItemTemplate>
+          <DataTemplate x:DataType="s:EndpointCardVm">
+            <Grid ColumnDefinitions="Auto,*,Auto,Auto" RowDefinitions="Auto,Auto">
+              <Ellipse Grid.RowSpan="2" Width="10" Height="10" Margin="0,7,10,0" VerticalAlignment="Top"
+                       Fill="{Binding State, Converter={x:Static s:Converters.StateBrush}}" />
+              <TextBlock Grid.Column="1" Text="{Binding Name}" FontSize="15" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+              <!-- kind badge: module color (text picked for contrast) or the neutral theme colors -->
+              <Grid Grid.Column="2" Margin="10,0,0,0" VerticalAlignment="Center">
+                <Border IsVisible="{Binding HasBadgeColor}" Background="{Binding BadgeBrush}" CornerRadius="9" Padding="9,1">
+                  <TextBlock Text="{Binding KindLabel}" Foreground="{Binding BadgeTextBrush}" FontSize="11" />
+                </Border>
+                <Border IsVisible="{Binding !HasBadgeColor}" Background="{DynamicResource AppBadgeNeutralBrush}" CornerRadius="9" Padding="9,1">
+                  <TextBlock Text="{Binding KindLabel}" Foreground="{DynamicResource AppBadgeTextBrush}" FontSize="11" />
+                </Border>
+              </Grid>
+              <TextBlock Grid.Column="3" Text="{Binding Rate}" Classes="mono dim" FontSize="12" MinWidth="64" TextAlignment="Right" Margin="8,0,0,0" VerticalAlignment="Center" />
+              <TextBlock Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="3" Text="{Binding Details}" Classes="details" Classes.error="{Binding IsError}"
+                         FontSize="11.5" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Details}" />
+            </Grid>
+          </DataTemplate>
+        </ListBox.ItemTemplate>
+      </ListBox>
+
+      <!-- footer: add / delete -->
+      <StackPanel Grid.Row="2" Orientation="Horizontal" Spacing="6" Margin="8">
+        <Button Classes="icon" Click="OnAddClick" ToolTip.Tip="{Binding AddTip}">
+          <PathIcon Data="{StaticResource IconPlus}" />
+        </Button>
+        <Button Classes="icon" Command="{Binding DeleteCommand}" ToolTip.Tip="{Binding DeleteTip}">
+          <PathIcon Data="{StaticResource IconTrash}" />
+        </Button>
+      </StackPanel>
+    </Grid>
+  </Border>
+</UserControl>

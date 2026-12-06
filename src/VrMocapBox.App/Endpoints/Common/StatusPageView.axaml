@@ -1,0 +1,40 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="using:VrMocapBox.App.Localization"
+             xmlns:v="using:VrMocapBox.App.Shell"
+             xmlns:c="using:VrMocapBox.App.Endpoints.Common"
+             x:Class="VrMocapBox.App.Endpoints.Common.StatusPageView"
+             x:DataType="c:StatusPage">
+  <ScrollViewer VerticalScrollBarVisibility="Auto">
+    <StackPanel Spacing="10" Width="520" HorizontalAlignment="Left" Margin="0,0,12,0">
+      <Grid ColumnDefinitions="150,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto" RowSpacing="6">
+        <TextBlock Text="{l:Tr app.status.state}" Classes="dim" />
+        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
+          <Ellipse Width="10" Height="10" Fill="{Binding State, Converter={x:Static v:Converters.StateBrush}}" VerticalAlignment="Center" />
+          <TextBlock Text="{Binding StateText}" FontWeight="SemiBold" />
+        </StackPanel>
+
+        <TextBlock Grid.Row="1" Text="{l:Tr app.status.message}" Classes="dim" />
+        <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding Message}" TextWrapping="Wrap" />
+
+        <TextBlock Grid.Row="2" Text="{Binding RateLabel}" Classes="dim" />
+        <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding RateText}" Classes="mono" />
+
+        <TextBlock Grid.Row="3" Text="{l:Tr app.status.channels}" Classes="dim" />
+        <TextBlock Grid.Row="3" Grid.Column="1" Text="{Binding ChannelCountText}" Classes="mono" />
+
+        <TextBlock Grid.Row="4" Text="{Binding AddressLabel}" Classes="dim" IsVisible="{Binding HasAddress}" />
+        <TextBlock Grid.Row="4" Grid.Column="1" Text="{Binding AddressText}" Classes="mono" IsVisible="{Binding HasAddress}" />
+
+        <TextBlock Grid.Row="5" Text="{l:Tr app.status.send_rate}" Classes="dim" IsVisible="{Binding IsOutput}" />
+        <TextBlock Grid.Row="5" Grid.Column="1" Text="{Binding SendRateText}" Classes="mono" IsVisible="{Binding IsOutput}" />
+
+        <TextBlock Grid.Row="6" Text="{l:Tr app.status.fault}" Foreground="{DynamicResource AppErrorBrush}" IsVisible="{Binding HasFault}" />
+        <TextBlock Grid.Row="6" Grid.Column="1" Text="{Binding FaultText}" Foreground="{DynamicResource AppErrorBrush}" TextWrapping="Wrap" IsVisible="{Binding HasFault}" />
+      </Grid>
+
+      <!-- module-provided extras, rendered through the page view locator -->
+      <ItemsControl ItemsSource="{Binding Extras}" />
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

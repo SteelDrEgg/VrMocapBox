@@ -1,0 +1,38 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:VrMocapBox.App.Dialogs"
+        xmlns:v="using:VrMocapBox.App.Shell"
+        xmlns:l="using:VrMocapBox.App.Localization"
+        x:Class="VrMocapBox.App.Dialogs.ConflictDialog"
+        x:DataType="vm:ConflictVm"
+        Title="{l:Tr app.conflict.title}" Width="640" Height="520" WindowStartupLocation="CenterOwner">
+  <DockPanel Margin="16">
+    <TextBlock DockPanel.Dock="Top" Text="{Binding Header}" TextWrapping="Wrap" Margin="0,0,0,8" />
+    <TextBlock DockPanel.Dock="Top" Classes="dim" FontSize="11" Margin="0,0,0,8"
+               Text="{l:Tr app.conflict.hint}" TextWrapping="Wrap" />
+    <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8" Margin="0,10,0,0">
+      <Button Content="{l:Tr app.conflict.replace_all}" Click="OnReplaceAll" />
+      <Button Content="{l:Tr app.conflict.skip_all}" Click="OnSkipAll" />
+      <Button Content="{l:Tr app.conflict.apply_selection}" Click="OnManual" />
+      <Button Content="{l:Tr app.dialog.cancel}" Click="OnCancel" IsCancel="True" />
+    </StackPanel>
+    <TreeView ItemsSource="{Binding Roots}">
+      <TreeView.Styles>
+        <Style Selector="TreeViewItem" x:DataType="vm:ConflictNodeVm">
+          <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay}" />
+        </Style>
+      </TreeView.Styles>
+      <TreeView.DataTemplates>
+        <TreeDataTemplate DataType="vm:ConflictNodeVm" ItemsSource="{Binding Children}">
+          <Border Background="{Binding IsLeaf, Converter={x:Static v:Converters.ConflictBrush}}" CornerRadius="3" Padding="4,1">
+            <DockPanel>
+              <CheckBox DockPanel.Dock="Left" IsThreeState="True" IsChecked="{Binding Replace}" Content="{l:Tr app.conflict.replace}" Margin="0,0,10,0" />
+              <TextBlock DockPanel.Dock="Right" Text="{Binding Detail}" Classes="dim" FontSize="11" VerticalAlignment="Center" />
+              <TextBlock Text="{Binding Name}" VerticalAlignment="Center" FontWeight="SemiBold" />
+            </DockPanel>
+          </Border>
+        </TreeDataTemplate>
+      </TreeView.DataTemplates>
+    </TreeView>
+  </DockPanel>
+</Window>

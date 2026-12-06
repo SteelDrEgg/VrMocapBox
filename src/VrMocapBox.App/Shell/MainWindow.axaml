@@ -1,0 +1,119 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:s="using:VrMocapBox.App.Shell"
+        xmlns:d="using:VrMocapBox.App.Detail"
+        xmlns:l="using:VrMocapBox.App.Localization"
+        x:Class="VrMocapBox.App.Shell.MainWindow"
+        x:DataType="s:MainViewModel"
+        Title="{Binding WindowTitle}" Width="1280" Height="800" MinWidth="1000" MinHeight="560"
+        Background="{DynamicResource AppWindowBackgroundBrush}"
+        ExtendClientAreaToDecorationsHint="True" ExtendClientAreaChromeHints="PreferSystemChrome" ExtendClientAreaTitleBarHeightHint="38">
+  <Grid RowDefinitions="38,Auto,*,Auto">
+    <!-- custom title bar: menu | profile title | (drag space) | run / stop | room for the system caption buttons -->
+    <Grid x:Name="TitleBar" Background="Transparent" ColumnDefinitions="Auto,Auto,Auto,*,Auto,Auto" PointerPressed="OnTitleBarPointerPressed">
+      <Border x:Name="CaptionReserveLeft" Grid.Column="0" Width="0" />
+      <Menu x:Name="MainMenu" Grid.Column="1" Background="Transparent" VerticalAlignment="Center" Margin="6,0,0,0">
+        <MenuItem Header="{l:Tr app.menu.file}">
+          <MenuItem Header="{l:Tr app.menu.new}" HotKey="Ctrl+N" Command="{Binding NewProfileCommand}" />
+          <MenuItem Header="{l:Tr app.menu.open}" HotKey="Ctrl+O" Command="{Binding OpenProfileCommand}" />
+          <MenuItem Header="{l:Tr app.menu.save}" HotKey="Ctrl+S" Command="{Binding SaveProfileCommand}" />
+          <MenuItem Header="{l:Tr app.menu.save_as}" HotKey="Ctrl+Shift+S" Command="{Binding SaveProfileAsCommand}" />
+          <Separator />
+          <MenuItem Header="{l:Tr app.menu.exit}" Click="OnExit" />
+        </MenuItem>
+        <MenuItem Header="{l:Tr app.menu.tools}">
+          <MenuItem Header="{l:Tr app.menu.steamvr_settings}" Command="{Binding OpenSteamVrSettingsCommand}" />
+          <MenuItem Header="{l:Tr app.menu.firewall}" Command="{Binding Firewall.CheckCommand}" IsVisible="{Binding Firewall.IsSupported}" />
+        </MenuItem>
+        <MenuItem Header="{l:Tr app.menu.options}">
+          <MenuItem x:Name="LanguageMenu" Header="{l:Tr app.menu.language}" />
+          <Separator />
+          <MenuItem Header="{l:Tr app.menu.about}" Command="{Binding ShowAboutCommand}" />
+        </MenuItem>
+      </Menu>
+      <TextBlock Grid.Column="2" Text="{Binding TitleBarText}" Classes="dim" VerticalAlignment="Center" Margin="14,0,0,0" MaxWidth="260" TextTrimming="CharacterEllipsis" />
+      <Button Grid.Column="4" Command="{Binding ToggleRunCommand}" Classes.accent="{Binding IsRunning}" VerticalAlignment="Center" VerticalContentAlignment="Center" Height="28" MinWidth="92" Padding="12,0" Margin="0,0,10,0">
+        <StackPanel Orientation="Horizontal" Spacing="6" HorizontalAlignment="Center" VerticalAlignment="Center">
+          <PathIcon Width="12" Height="12" Data="{StaticResource IconPlay}" IsVisible="{Binding !IsRunning}" />
+          <PathIcon Width="12" Height="12" Data="{StaticResource IconStop}" IsVisible="{Binding IsRunning}" />
+          <TextBlock Text="{l:Tr app.run.start}" IsVisible="{Binding !IsRunning}" VerticalAlignment="Center" />
+          <TextBlock Text="{l:Tr app.run.stop}" IsVisible="{Binding IsRunning}" VerticalAlignment="Center" />
+        </StackPanel>
+      </Button>
+      <Border x:Name="CaptionReserveRight" Grid.Column="5" Width="0" />
+    </Grid>
+
+    <!-- Windows Firewall notice: only while data from other computers would be blocked (see FirewallVm) -->
+    <Border Grid.Row="1" IsVisible="{Binding Firewall.ShowNotice}" Margin="10,0,10,8" Padding="12,8" CornerRadius="8" BorderThickness="1"
+            Background="{DynamicResource AppWarnBackgroundBrush}" BorderBrush="{DynamicResource AppWarnBorderBrush}">
+      <Grid ColumnDefinitions="*,Auto">
+        <TextBlock Text="{Binding Firewall.NoticeText}" TextWrapping="Wrap" VerticalAlignment="Center" />
+        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" Margin="12,0,0,0" VerticalAlignment="Center">
+          <Button Classes="small accent" Content="{l:Tr app.firewall.allow}" Command="{Binding Firewall.FixCommand}" IsVisible="{Binding Firewall.CanFix}" />
+          <Button Classes="small" Content="{l:Tr app.firewall.open_network_settings}" Command="{Binding Firewall.OpenNetworkSettingsCommand}"
+                  IsVisible="{Binding Firewall.CanOpenNetworkSettings}" />
+          <Button Classes="small" Content="{l:Tr app.firewall.dismiss}" Command="{Binding Firewall.DismissCommand}" ToolTip.Tip="{l:Tr app.firewall.dismiss_tip}" />
+        </StackPanel>
+      </Grid>
+    </Border>
+
+    <!-- body: detail card / splitter / [sources | splitter | outputs] -->
+    <Grid x:Name="Body" Grid.Row="2" Margin="10,0,10,10">
+      <Grid.RowDefinitions>
+        <RowDefinition Height="*" MinHeight="160" />
+        <RowDefinition Height="16" />
+        <RowDefinition Height="320" MinHeight="150" />
+      </Grid.RowDefinitions>
+      <Grid.Styles>
+        <Style Selector="GridSplitter.grip"><Setter Property="Background" Value="Transparent" /></Style>
+      </Grid.Styles>
+      <Border Grid.Row="0" CornerRadius="12" Background="{DynamicResource AppPanelBrush}" BorderBrush="{DynamicResource AppPanelBorderBrush}" BorderThickness="1" Padding="12" ClipToBounds="True">
+        <Grid>
+          <TextBlock Text="{l:Tr app.main.select_endpoint}" Classes="dim" HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding !HasDetail}" />
+          <Grid IsVisible="{Binding HasDetail}">
+            <d:DetailHostView DataContext="{Binding Detail}" />
+          </Grid>
+        </Grid>
+      </Border>
+
+      <GridSplitter Grid.Row="1" Classes="grip" ResizeDirection="Rows" ResizeBehavior="PreviousAndNext">
+        <GridSplitter.Template>
+          <ControlTemplate>
+            <Border Background="Transparent">
+              <StackPanel Orientation="Horizontal" Spacing="4" HorizontalAlignment="Center" VerticalAlignment="Center">
+                <Ellipse Classes="grip" /><Ellipse Classes="grip" /><Ellipse Classes="grip" />
+              </StackPanel>
+            </Border>
+          </ControlTemplate>
+        </GridSplitter.Template>
+      </GridSplitter>
+
+      <Grid x:Name="Panels" Grid.Row="2">
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="*" MinWidth="280" />
+          <ColumnDefinition Width="16" />
+          <ColumnDefinition Width="*" MinWidth="280" />
+        </Grid.ColumnDefinitions>
+        <s:EndpointPanelView Grid.Column="0" DataContext="{Binding Sources}" />
+        <GridSplitter Grid.Column="1" Classes="grip" ResizeDirection="Columns" ResizeBehavior="PreviousAndNext">
+          <GridSplitter.Template>
+            <ControlTemplate>
+              <Border Background="Transparent">
+                <StackPanel Orientation="Vertical" Spacing="4" HorizontalAlignment="Center" VerticalAlignment="Center">
+                  <Ellipse Classes="grip" /><Ellipse Classes="grip" /><Ellipse Classes="grip" />
+                </StackPanel>
+              </Border>
+            </ControlTemplate>
+          </GridSplitter.Template>
+        </GridSplitter>
+        <s:EndpointPanelView Grid.Column="2" DataContext="{Binding Outputs}" />
+      </Grid>
+    </Grid>
+
+    <!-- status bar: the latest operation result (saved, opened, added, removed, firewall check ...) -->
+    <Border Grid.Row="3" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource AppPanelBorderBrush}" Padding="12,0" Height="26">
+      <TextBlock Text="{Binding StatusText}" Classes="dim" FontSize="12" VerticalAlignment="Center"
+                 TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding StatusText}" />
+    </Border>
+  </Grid>
+</Window>

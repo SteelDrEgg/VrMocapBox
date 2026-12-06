@@ -1,0 +1,59 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="using:VrMocapBox.App.Localization"
+             xmlns:vm="using:VrMocapBox.App.Endpoints.Vmt"
+             x:Class="VrMocapBox.App.Endpoints.Vmt.VmtTrackersView"
+             x:DataType="vm:VmtTrackersPage">
+  <DockPanel>
+    <TextBlock DockPanel.Dock="Top" IsVisible="{Binding !HasTrackers}" Margin="0,4,0,0" TextWrapping="Wrap" Classes="dim" FontSize="12"
+               Text="{l:Tr app.vmt.no_trackers}" />
+    <Grid DockPanel.Dock="Top" IsVisible="{Binding HasTrackers}" Margin="0,0,0,2">
+    <Grid.ColumnDefinitions>
+      <!-- the device column must always be wide enough for names like "Vive Tracker 3.0 (...) (SteamVR)" -->
+      <ColumnDefinition Width="*" MinWidth="300" /><ColumnDefinition Width="22" /><ColumnDefinition Width="170" /><ColumnDefinition Width="72" /><ColumnDefinition Width="160" /><ColumnDefinition Width="72" />
+    </Grid.ColumnDefinitions>
+      <TextBlock Grid.Column="0" Text="{l:Tr app.vmt.col_device}" Classes="dim" FontSize="11" />
+      <TextBlock Grid.Column="2" Text="{l:Tr app.vmt.col_type}" Classes="dim" FontSize="11" Margin="4,0,0,0" />
+      <TextBlock Grid.Column="3" Text="{l:Tr app.vmt.col_index}" Classes="dim" FontSize="11" Margin="4,0,0,0" />
+      <TextBlock Grid.Column="4" Text="{l:Tr app.vmt.col_state}" Classes="dim" FontSize="11" Margin="8,0,0,0" />
+    </Grid>
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+      <ItemsControl ItemsSource="{Binding Trackers}">
+        <ItemsControl.Styles>
+          <Style Selector="ComboBoxItem" x:DataType="x:Object">
+            <Setter Property="MinHeight" Value="24" />
+          </Style>
+        </ItemsControl.Styles>
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="vm:VmtTrackerRowVm">
+            <Grid RowDefinitions="Auto,Auto" Margin="0,2">
+            <Grid.ColumnDefinitions>
+              <!-- the device column must always be wide enough for names like "Vive Tracker 3.0 (...) (SteamVR)" -->
+              <ColumnDefinition Width="*" MinWidth="300" /><ColumnDefinition Width="22" /><ColumnDefinition Width="170" /><ColumnDefinition Width="72" /><ColumnDefinition Width="160" /><ColumnDefinition Width="72" />
+            </Grid.ColumnDefinitions>
+              <ComboBox Grid.Column="0" HorizontalAlignment="Stretch" MinHeight="26" Padding="8,2"
+                        ItemsSource="{Binding DeviceOptions}" SelectedItem="{Binding SelectedDevice}" />
+              <TextBlock Grid.Column="1" Text="→" HorizontalAlignment="Center" VerticalAlignment="Center" Classes="dim" />
+              <ComboBox Grid.Column="2" Width="166" Margin="4,0,0,0" MinHeight="26" Padding="8,2" IsVisible="{Binding IsEditable}"
+                        ItemsSource="{Binding TypeOptions}" SelectedItem="{Binding SelectedType}" />
+              <ComboBox Grid.Column="3" Width="68" Margin="4,0,0,0" MinHeight="26" Padding="8,2" IsVisible="{Binding IsEditable}"
+                        ItemsSource="{Binding IndexOptions}" SelectedItem="{Binding SelectedIndex}" />
+              <StackPanel Grid.Column="2" Grid.ColumnSpan="2" Orientation="Horizontal" Spacing="8" Margin="8,0,0,0" VerticalAlignment="Center"
+                          IsVisible="{Binding IsReadOnly}" ToolTip.Tip="{Binding LockTip}">
+                <TextBlock Text="🔒" FontSize="11" IsVisible="{Binding IsLocked}" />
+                <TextBlock Text="{Binding TypeText}" TextTrimming="CharacterEllipsis" Width="120" />
+                <TextBlock Text="{Binding IndexText}" />
+              </StackPanel>
+              <StackPanel Grid.Column="4" Margin="8,0,0,0" VerticalAlignment="Center">
+                <TextBlock Text="{Binding StateText}" Foreground="{Binding StateBrush}" />
+                <TextBlock IsVisible="{Binding HasRestartNote}" Text="{Binding RestartNote}" Foreground="{DynamicResource AppWarnBorderBrush}" FontSize="11" TextWrapping="Wrap" />
+              </StackPanel>
+              <Button Grid.Column="5" Content="{Binding ToggleText}" Classes="small" HorizontalAlignment="Right" IsEnabled="{Binding CanToggle}" Command="{Binding ToggleCommand}" />
+              <TextBlock Grid.Row="1" Grid.ColumnSpan="6" IsVisible="{Binding HasError}" Text="{Binding Error}" Foreground="{DynamicResource AppErrorBrush}" FontSize="11" Margin="0,0,0,2" />
+            </Grid>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+    </ScrollViewer>
+  </DockPanel>
+</UserControl>

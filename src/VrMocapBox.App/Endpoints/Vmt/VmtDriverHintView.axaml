@@ -1,0 +1,15 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="using:VrMocapBox.App.Localization"
+             xmlns:vm="using:VrMocapBox.App.Endpoints.Vmt"
+             x:Class="VrMocapBox.App.Endpoints.Vmt.VmtDriverHintView"
+             x:DataType="vm:VmtDriverHintVm">
+  <StackPanel Spacing="6">
+    <Border IsVisible="{Binding ShowDriverHint}" Background="{DynamicResource AppWarnBackgroundBrush}" BorderBrush="{DynamicResource AppWarnBorderBrush}" BorderThickness="1" CornerRadius="4" Padding="8,6">
+      <TextBlock Text="{l:Tr app.vmt.driver_hint}" TextWrapping="Wrap" />
+    </Border>
+    <Border IsVisible="{Binding ShowOutdatedHint}" Background="{DynamicResource AppWarnBackgroundBrush}" BorderBrush="{DynamicResource AppWarnBorderBrush}" BorderThickness="1" CornerRadius="4" Padding="8,6">
+      <TextBlock Text="{Binding OutdatedHintText}" TextWrapping="Wrap" />
+    </Border>
+  </StackPanel>
+</UserControl>

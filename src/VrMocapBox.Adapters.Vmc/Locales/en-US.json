@@ -1,0 +1,20 @@
+{
+  "_language": "English",
+  "vmc.kind.source": "VMC receive (source)",
+  "vmc.kind.output": "VMC send (output)",
+  "vmc.short.source": "VMC In",
+  "vmc.short.output": "VMC Out",
+  "vmc.default_name.source": "VMC input",
+  "vmc.default_name.output": "VMC output",
+  "vmc.field.listen_port": "Listen port",
+  "vmc.field.loopback_only": "Accept local machine only (127.0.0.1)",
+  "vmc.field.host": "Target host",
+  "vmc.field.target_port": "Target port",
+  "vmc.field.rate_hz": "Send rate (Hz)",
+  "vmc.field.send_velocity": "Send velocity extension (/VMB/Tra/Vel)",
+  "vmc.status.listening": "Listening on UDP {0}",
+  "vmc.status.cannot_listen": "Cannot listen on UDP port {0}: {1}",
+  "vmc.status.cannot_start": "Cannot start VMC receiver on port {0}: {1}",
+  "vmc.status.sending": "Sending to {0}:{1}",
+  "vmc.status.cannot_send": "Cannot send to {0}:{1}: {2}"
+}
