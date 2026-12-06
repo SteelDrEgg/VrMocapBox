@@ -4,7 +4,7 @@ namespace VrMocapBox.Runtime.Tests;
 
 /// <summary>
 /// Guards the documented module layout: every project under src/ has a README.md, and project references follow the layering
-/// rules stated in the root README and the per-project READMEs. Pure file inspection (parses the .csproj files).
+/// rules stated in docs/development.md and the per-project READMEs. Pure file inspection (parses the .csproj files).
 /// </summary>
 public class ArchitectureTests
 {
@@ -70,7 +70,7 @@ public class ArchitectureTests
     {
         var violations = Projects
             .Where(p => !File.Exists(Path.Combine(p.Dir, "README.md")))
-            .Select(p => $"{p.Name}: missing README.md in {Path.GetRelativePath(RepoRoot, p.Dir)} (see the 开发约定 section of the root README.md)")
+            .Select(p => $"{p.Name}: missing README.md in {Path.GetRelativePath(RepoRoot, p.Dir)} (see the 开发约定 section of docs/development.md)")
             .ToList();
         AssertNoViolations(violations);
     }

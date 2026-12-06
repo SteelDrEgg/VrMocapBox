@@ -363,7 +363,7 @@ VMC 设备消息只有序列号，丢失了设备类别和显示名（如 `VRLIN
 
 ## 12. 项目结构与分层
 
-各项目的职责、依赖规则、“改什么看哪里”见该项目目录下的 `README.md`（模块地图见根 [README.md](../README.md)）。本节只给出总体分层与依赖方向。
+各项目的职责、依赖规则、“改什么看哪里”见该项目目录下的 `README.md`（模块地图见 [development.md](development.md)）。本节只给出总体分层与依赖方向。
 
 ```
 VrMocapBox.slnx
