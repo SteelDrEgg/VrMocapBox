@@ -538,11 +538,21 @@ public class EngineTests
     [Fact]
     public void HighResolutionTimer_Cancellation_ReturnsPromptly()
     {
+        // Measured from the moment the token is actually cancelled: the CancellationTokenSource timer runs on the thread pool
+        // and can fire late on a busy CI runner, which says nothing about how quickly WaitUntil notices the cancellation.
         using var t = new HighResolutionTimer();
         using var cts = new CancellationTokenSource(30);
+        long cancelledAt = 0;
+        using var reg = cts.Token.Register(() => Interlocked.Exchange(ref cancelledAt, Stopwatch.GetTimestamp()));
         var sw = Stopwatch.StartNew();
         t.WaitUntil(Stopwatch.GetTimestamp() + Stopwatch.Frequency * 10, cts.Token);
-        Assert.True(sw.ElapsedMilliseconds < 500);
+        long returnedAt = Stopwatch.GetTimestamp();
+        Assert.True(sw.Elapsed < TimeSpan.FromSeconds(5), "WaitUntil ignored the cancellation");
+        Assert.True(cts.IsCancellationRequested, "WaitUntil returned before the token was cancelled");
+        // the callback runs right after the token flips, possibly just after WaitUntil already returned
+        Assert.True(SpinWait.SpinUntil(() => Interlocked.Read(ref cancelledAt) != 0, TimeSpan.FromSeconds(5)));
+        long cancelled = Interlocked.Read(ref cancelledAt);
+        Assert.True(Stopwatch.GetElapsedTime(cancelled, returnedAt) < TimeSpan.FromMilliseconds(500)); // checks at least every 50 ms
     }
 }
 
