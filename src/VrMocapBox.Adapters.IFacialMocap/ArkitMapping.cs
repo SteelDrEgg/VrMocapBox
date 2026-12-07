@@ -94,10 +94,10 @@ internal static class ArkitMapping
         if (hly) SplitAxis(p, ly, "eyeLookUp_L", "eyeLookDown_L");
         if (hrx) SplitAxis(p, rx, "eyeLookOut_R", "eyeLookIn_R");
         if (hry) SplitAxis(p, ry, "eyeLookUp_R", "eyeLookDown_R");
-        // Eye sections in degrees, same handedness rule as the head (looking up = +X, looking right = −Y).
+        // Eye sections in degrees (checked on a device): X = pitch, positive = looking down; Y = yaw, positive = looking right.
         // "+ 0f" turns −0 into 0 so absent axes are written as plain zeros.
-        p.LeftEye = new(ly * EyeMaxDegrees + 0f, -lx * EyeMaxDegrees + 0f, 0);
-        p.RightEye = new(ry * EyeMaxDegrees + 0f, -rx * EyeMaxDegrees + 0f, 0);
+        p.LeftEye = new(-ly * EyeMaxDegrees + 0f, lx * EyeMaxDegrees + 0f, 0);
+        p.RightEye = new(-ry * EyeMaxDegrees + 0f, rx * EyeMaxDegrees + 0f, 0);
         p.HasLeftEye = hlx || hly;
         p.HasRightEye = hrx || hry;
 

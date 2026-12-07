@@ -37,6 +37,20 @@ public static class IfmProtocol
 
     public static bool TryGetIndex(string name, out int index) => IndexByName.TryGetValue(name, out index);
 
+    /// <summary>
+    /// The app sends a mirror image: its "_L" shapes are the user's right side (checked on a device: closing the left eye raises
+    /// eyeBlink_R, looking right raises eyeLookOut_L). Indexes of <see cref="IfmPacket"/> follow ARKit (the user's own sides);
+    /// this maps between the two on the wire: _L ↔ _R, jawLeft ↔ jawRight, mouthLeft ↔ mouthRight. Its own inverse.
+    /// </summary>
+    private static readonly int[] WireMirror = BlendshapeNames.Select(n => IndexByName[MirrorName(n)]).ToArray();
+
+    private static string MirrorName(string n) =>
+        n.EndsWith("_L", StringComparison.Ordinal) ? n[..^2] + "_R"
+        : n.EndsWith("_R", StringComparison.Ordinal) ? n[..^2] + "_L"
+        : n.EndsWith("Left", StringComparison.Ordinal) ? n[..^4] + "Right"
+        : n.EndsWith("Right", StringComparison.Ordinal) ? n[..^5] + "Left"
+        : n;
+
     // ---- parsing ----
 
     /// <summary>Parses one datagram. Unknown blendshape names and malformed tokens are skipped; returns false when nothing was recognized.</summary>
@@ -55,7 +69,8 @@ public static class IfmProtocol
             // Names never contain '-' or '&', so the first one separates name and value (a negative value keeps its sign).
             int sep = tok.IndexOfAny('&', '-');
             if (sep <= 0) continue;
-            if (!IndexByName.TryGetValue(tok[..sep].ToString(), out int idx)) continue;
+            if (!IndexByName.TryGetValue(tok[..sep].ToString(), out int wire)) continue;
+            int idx = WireMirror[wire];
             if (!float.TryParse(tok[(sep + 1)..], NumberStyles.Float, CultureInfo.InvariantCulture, out float v) || !float.IsFinite(v)) continue;
             packet.Values[idx] = Math.Clamp(v / 100f, 0f, 1f);
             packet.Present[idx] = true;
@@ -105,7 +120,7 @@ public static class IfmProtocol
         {
             if (!packet.Present[i]) continue;
             int v = (int)MathF.Round(Math.Clamp(packet.Values[i], 0f, 1f) * 100f);
-            sb.Append(BlendshapeNames[i]).Append('-').Append(v.ToString(CultureInfo.InvariantCulture)).Append('|');
+            sb.Append(BlendshapeNames[WireMirror[i]]).Append('-').Append(v.ToString(CultureInfo.InvariantCulture)).Append('|');
         }
         sb.Append('=');
         AppendSection(sb, "head", packet.HeadRotation, packet.HeadPosition);
@@ -126,20 +141,19 @@ public static class IfmProtocol
         sb.Append(string.Create(CultureInfo.InvariantCulture, $"{v.X + 0f:0.######},{v.Y + 0f:0.######},{v.Z + 0f:0.######}"));
 
     // ---- head conversion ----
-    // iFacialMocap: euler angles in degrees and a position, presumably ARKit's right-handed space (Y up, Z towards the viewer).
-    // Unity: left-handed, Quaternion.Euler order Z, X, Y. Converting a right-handed frame by mirroring Z negates the X and Y
-    // rotations. Input and output use the exact inverse of each other, so passing iFacialMocap through VMB keeps the values.
-    // NOT verified against a real device; if axes turn out wrong, only these two functions change.
+    // iFacialMocap angles behave like Unity's (degrees, Quaternion.Euler order Z, X, Y), checked on a device for the eyes
+    // (X positive = down, Y positive = the user's right) and for head yaw (turning left = negative Y). Head pitch, roll and
+    // the position axes are assumed to follow the same convention (not verified). Input and output are exact inverses.
 
     /// <summary>iFacialMocap head (degrees, position) → Unity left-handed pose.</summary>
     public static RigidTransform HeadToUnity(Vector3 eulerDeg, Vector3 position) =>
-        new(new Vector3(position.X, position.Y, -position.Z), UnityEuler(-eulerDeg.X, -eulerDeg.Y, eulerDeg.Z));
+        new(position, UnityEuler(eulerDeg.X, eulerDeg.Y, eulerDeg.Z));
 
     /// <summary>Unity left-handed pose → iFacialMocap head (degrees, position). Inverse of <see cref="HeadToUnity"/>.</summary>
     public static (Vector3 EulerDeg, Vector3 Position) HeadFromUnity(in RigidTransform t)
     {
         var e = PoseFrame.ToEuler(t.Rotation);
-        return (new Vector3(-e.X, -e.Y, e.Z), new Vector3(t.Position.X, t.Position.Y, -t.Position.Z));
+        return (e, t.Position);
     }
 
     /// <summary>Unity <c>Quaternion.Euler(x, y, z)</c> (degrees): rotation about Z, then X, then Y.</summary>

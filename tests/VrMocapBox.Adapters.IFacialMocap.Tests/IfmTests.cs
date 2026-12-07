@@ -78,10 +78,11 @@ public class IfmTests
         Assert.Equal(0.2f, Get(f, FaceKey.BrowInnerUpLeft), 4);
         Assert.Equal(0.2f, Get(f, FaceKey.BrowInnerUpRight), 4);
         Assert.Equal(0.4f, Get(f, FaceKey.CheekPuffLeft), 4);
-        Assert.Equal(1f, Get(f, FaceKey.EyeClosedLeft), 4);
-        Assert.Equal(-0.12f, Get(f, FaceKey.EyeLeftX), 4); // left eye looking out = looking left
-        Assert.False(f.TryGet(FaceKey.EyeLeftY, out _));    // no up/down weights: absent, not zero
-        Assert.False(f.TryGet(FaceKey.EyeClosedRight, out _));
+        // The wire is mirrored: eyeBlink_L is the user's right eye, eyeLookOut_L the right eye looking out (= right).
+        Assert.Equal(1f, Get(f, FaceKey.EyeClosedRight), 4);
+        Assert.Equal(0.12f, Get(f, FaceKey.EyeRightX), 4);
+        Assert.False(f.TryGet(FaceKey.EyeRightY, out _));   // no up/down weights: absent, not zero
+        Assert.False(f.TryGet(FaceKey.EyeClosedLeft, out _));
         Assert.False(f.TryGet(FaceKey.MouthClosed, out _));
         Assert.True(f.TryGetHead(out _));
     }
@@ -124,7 +125,22 @@ public class IfmTests
         var p = new IfmPacket();
         Assert.Equal(2, ArkitMapping.FromFace(face, p));
         string text = IfmProtocol.Format(p);
-        Assert.StartsWith("jawOpen-50|mouthSmile_L-20|=head#0,0,0,0,0,0|rightEye#0,0,0|leftEye#0,0,0|", text);
+        Assert.StartsWith("jawOpen-50|mouthSmile_R-20|=head#0,0,0,0,0,0|rightEye#0,0,0|leftEye#0,0,0|", text);
+    }
+
+    [Fact]
+    public void DeviceCaptureTurningLeftClosingLeftEyeLookingRight()
+    {
+        // Fragment of a real capture: head turned left, left eye closed, eyes looking right.
+        var f = Decode("eyeBlink_R-84|eyeBlink_L-0|eyeLookOut_L-78|eyeLookIn_R-87|jawLeft-3|jawRight-0|" +
+                       "=head#6.913882,-16.789532,1.5519278,-0.051900495,0.004331888,0.022671144|rightEye#5.767949,30.833189,3.432992|leftEye#6.1192,27.809898,3.2181187|");
+        Assert.Equal(0.84f, Get(f, FaceKey.EyeClosedLeft), 4);
+        Assert.Equal(0f, Get(f, FaceKey.EyeClosedRight), 4);
+        Assert.True(Get(f, FaceKey.EyeLeftX) > 0.8f);   // looking right
+        Assert.True(Get(f, FaceKey.EyeRightX) > 0.7f);
+        Assert.Equal(0.03f, Get(f, FaceKey.JawRight), 4);
+        Assert.True(f.TryGetHead(out var head));
+        Assert.True(PoseFrame.ToEuler(head.Rotation).Y < -10); // turned left = negative yaw in Unity
     }
 
     [Fact]
