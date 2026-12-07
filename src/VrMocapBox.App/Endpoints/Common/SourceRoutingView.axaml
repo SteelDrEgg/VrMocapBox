@@ -6,7 +6,8 @@
              x:DataType="c:SourceRoutingPage">
   <DockPanel>
     <StackPanel DockPanel.Dock="Top" Spacing="2" Margin="0,0,0,6">
-      <TextBlock Text="{Binding ChannelSummary}" Classes="dim" />
+      <TextBlock Text="{Binding EntrySummary}" Classes="dim" />
+      <TextBlock Text="{l:Tr app.routing.no_outputs}" Classes="dim" FontSize="12" TextWrapping="Wrap" IsVisible="{Binding !HasColumns}" />
       <TextBlock Text="{Binding LastError}" Foreground="{DynamicResource AppErrorBrush}" IsVisible="{Binding HasLastError}" />
     </StackPanel>
 
@@ -21,18 +22,18 @@
         </ItemsControl.ItemTemplate>
       </ItemsControl>
       <TextBlock DockPanel.Dock="Right" Width="240" Text="{l:Tr app.routing.current_value}" Classes="dim" FontSize="11" VerticalAlignment="Bottom" />
-      <TextBlock Text="{l:Tr app.routing.channel_header}" Classes="dim" FontSize="11" VerticalAlignment="Bottom" />
+      <TextBlock Text="{l:Tr app.routing.entry_header}" Classes="dim" FontSize="11" VerticalAlignment="Bottom" />
     </DockPanel>
 
     <TreeView ItemsSource="{Binding Roots}">
       <TreeView.Styles>
-        <Style Selector="TreeViewItem" x:DataType="c:ChannelNodeVm">
+        <Style Selector="TreeViewItem" x:DataType="c:EntryNodeVm">
           <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay}" />
           <Setter Property="MinHeight" Value="24" />
         </Style>
       </TreeView.Styles>
       <TreeView.DataTemplates>
-        <TreeDataTemplate DataType="c:ChannelNodeVm" ItemsSource="{Binding Children}">
+        <TreeDataTemplate DataType="c:EntryNodeVm" ItemsSource="{Binding Children}">
           <DockPanel>
             <ItemsControl DockPanel.Dock="Right" ItemsSource="{Binding Cells}">
               <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
@@ -46,9 +47,9 @@
               </ItemsControl.ItemTemplate>
             </ItemsControl>
             <Grid DockPanel.Dock="Right" Width="240" IsVisible="{Binding IsLeaf}" Margin="0,0,8,0" ColumnDefinitions="*,Auto">
-              <ProgressBar Minimum="0" Maximum="1" Value="{Binding ScalarFraction}" Height="10" VerticalAlignment="Center" IsVisible="{Binding IsScalar}" />
-              <TextBlock Grid.Column="1" Text="{Binding ValueText}" Classes="mono" Classes.stale="{Binding IsStale}" FontSize="12" VerticalAlignment="Center" Margin="8,0,0,0" IsVisible="{Binding IsScalar}" />
-              <TextBlock Grid.ColumnSpan="2" Text="{Binding ValueText}" Classes="mono" Classes.stale="{Binding IsStale}" FontSize="12" VerticalAlignment="Center" HorizontalAlignment="Left" Margin="4,0" IsVisible="{Binding !IsScalar}" />
+              <ProgressBar Minimum="0" Maximum="1" Value="{Binding Fraction}" Height="10" VerticalAlignment="Center" IsVisible="{Binding HasFraction}" />
+              <TextBlock Grid.Column="1" Text="{Binding ValueText}" Classes="mono" Classes.stale="{Binding IsStale}" FontSize="12" VerticalAlignment="Center" Margin="8,0,0,0" IsVisible="{Binding HasFraction}" />
+              <TextBlock Grid.ColumnSpan="2" Text="{Binding ValueText}" Classes="mono" Classes.stale="{Binding IsStale}" FontSize="12" VerticalAlignment="Center" HorizontalAlignment="Left" Margin="4,0" IsVisible="{Binding !HasFraction}" />
             </Grid>
             <TextBlock Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
           </DockPanel>

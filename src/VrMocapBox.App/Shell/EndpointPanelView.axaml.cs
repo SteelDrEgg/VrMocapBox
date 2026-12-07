@@ -16,7 +16,16 @@ public partial class EndpointPanelView : UserControl
         if (DataContext is not EndpointPanelVm panel || sender is not Control anchor) return;
         var flyout = new MenuFlyout { Placement = PlacementMode.TopEdgeAlignedLeft };
         foreach (var kind in panel.AddKinds)
-            flyout.Items.Add(new MenuItem { Header = kind.Label, Command = panel.AddCommand, CommandParameter = kind });
+            flyout.Items.Add(new MenuItem
+            {
+                // kind name plus its data type (dimmed)
+                Header = new StackPanel
+                {
+                    Orientation = Avalonia.Layout.Orientation.Horizontal, Spacing = 10,
+                    Children = { new TextBlock { Text = kind.Label }, new TextBlock { Text = kind.TypeLabel, Opacity = 0.6 } },
+                },
+                Command = panel.AddCommand, CommandParameter = kind,
+            });
         flyout.ShowAt(anchor);
     }
 

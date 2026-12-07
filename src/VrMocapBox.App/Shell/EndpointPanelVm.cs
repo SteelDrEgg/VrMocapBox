@@ -15,6 +15,8 @@ public sealed class AddKindVm(IAdapterFactory factory)
     public string Kind => Factory.Kind;
     /// <summary>Localized on every read.</summary>
     public string Label => Factory.KindLabel;
+    /// <summary>The semantic type of the kind (localized on every read).</summary>
+    public string TypeLabel => Factory.DataType.Label;
 }
 
 /// <summary>What a panel needs from the shell: refresh the lists, show a page, report a status.</summary>
@@ -101,13 +103,33 @@ public sealed partial class EndpointPanelVm : ObservableObject
         {
             string name = EndpointDefaults.SuggestName(_host.Registry, _host.Engine, kind.Kind, IsSource);
             var settings = EndpointDefaults.SuggestSettings(_host.Registry, _host.Engine, kind.Kind, IsSource);
-            string id = IsSource ? _host.AddSource(kind.Kind, name, settings).Id : _host.AddOutput(kind.Kind, name, settings).Id;
+            var created = IsSource ? (object)_host.AddSource(kind.Kind, name, settings) : _host.AddOutput(kind.Kind, name, settings);
+            string id = created is ISource s ? s.Id : ((IOutput)created).Id;
+            AttachDefaultTransceiver(id, kind.Factory.ProtocolId);
             _shell.RefreshNow();
             SelectedCard = Cards.FirstOrDefault(c => c.Id == id);
             _shell.ShowPage("settings");
             _shell.Report(L.F("app.status.added", name));
         }
         catch (Exception ex) { await _dialogs.MessageAsync(L.T("app.dialog.add_failed"), ex.Message); }
+    }
+
+    /// <summary>A new endpoint of a multi-type protocol starts on the first receiver / transmitter of its protocol, or on a new one when there is none.</summary>
+    private void AttachDefaultTransceiver(string id, string? protocolId)
+    {
+        if (protocolId is null) return;
+        var engine = _host.Engine;
+        string? existing = IsSource
+            ? engine.Receivers.FirstOrDefault(r => r.ProtocolId == protocolId)?.Id
+            : engine.Transmitters.FirstOrDefault(t => t.ProtocolId == protocolId)?.Id;
+        if (existing is null)
+        {
+            var service = new TransceiverService(_host);
+            var r = IsSource ? service.CreateReceiver(protocolId) : service.CreateTransmitter(protocolId);
+            if (!r.Ok) return; // stays unattached; the settings page shows none and offers New...
+            existing = r.Id;
+        }
+        if (IsSource) _host.SetReceiver(id, existing); else _host.SetTransmitter(id, existing);
     }
 
     private bool HasSelection() => SelectedCard is not null;

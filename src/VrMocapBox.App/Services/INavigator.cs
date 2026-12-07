@@ -19,10 +19,14 @@ public enum NavigationTarget
 public interface INavigator
 {
     Task NavigateAsync(NavigationTarget target);
+
+    /// <summary>Opens the receivers (<paramref name="receivers"/> = true) or transmitters window, selecting <paramref name="selectId"/> when given.</summary>
+    void ShowTransceivers(bool receivers, string? selectId = null);
 }
 
 /// <summary>Navigator that does nothing (screenshots, headless runs).</summary>
 public sealed class NoNavigator : INavigator
 {
     public Task NavigateAsync(NavigationTarget target) => Task.CompletedTask;
+    public void ShowTransceivers(bool receivers, string? selectId = null) { }
 }

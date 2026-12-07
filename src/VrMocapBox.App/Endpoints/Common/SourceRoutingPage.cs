@@ -11,30 +11,37 @@ namespace VrMocapBox.App.Endpoints.Common;
 
 public sealed record OutputColumnVm(string Id, string Name);
 
-/// <summary>Routing page of a source: channel tree with live values and one routing checkbox column per output.</summary>
+/// <summary>
+/// Routing page of a source: entry tree (from <c>Source.Frames.Entries</c>, grouped by <see cref="EntryInfo.GroupPath"/>) with live values and one
+/// routing checkbox column per output of the same type. A group's checkbox selects all the entries it holds now.
+/// </summary>
 public sealed partial class SourceRoutingPage : DetailPageBase
 {
     private readonly EngineHost _host;
     private readonly RoutingService _routing;
     private readonly IDialogService _dialogs;
-    private readonly Dictionary<string, ChannelNodeVm> _nodes = new();
-    private int _leafCount;
+    private readonly Dictionary<string, EntryNodeVm> _nodes = new();
+    private readonly HashSet<string> _expandedGroups = new();
+    private readonly Frame _snapshot;
+    private int _seenEntries = -1;
     private int _refreshRequested;
 
     public SourceRoutingPage(EndpointUiContext ctx)
     {
         _host = ctx.Host; _routing = ctx.Routing; _dialogs = ctx.Dialogs; Source = ctx.Source!;
-        SyncChannels();
+        _snapshot = Source.Frames.Type.CreateFrame();
         SyncOutputs();
+        SyncEntries();
     }
 
     public override string Key => "routing";
     public override string Title => L.T("app.page.routing");
 
     public ISource Source { get; }
-    public ObservableCollection<ChannelNodeVm> Roots { get; } = new();
+    public ObservableCollection<EntryNodeVm> Roots { get; } = new();
     public ObservableCollection<OutputColumnVm> Columns { get; } = new();
-    [ObservableProperty] private string _channelSummary = "";
+    public bool HasColumns => Columns.Count > 0;
+    [ObservableProperty] private string _entrySummary = "";
     [ObservableProperty] private string? _lastError;
     public bool HasLastError => !string.IsNullOrEmpty(LastError);
     partial void OnLastErrorChanged(string? value) => OnPropertyChanged(nameof(HasLastError));
@@ -45,63 +52,54 @@ public sealed partial class SourceRoutingPage : DetailPageBase
     public override void Tick(DetailTick t)
     {
         if (t.Force || t.TopologyChanged) SyncOutputs();
-        if (t.Force || t.ChannelsChanged) SyncChannels();
+        if (t.Force || _seenEntries != Source.Frames.EntriesVersion) SyncEntries();
         if (t.Force || t.RoutesChanged || ConsumeRefreshRequest()) RefreshCells();
         UpdateValues();
     }
 
     // ---- tree building ----
 
-    /// <summary>Adds nodes for newly declared channels (existing nodes keep their expansion state).</summary>
-    public void SyncChannels()
+    /// <summary>Rebuilds the tree from the source's entry list when it changed (group expansion is kept).</summary>
+    public void SyncEntries()
     {
-        var chans = Source.Store.Channels;
-        if (chans.Count < _leafCount)
+        _seenEntries = Source.Frames.EntriesVersion;
+        var entries = Source.Frames.Entries;
+        foreach (var (key, node) in _nodes)
+            if (!node.IsLeaf) { if (node.IsExpanded) _expandedGroups.Add(key); else _expandedGroups.Remove(key); }
+        Roots.Clear();
+        _nodes.Clear();
+        var seenGroups = new HashSet<string>();
+        foreach (var info in entries)
         {
-            Roots.Clear(); _nodes.Clear(); _leafCount = 0;
-        }
-        if (chans.Count == _leafCount) return;
-        for (int i = _leafCount; i < chans.Count; i++)
-        {
-            var d = chans[i];
-            ChannelNodeVm? parent = null;
+            EntryNodeVm? parent = null;
             string key = "g";
-            foreach (var g in ChannelGrouping.GetGroupPath(d.Path))
+            foreach (var g in info.GroupPath)
             {
                 key += "/" + g;
                 if (!_nodes.TryGetValue(key, out var node))
                 {
-                    node = new ChannelNodeVm(g, parent) { IsExpanded = parent is null };
+                    // groups seen for the first time start expanded when top-level; later rebuilds keep what the user chose
+                    bool known = _knownGroups.Contains(key);
+                    node = new EntryNodeVm(g, parent) { IsExpanded = known ? _expandedGroups.Contains(key) : parent is null };
+                    _knownGroups.Add(key);
                     _nodes[key] = node;
-                    InsertSorted(parent?.Children ?? Roots, node);
+                    (parent?.Children ?? Roots).Add(node);
                     AddCells(node);
                 }
                 parent = node;
             }
-            var leaf = new ChannelNodeVm(EndpointInfo.SourceLeafLabel(d), parent, d);
-            _nodes["c:" + d.Path.Value] = leaf;
+            var leaf = new EntryNodeVm(info.Label, parent, info);
+            _nodes["e:" + info.Key.Name] = leaf;
             (parent?.Children ?? Roots).Add(leaf);
             AddCells(leaf);
         }
-        _leafCount = chans.Count;
-        ChannelSummary = L.N("app.routing.channels_count", _leafCount, _leafCount);
+        EntrySummary = L.N("app.routing.entries_count", entries.Count, entries.Count);
         RefreshCells();
     }
 
-    private static readonly string[] RootOrder = ["Body", "Face", "Devices", "Params", "Other"];
+    private readonly HashSet<string> _knownGroups = new();
 
-    private static void InsertSorted(ObservableCollection<ChannelNodeVm> list, ChannelNodeVm node)
-    {
-        // Only top-level groups get a fixed order; deeper groups keep first-seen order.
-        if (node.Parent is not null) { list.Add(node); return; }
-        int rank = Array.IndexOf(RootOrder, node.Name);
-        int idx = list.Count;
-        for (int i = 0; i < list.Count; i++)
-            if (Array.IndexOf(RootOrder, list[i].Name) > rank) { idx = i; break; }
-        list.Insert(idx, node);
-    }
-
-    private void AddCells(ChannelNodeVm node)
+    private void AddCells(EntryNodeVm node)
     {
         foreach (var col in Columns)
         {
@@ -110,10 +108,10 @@ public sealed partial class SourceRoutingPage : DetailPageBase
         }
     }
 
-    /// <summary>Rebuilds the output columns after outputs were added/removed/recreated.</summary>
+    /// <summary>Rebuilds the output columns (outputs of the source's type only) after outputs were added / removed / recreated.</summary>
     public void SyncOutputs()
     {
-        var outputs = _host.Engine.Outputs;
+        var outputs = _routing.RoutableOutputs(Source);
         if (outputs.Select(o => (o.Id, o.Name)).SequenceEqual(Columns.Select(c => (c.Id, c.Name)))) return;
         Columns.Clear();
         foreach (var o in outputs) Columns.Add(new OutputColumnVm(o.Id, o.Name));
@@ -122,6 +120,7 @@ public sealed partial class SourceRoutingPage : DetailPageBase
             n.Cells.Clear();
             AddCells(n);
         }
+        OnPropertyChanged(nameof(HasColumns));
         RefreshCells();
     }
 
@@ -133,30 +132,29 @@ public sealed partial class SourceRoutingPage : DetailPageBase
         {
             foreach (var cell in node.Cells)
             {
-                var info = _routing.GetCell(Source.Id, cell.Output, node.Leaves().Select(l => l.Descriptor!));
-                string? tip = info.Total == 0 ? L.T("app.routing.cell_not_accepted")
-                    : info.OtherCount > 0 ? L.F("app.routing.cell_taken", info.OtherCount, info.OtherSourceName) : null;
+                var info = _routing.GetCell(Source.Id, cell.Output, node.Leaves().Select(l => l.Entry!.Key));
+                string? tip = info.OtherCount > 0 ? L.F("app.routing.cell_taken", info.OtherCount, info.OtherSourceName) : null;
                 cell.Update(info.State, info.Enabled, tip);
             }
         }
     }
 
-    /// <summary>Routes (or unroutes) all leaves under <paramref name="node"/> to <paramref name="output"/>; shows the conflict dialog if needed.</summary>
-    public async Task SetRoutedAsync(ChannelNodeVm node, IOutput output, bool on)
+    /// <summary>Routes (or unroutes) all entries under <paramref name="node"/> to <paramref name="output"/>; shows the conflict dialog if needed.</summary>
+    public async Task SetRoutedAsync(EntryNodeVm node, IOutput output, bool on)
     {
         try
         {
-            var paths = _routing.FilterAccepted(output, node.Leaves().Select(l => l.Descriptor!));
+            var keys = node.Leaves().Select(l => l.Entry!.Key).ToList();
             if (!on)
             {
-                _routing.RemoveFromSource(Source.Id, output.Id, paths);
+                _routing.RemoveFromSource(Source.Id, output.Id, keys);
                 return;
             }
-            var result = _routing.Apply(Source.Id, output.Id, paths);
+            var result = _routing.Apply(Source.Id, output.Id, keys);
             if (result.Applied) return;
-            var vm = new ConflictVm(Source.Name, output.Name, result.Conflicts, _routing.SourceName);
+            var vm = new ConflictVm(Source.Name, output.Name, result.Conflicts, _routing.SourceName, GroupOf, LabelOf);
             if (!await _dialogs.ResolveConflictsAsync(vm)) return;
-            _routing.Resolve(Source.Id, output.Id, paths, vm.Resolution, vm.ReplaceSet);
+            _routing.Resolve(Source.Id, output.Id, keys, vm.Resolution, vm.ReplaceSet);
         }
         catch (Exception ex)
         {
@@ -164,12 +162,19 @@ public sealed partial class SourceRoutingPage : DetailPageBase
         }
     }
 
+    private IReadOnlyList<string> GroupOf(EntryKey key)
+        => Source.Frames.TryGetEntry(key.Name, out var info) ? info.GroupPath : Source.Frames.Type.GroupPath(key);
+
+    private string LabelOf(EntryKey key) => Source.Frames.TryGetEntry(key.Name, out var info) ? info.Label : key.Name;
+
     // ---- values (30 Hz) ----
 
+    /// <summary>Copies the source's published frame once and shows the values of the visible entries.</summary>
     public void UpdateValues()
     {
+        Source.Frames.Snapshot(_snapshot);
         long now = Stopwatch.GetTimestamp();
         foreach (var n in _nodes.Values)
-            if (n.IsLeaf && n.IsVisibleInTree) n.UpdateValue(Source.Store, now);
+            if (n.IsLeaf && n.IsVisibleInTree) n.UpdateValue(_snapshot, now);
     }
 }

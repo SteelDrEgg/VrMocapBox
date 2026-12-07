@@ -1,7 +1,6 @@
 using Avalonia.Media;
 using VrMocapBox.App.Detail;
 using VrMocapBox.App.Endpoints.SteamVr;
-using VrMocapBox.App.Endpoints.Vmc;
 using VrMocapBox.App.Endpoints.Vmt;
 
 namespace VrMocapBox.App.Endpoints;
@@ -18,12 +17,20 @@ public sealed class EndpointUiRegistry
 
     public PageViewRegistry Views { get; } = new();
 
+    private static readonly Color VmcColor = Color.Parse("#2E9E6B");
+    private static readonly Color VmbColor = Color.Parse("#1E88A8");
+
     /// <summary>The built-in modules. A new adapter with special UI adds one line here.</summary>
     public static EndpointUiRegistry CreateDefault()
     {
         var r = new EndpointUiRegistry();
-        r.Register(new VmcUiModule());
-        r.Register(new DefaultEndpointUi("vmc", false, Color.Parse("#2E9E6B")));
+        // protocol families share a badge color: VMC green, VMB teal (both sides of every kind)
+        foreach (var kind in new[] { "vmc", "vmc-tracker", "vmc-pose" })
+            foreach (bool isSource in new[] { true, false })
+                r.Register(new DefaultEndpointUi(kind, isSource, VmcColor));
+        foreach (var kind in new[] { "vmb-tracker", "vmb-pose" })
+            foreach (bool isSource in new[] { true, false })
+                r.Register(new DefaultEndpointUi(kind, isSource, VmbColor));
         r.Register(new VmtUiModule());
         r.Register(new SteamVrUiModule());
         return r;

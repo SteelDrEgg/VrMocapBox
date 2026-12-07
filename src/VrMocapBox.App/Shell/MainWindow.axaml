@@ -26,6 +26,9 @@
           <MenuItem Header="{l:Tr app.menu.firewall}" Command="{Binding CheckFirewallCommand}" IsVisible="{Binding IsFirewallSupported}" />
         </MenuItem>
         <MenuItem Header="{l:Tr app.menu.options}">
+          <MenuItem Header="{l:Tr app.menu.receivers}" Command="{Binding OpenReceiversCommand}" />
+          <MenuItem Header="{l:Tr app.menu.transmitters}" Command="{Binding OpenTransmittersCommand}" />
+          <Separator />
           <MenuItem x:Name="LanguageMenu" Header="{l:Tr app.menu.language}" />
           <Separator />
           <MenuItem Header="{l:Tr app.menu.about}" Command="{Binding ShowAboutCommand}" />
