@@ -29,6 +29,13 @@ public sealed class UdpOscReceiver : IDisposable
     /// <summary>Raised on the receive thread for every message (bundles flattened).</summary>
     public event Action<OscMessage, IPEndPoint>? MessageReceived;
 
+    /// <summary>Raised on the receive thread when a packet arrived, before any of its <see cref="MessageReceived"/> events.</summary>
+    public event Action? PacketStarted;
+
+    /// <summary>Raised on the receive thread after all messages of a packet were delivered; the argument is false when the packet
+    /// was malformed (messages decoded before the error were still delivered).</summary>
+    public event Action<bool>? PacketCompleted;
+
     public long PacketsReceived => Interlocked.Read(ref _packets);
     public long MessagesReceived => Interlocked.Read(ref _messages);
     public long MalformedPackets => Interlocked.Read(ref _malformed);
@@ -118,6 +125,8 @@ public sealed class UdpOscReceiver : IDisposable
             Interlocked.Add(ref _bytes, n);
             IPEndPoint source = (IPEndPoint)template.Create(sa);
             bool ok;
+            try { PacketStarted?.Invoke(); }
+            catch { Interlocked.Increment(ref _handlerErrors); }
             try
             {
                 ok = OscParser.Parse(buffer.AsSpan(0, n), m =>
@@ -129,6 +138,8 @@ public sealed class UdpOscReceiver : IDisposable
             }
             catch { ok = false; }
             if (!ok) Interlocked.Increment(ref _malformed);
+            try { PacketCompleted?.Invoke(ok); }
+            catch { Interlocked.Increment(ref _handlerErrors); }
         }
     }
 

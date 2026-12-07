@@ -16,6 +16,7 @@
     <Project Path="tests/VrMocapBox.Adapters.Vmt.Tests/VrMocapBox.Adapters.Vmt.Tests.csproj" />
     <Project Path="tests/VrMocapBox.Core.Tests/VrMocapBox.Core.Tests.csproj" />
     <Project Path="tests/VrMocapBox.Osc.Tests/VrMocapBox.Osc.Tests.csproj" />
+    <Project Path="tests/VrMocapBox.OscTransport.Tests/VrMocapBox.OscTransport.Tests.csproj" />
     <Project Path="tests/VrMocapBox.Runtime.Tests/VrMocapBox.Runtime.Tests.csproj" />
   </Folder>
 </Solution>
