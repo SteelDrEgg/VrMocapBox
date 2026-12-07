@@ -1,4 +1,5 @@
 using VrMocapBox.App.Dialogs;
+using VrMocapBox.App.Transceivers;
 
 namespace VrMocapBox.App.Services;
 
@@ -11,6 +12,8 @@ public interface IDialogService
     Task<string?> PickOpenFileAsync();
     Task<string?> PickSaveFileAsync(string? suggestedName);
     Task ShowSteamVrSettingsAsync(SteamVrSettingsVm vm);
+    /// <summary>Shows the receivers / transmitters window (modeless; an already open window of the same kind is brought forward).</summary>
+    void ShowTransceivers(TransceiversVm vm);
 }
 
 /// <summary>
@@ -29,4 +32,7 @@ public sealed class AutoDialogService : IDialogService
     public Task<string?> PickOpenFileAsync() => Task.FromResult<string?>(null);
     public Task<string?> PickSaveFileAsync(string? suggestedName) => Task.FromResult<string?>(null);
     public Task ShowSteamVrSettingsAsync(SteamVrSettingsVm vm) => Task.CompletedTask;
+    /// <summary>The windows that were asked for (receivers = true).</summary>
+    public List<bool> Transceivers { get; } = new();
+    public void ShowTransceivers(TransceiversVm vm) => Transceivers.Add(vm.IsReceiver);
 }

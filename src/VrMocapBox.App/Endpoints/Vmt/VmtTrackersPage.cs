@@ -33,7 +33,7 @@ public sealed partial class VmtTrackersPage : DetailPageBase
 
     public override void Tick(DetailTick t)
     {
-        if (t.Force || t.Slow || t.RoutesChanged || t.ChannelsChanged) UpdateAssignments();
+        if (t.Force || t.Slow || t.RoutesChanged || t.EntriesChanged) UpdateAssignments();
     }
 
     /// <summary>Unsubscribes from the output (the instance is replaced when the endpoint is edited; the new one gets new pages).</summary>
@@ -58,12 +58,12 @@ public sealed partial class VmtTrackersPage : DetailPageBase
     public void RequestRefresh() => OnTrackersChanged();
 
     /// <summary>
-    /// Row-targeted device assignment from the dropdown of row <paramref name="index"/>: routes the chosen channel to this output
+    /// Row-targeted device assignment from the dropdown of row <paramref name="index"/>: routes the chosen tracker to this output
     /// from the chosen source (or removes the route for "unassigned") and puts it into that row.
     /// </summary>
     public void AssignDevice(int index, VmtDeviceOption option)
     {
-        _service.AssignDevice(_vmt, index, option.SourceId, option.Path);
+        _service.AssignDevice(_vmt, index, option.SourceId, option.Serial);
         RequestRefresh();
     }
 
@@ -89,8 +89,8 @@ public sealed partial class VmtTrackersPage : DetailPageBase
                 int cur = Trackers.IndexOf(row);
                 if (cur != i && i < Trackers.Count) Trackers.Move(cur, i);
             }
-            var opts = r.Options.Select(o => new VmtDeviceOption(o.SourceId, o.Path, o.Text)).ToArray();
-            var current = new VmtDeviceOption(r.Current.SourceId, r.Current.Path, r.Current.Text);
+            var opts = r.Options.Select(o => new VmtDeviceOption(o.SourceId, o.Serial, o.Text)).ToArray();
+            var current = new VmtDeviceOption(r.Current.SourceId, r.Current.Serial, r.Current.Text);
             var indices = r.AvailableIndices.Select(n => new VmtIndexChoice(n)).ToArray();
             row.Update(t, opts, current, indices);
         }

@@ -3,6 +3,7 @@ using Avalonia.Layout;
 using Avalonia.Platform.Storage;
 using VrMocapBox.App.Services;
 using VrMocapBox.App.Dialogs;
+using VrMocapBox.App.Transceivers;
 
 namespace VrMocapBox.App.Dialogs;
 
@@ -62,6 +63,24 @@ public sealed class DialogService(Func<Window?> owner) : IDialogService
             Title = L.T("app.file.save_title"), SuggestedFileName = suggestedName ?? "profile.json", DefaultExtension = "json", FileTypeChoices = [Json],
         });
         return r?.TryGetLocalPath();
+    }
+
+    private readonly Dictionary<TransceiversVm, TransceiversWindow> _transceiverWindows = new();
+
+    public void ShowTransceivers(TransceiversVm vm)
+    {
+        if (_transceiverWindows.TryGetValue(vm, out var open))
+        {
+            if (open.WindowState == WindowState.Minimized) open.WindowState = WindowState.Normal;
+            open.Activate();
+            return;
+        }
+        var win = new TransceiversWindow { DataContext = vm };
+        void Raise() => Owner?.Activate();
+        vm.EndpointOpened += Raise;
+        win.Closed += (_, _) => { _transceiverWindows.Remove(vm); vm.EndpointOpened -= Raise; };
+        _transceiverWindows[vm] = win;
+        if (Owner is { } o) win.Show(o); else win.Show();
     }
 
     public async Task ShowSteamVrSettingsAsync(SteamVrSettingsVm vm)

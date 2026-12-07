@@ -17,15 +17,15 @@ public sealed record VmtIndexChoice(int Index)
     public override string ToString() => VmtUiLogic.IndexText(Index);
 }
 
-/// <summary>Entry of a row's device dropdown: a <c>Device/*</c> channel of a source, or "未分配" (null path). Equality ignores the text.</summary>
-public sealed class VmtDeviceOption(string? sourceId, string? path, string text) : IEquatable<VmtDeviceOption>
+/// <summary>Entry of a row's device dropdown: a tracker of a source (by serial), or "未分配" (null serial). Equality ignores the text.</summary>
+public sealed class VmtDeviceOption(string? sourceId, string? serial, string text) : IEquatable<VmtDeviceOption>
 {
     public string? SourceId { get; } = sourceId;
-    public string? Path { get; } = path;
+    public string? Serial { get; } = serial;
     public string Text { get; } = text;
-    public bool Equals(VmtDeviceOption? o) => o is not null && SourceId == o.SourceId && Path == o.Path;
+    public bool Equals(VmtDeviceOption? o) => o is not null && SourceId == o.SourceId && Serial == o.Serial;
     public override bool Equals(object? obj) => Equals(obj as VmtDeviceOption);
-    public override int GetHashCode() => HashCode.Combine(SourceId, Path);
+    public override int GetHashCode() => HashCode.Combine(SourceId, Serial);
     public override string ToString() => Text;
 }
 

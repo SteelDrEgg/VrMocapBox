@@ -24,6 +24,15 @@
                   <TextBlock Text="{l:Tr app.settings.name}" VerticalAlignment="Center" />
                   <TextBox Grid.Column="1" Text="{Binding Owner.Name}" />
                 </Grid>
+                <!-- receiver / transmitter of endpoints on a multi-type protocol: applied immediately -->
+                <StackPanel Margin="0,0,0,8" IsVisible="{Binding ShowTransceiver}">
+                  <Grid ColumnDefinitions="150,*">
+                    <TextBlock Text="{Binding Owner.Transceiver.Label}" VerticalAlignment="Center" />
+                    <ComboBox Grid.Column="1" HorizontalAlignment="Stretch" ItemsSource="{Binding Owner.Transceiver.Choices}" SelectedItem="{Binding Owner.Transceiver.Selected}" />
+                  </Grid>
+                  <TextBlock Text="{l:Tr app.settings.transceiver_hint}" Classes="dim" FontSize="11" TextWrapping="Wrap" Margin="150,2,0,0" />
+                  <TextBlock Text="{Binding Owner.Transceiver.Error}" Foreground="{DynamicResource AppErrorBrush}" TextWrapping="Wrap" Margin="150,2,0,0" IsVisible="{Binding Owner.Transceiver.HasError}" />
+                </StackPanel>
                 <ItemsControl ItemsSource="{Binding Fields}">
                   <ItemsControl.DataTemplates>
                     <DataTemplate DataType="c:TextFieldVm">

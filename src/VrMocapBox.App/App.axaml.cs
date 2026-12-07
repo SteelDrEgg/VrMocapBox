@@ -9,6 +9,7 @@ using VrMocapBox.App.Dialogs;
 using VrMocapBox.App.Endpoints.Common;
 using VrMocapBox.App.Services;
 using VrMocapBox.App.Shell;
+using VrMocapBox.App.Transceivers;
 using VrMocapBox.Core;
 using VrMocapBox.Runtime;
 
@@ -56,18 +57,20 @@ public partial class App : Application
     }
 
     private static readonly List<Avalonia.Controls.Window> _smokeDialogs = new();
-    private const int SmokeSourcePort = 39540;
+    private const int SmokeReceivePort = 39540;
 
     // The smoke profile deliberately uses Chinese names (CJK paths through the UI); see the allowlist in the App localization test.
     private static ProfileConfig SmokeProfile()
     {
-        // a real network port: the firewall hint needs one (the smoke firewall reports it as blocked until the fix ran)
-        var empty = System.Text.Json.JsonSerializer.SerializeToElement(new { port = SmokeSourcePort });
-        var outS = System.Text.Json.JsonSerializer.SerializeToElement(new { host = "127.0.0.1", port = 39539, rateHz = 30 });
-        return new ProfileConfig(
-            [new("smoke-in", "vmc", "Smoke 输入", empty)],
-            [new("smoke-out", "vmc", "Smoke 输出", outS)],
-            []);
+        var none = System.Text.Json.JsonSerializer.SerializeToElement(new { });
+        // a real network port for the receiver: the firewall hint needs one (the smoke firewall reports it as blocked until the fix ran)
+        return new ProfileConfig
+        {
+            Receivers = [new("smoke-rx", "vmc", "Smoke 接收器", SmokeReceivePort)],
+            Transmitters = [new("smoke-tx", "vmc", "Smoke 发射器", "127.0.0.1", 39539, 30)],
+            Sources = [new("smoke-in", "vmc-pose", "Smoke 输入", none, "smoke-rx")],
+            Outputs = [new("smoke-out", "vmc-pose", "Smoke 输出", none, "smoke-tx")],
+        };
     }
 
     private static bool HasText(IClassicDesktopStyleApplicationLifetime desktop, string text)
@@ -78,13 +81,14 @@ public partial class App : Application
         if (!condition) throw new Exception("smoke: " + what);
     }
 
-    /// <summary>Exercises the shell (panels, selection, add / settings / routing / delete, language, firewall hint and navigator) for ~3 s, then exits with code 0.</summary>
+    /// <summary>Exercises the shell (panels, selection, add / settings / routing / delete, language, receivers window, firewall hint and navigator) for ~5 s, then exits with code 0.</summary>
     private static void RunSmoke(IClassicDesktopStyleApplicationLifetime desktop, MainViewModel vm, EngineHost host, IEnvironmentState environment, AutoDialogService dialogs,
         SmokeFirewallAccess firewall, List<string> openedUris)
     {
         int step = 0, waited = 0;
         Func<bool>? waitFor = null; // the background environment checks need a moment: the script pauses until the condition holds
-        HintsVm? Hints() => (vm.Detail?.SelectedPage as StatusPage)?.Extras.OfType<HintsVm>().FirstOrDefault();
+        TransceiversVm? rxWin = null;
+        HintsVm? Hints() => rxWin?.Items.FirstOrDefault(i => i.Id == "smoke-rx")?.Hints;
         string? addedSource = null, addedSource2 = null, addedOutput = null;
         var timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(100) };
         timer.Tick += (_, _) =>
@@ -103,17 +107,21 @@ public partial class App : Application
                 step++;
                 if (step == 2)
                 {
-                    var src = host.Engine.FindSource("smoke-in")!;
-                    foreach (var b in new[] { "Hips", "LeftHand", "LeftIndexProximal" })
-                        src.Store.WriteBone(new ChannelDescriptor(ChannelPath.Body(b), ChannelType.BoneLocal), BoneLocal.Identity);
-                    src.Store.WritePose(new ChannelDescriptor(ChannelPath.Root, ChannelType.TrackedPose), TrackedPose.Identity);
-                    src.Store.WriteScalar(new ChannelDescriptor(ChannelPath.Face("JawOpen"), ChannelType.Scalar), 0.5f);
+                    // feed the pose input directly (the receiver socket is not needed for the shell checks)
+                    var src = (FrameStore<PoseFrame>)host.Engine.FindSource("smoke-in")!.Frames;
+                    long now = System.Diagnostics.Stopwatch.GetTimestamp();
+                    foreach (var b in new[] { HumanBone.Hips, HumanBone.LeftHand, HumanBone.LeftIndexProximal })
+                        src.Working.SetBone(b, RigidTransform.Identity, now);
+                    src.Working.SetRoot(RigidTransform.Identity, now);
+                    src.Publish();
                     vm.Sources.SelectedCard = vm.Sources.Cards.First(c => c.Id == "smoke-in");
                     Require(vm.Detail is not null && vm.SelectedCard?.Id == "smoke-in", "selecting a source builds its detail");
-                    // the status page of the source asks the environment about its port; wait for the (fake) blocked firewall to show up as a hint
-                    Require(Hints() is not null, "the source status page has a hints extra");
+                    // the receivers window asks the environment about the receiver's port; wait for the (fake) blocked firewall to show up as a hint
+                    rxWin = new TransceiversVm(host, new TransceiverService(host), environment, vm.Navigator, true, vm.SelectEndpoint);
+                    rxWin.Select("smoke-rx");
+                    Require(Hints() is not null && rxWin.Selected?.Id == "smoke-rx" && rxWin.Selected.Users.Count == 1, "the receiver shows its user and has a hints extra");
                     environment.RefreshNow();
-                    waitFor = () => { vm.Tick(true); return Hints()?.Items is [var item] && HasText(desktop, item.Text); }; // shown and rendered
+                    waitFor = () => { vm.Tick(true); rxWin.Refresh(); return Hints()?.Items is [_]; };
                 }
                 if (step == 3)
                 {
@@ -121,7 +129,7 @@ public partial class App : Application
                     var hint = Hints()!.Items.Single();
                     Require(hint.Text.StartsWith(L.T("runtime.firewall.status.blocked")) && hint.Buttons.Count == 1 && hint.Buttons[0].IsPrimary, "firewall hint shown with its fix button");
                     hint.Buttons[0].Command.Execute(null); // confirmation (auto-accepted) -> fake elevated fix -> re-check
-                    waitFor = () => { vm.Tick(true); return firewall.AllowCalls == 1 && Hints()!.Items.Count == 0; };
+                    waitFor = () => { vm.Tick(true); rxWin!.Refresh(); return firewall.AllowCalls == 1 && Hints()!.Items.Count == 0; };
                 }
                 if (step == 6)
                 {
@@ -137,23 +145,30 @@ public partial class App : Application
                     vm.Navigator.NavigateAsync(NavigationTarget.StartSteamVr).GetAwaiter().GetResult();
                     vm.Navigator.NavigateAsync(NavigationTarget.FirewallSettings).GetAwaiter().GetResult();
                     Require(openedUris.SequenceEqual([AppNavigator.StartSteamVrUri, AppNavigator.FirewallSettingsUri]), "navigator opened the Steam and firewall URIs");
+                    // Options / Receivers and Transmitters ask the dialog service for their windows
+                    vm.OpenReceiversCommand.Execute(null);
+                    vm.OpenTransmittersCommand.Execute(null);
+                    Require(dialogs.Transceivers.SequenceEqual([true, false]), "the options menu opens the receivers and transmitters windows");
                 }
                 if (step == 3)
                 {
-                    // instantiate every dialog once so XAML/binding problems surface
-                    var conflict = new ConflictVm("A", "B", [new RouteConflict("out", ChannelPath.Body("Hips"), "x", "y"), new RouteConflict("out", ChannelPath.Body("LeftHand"), "x", "y")], id => id);
+                    // instantiate every dialog and window once so XAML/binding problems surface
+                    var conflict = new ConflictVm("A", "B", [new RouteConflict("out", PoseType.Instance.TryGetKey("Hips", out var hips) ? hips : default, "x", "y"),
+                        new RouteConflict("out", PoseType.Instance.TryGetKey("LeftHand", out var lh) ? lh : default, "x", "y")], id => id, PoseType.Instance.GroupPath);
                     _smokeDialogs.Add(new ConflictDialog { DataContext = conflict });
                     _smokeDialogs.Add(new SteamVrSettingsDialog { DataContext = new SteamVrSettingsVm(dialogs, driver: new VmbDriverVm(dialogs, new DefaultVmbDriverBackend(VrMocapBox.Adapters.Vmt.VmbDriverInstaller.CreateDefault(), host.Driver))) });
+                    _smokeDialogs.Add(new TransceiversWindow { DataContext = rxWin });
+                    _smokeDialogs.Add(new TransceiversWindow { DataContext = new TransceiversVm(host, new TransceiverService(host), environment, vm.Navigator, false, vm.SelectEndpoint) });
                     foreach (var dlg in _smokeDialogs) dlg.Show();
                 }
                 if (step == 7) foreach (var dlg in _smokeDialogs) dlg.Close();
                 if (step == 9)
                 {
-                    // edit = recreate with the same id; routes must survive
-                    host.ReplaceSource("smoke-in", "Smoke 输入 (已编辑)", System.Text.Json.JsonSerializer.SerializeToElement(new { port = SmokeSourcePort }));
-                    var conflictMsg = EndpointValidator.CheckSourcePort(host.Registry, host.Engine, null, "vmc", System.Text.Json.JsonSerializer.SerializeToElement(new { port = 39539 }));
+                    // edit = recreate with the same id; routes and the receiver attachment must survive
+                    host.ReplaceSource("smoke-in", "Smoke 输入 (已编辑)", System.Text.Json.JsonSerializer.SerializeToElement(new { }));
                     vm.Tick(true);
                     Require(vm.Sources.Cards.Any(c => c.Name == "Smoke 输入 (已编辑)"), "the source card follows a rebuilt endpoint");
+                    Require(host.Engine.ReceiverOf("smoke-in") == "smoke-rx", "the rebuilt source stays on its receiver");
                 }
                 vm.Tick();
                 if (step == 4)
@@ -164,9 +179,13 @@ public partial class App : Application
                 }
                 if (step == 5 && vm.Detail?.SelectedPage is SourceRoutingPage d)
                 {
-                    // route the whole Body group to the output through the same path the checkbox uses
-                    var body = d.Roots.First(r => r.Name == "Body");
-                    d.SetRoutedAsync(body, host.Engine.FindOutput("smoke-out")!, true).GetAwaiter().GetResult();
+                    // the tree comes from the source's entries; only outputs of the same type get a column
+                    Require(d.Columns.Count == 1 && d.Columns[0].Id == "smoke-out", "source routing page has a column for the pose output");
+                    Require(d.Roots.SelectMany(r => r.Leaves()).Count() == 4, "source routing page lists the four published entries");
+                    // route every top-level node (groups are "select all") to the output through the same path the checkbox uses
+                    foreach (var root in d.Roots.ToList())
+                        d.SetRoutedAsync(root, host.Engine.FindOutput("smoke-out")!, true).GetAwaiter().GetResult();
+                    Require(host.Engine.Routes.GetRoutesForOutput("smoke-out").Count == 4, "group checkboxes select all entries");
                 }
                 if (step == 8)
                 {
@@ -180,6 +199,7 @@ public partial class App : Application
                     // settings page: edit, revert, edit again, apply (renames the output)
                     det.SelectKey("settings");
                     var sp = det.SelectedPage as SettingsPage ?? throw new Exception("settings page not available");
+                    Require(sp.Transceiver is { IsReceiver: false } && sp.Transceiver.Selected?.Id == "smoke-tx", "the output's settings page shows its transmitter");
                     sp.Name = "Smoke 输出 (已改名)";
                     if (!sp.IsDirty) throw new Exception("settings page should be dirty");
                     sp.RevertCommand.Execute(null);
@@ -193,6 +213,33 @@ public partial class App : Application
                     if (vm.Detail?.SelectedPage is not SettingsPage { IsDirty: false } sp2 || sp2.Name != "Smoke 输出 (已改名)")
                         throw new Exception("settings page was not kept after apply: " + vm.Detail?.SelectedPage?.Key);
                     Require(vm.Outputs.SelectedCard?.Name == "Smoke 输出 (已改名)", "output card follows the rename");
+                    // the transmitter dropdown applies immediately: "New..." creates a transmitter and attaches the output, choosing the old one goes back
+                    var picker = sp2.Transceiver!;
+                    picker.Choose(picker.Choices.First(c => c.Kind == TransceiverChoiceKind.New));
+                    string? created = host.Engine.TransmitterOf("smoke-out");
+                    Require(created is not null && created != "smoke-tx" && picker.Selected?.Id == created, "New... attaches a freshly created transmitter");
+                    picker.Choose(picker.Choices.First(c => c.Id == "smoke-tx"));
+                    Require(host.Engine.TransmitterOf("smoke-out") == "smoke-tx", "choosing a transmitter attaches it immediately");
+                    picker.Choose(picker.Choices.First(c => c.Kind == TransceiverChoiceKind.Manage));
+                    Require(picker.Selected?.Id == "smoke-tx", "Manage... leaves the attachment alone");
+                    // the receivers / transmitters logic: unused ones can be removed, used ones cannot
+                    var txWin = new TransceiversVm(host, new TransceiverService(host), environment, vm.Navigator, false, vm.SelectEndpoint);
+                    var unused = txWin.Items.First(i => i.Id == created);
+                    Require(unused.IsUnused && unused.RemoveCommand.CanExecute(null), "the new transmitter is unused and can be removed");
+                    Require(!txWin.Items.First(i => i.Id == "smoke-tx").RemoveCommand.CanExecute(null), "a transmitter in use cannot be removed");
+                    unused.RemoveCommand.Execute(null);
+                    Require(host.Engine.FindTransmitter(created!) is null, "the unused transmitter was removed");
+                    // inline validation: a bad port shows an error and cannot be applied
+                    var item = txWin.Items.First(i => i.Id == "smoke-tx");
+                    item.PortText = "abc";
+                    Require(item.HasError && !item.ApplyCommand.CanExecute(null), "an invalid port is reported inline");
+                    item.PortText = "39600";
+                    Require(!item.HasError && item.ApplyCommand.CanExecute(null), "a valid port can be applied");
+                    item.ApplyCommand.Execute(null);
+                    Require(host.Engine.FindTransmitter("smoke-tx")!.Settings.Port == 39600 && host.Engine.TransmitterOf("smoke-out") == "smoke-tx", "editing a transmitter keeps its users");
+                    // a user in the list selects its endpoint
+                    item.Users.Single().OpenCommand.Execute(null);
+                    Require(vm.SelectedCard?.Id == "smoke-out", "clicking a user selects the endpoint");
                     vm.SetLanguageCommand.Execute("en-US");
                 }
                 if (step == 12)
@@ -217,27 +264,27 @@ public partial class App : Application
                 }
                 if (step == 15)
                 {
-                    // "+" on the sources panel (twice): unique default names, non-conflicting ports, selected, settings page shown
-                    var vmcSource = vm.Sources.AddKinds.First(k => k.Kind == "vmc");
-                    vm.Sources.AddCommand.Execute(vmcSource);
+                    // "+" on the sources panel (twice): unique default names, attached to the existing receiver, selected, settings page shown
+                    var kind = vm.Sources.AddKinds.First(k => k.Kind == "vmc-tracker");
+                    Require(kind.TypeLabel == TrackerType.Instance.Label, "the add menu shows the type of each kind");
+                    vm.Sources.AddCommand.Execute(kind);
                     addedSource = vm.Sources.SelectedCard?.Id;
-                    vm.Sources.AddCommand.Execute(vmcSource);
+                    vm.Sources.AddCommand.Execute(kind);
                     addedSource2 = vm.Sources.SelectedCard?.Id;
                     Require(addedSource is not null && addedSource2 is not null && addedSource != addedSource2, "added sources are selected");
                     var names = host.Engine.Sources.Select(s => s.Name).ToList();
                     Require(names.Distinct().Count() == names.Count, "default source names are unique: " + string.Join(", ", names));
-                    var ports = new[] { addedSource, addedSource2 }.Select(id => host.Engine.FindSource(id!)!.GetSettings().GetProperty("port").GetInt32()).ToList();
-                    Require(ports[0] != ports[1] && ports.All(p => p != 0), "default source ports are unique");
-                    Require(EndpointValidator.CheckSourcePort(host.Registry, host.Engine, addedSource2, "vmc", host.Engine.FindSource(addedSource2!)!.GetSettings()) is null, "default port does not conflict");
+                    Require(host.Engine.ReceiverOf(addedSource!) == "smoke-rx" && host.Engine.ReceiverOf(addedSource2!) == "smoke-rx", "added protocol sources use the existing receiver");
                     Require(vm.Detail?.SelectedPage?.Key == "settings" && vm.Outputs.SelectedCard is null, "added source opens its settings page and clears the output selection");
                 }
                 if (step == 16)
                 {
                     // "+" on the outputs panel: selecting it clears the source selection
-                    vm.Outputs.AddCommand.Execute(vm.Outputs.AddKinds.First(k => k.Kind == "vmc"));
+                    vm.Outputs.AddCommand.Execute(vm.Outputs.AddKinds.First(k => k.Kind == "vmc-pose"));
                     addedOutput = vm.Outputs.SelectedCard?.Id;
                     Require(addedOutput is not null && vm.Sources.SelectedCard is null, "added output replaces the selection");
                     Require(vm.Detail?.SelectedPage?.Key == "settings", "added output opens its settings page");
+                    Require(host.Engine.TransmitterOf(addedOutput!) == "smoke-tx", "the added output uses the existing transmitter");
                     Require(vm.Outputs.Cards.Select(c => c.Name).Distinct().Count() == vm.Outputs.Cards.Count, "default output names are unique");
                 }
                 if (step == 17)

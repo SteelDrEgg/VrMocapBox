@@ -5,13 +5,25 @@ using VrMocapBox.Runtime;
 namespace VrMocapBox.App.Endpoints.Common;
 
 /// <summary>
-/// Hint of a source that listens on a UDP port for other computers: the Windows Firewall (or a non-private network) keeps its data out.
-/// <see cref="DefaultPages.For"/> adds it to the status page of every source whose factory is an <see cref="IUdpPortClaim"/>;
-/// a module with its own pages adds it with <c>status.Extras.Add(NetworkSourceHints.Create(ctx))</c>.
+/// Hint of something that listens on a UDP port for other computers: the Windows Firewall (or a non-private network) keeps its data out.
+/// Receivers get it in the receivers window (<see cref="ForPorts"/>); self-transport sources whose factory is an <see cref="IUdpPortClaim"/>
+/// get it on their status page (<see cref="DefaultPages.For"/> adds it; a module with its own pages adds it with
+/// <c>status.Extras.Add(NetworkSourceHints.Create(ctx))</c>).
 /// </summary>
 public static class NetworkSourceHints
 {
     public static HintsVm Create(EndpointUiContext ctx) => new(ctx.Navigator, () => Compute(ctx));
+
+    /// <summary>Hint for the given listening ports (read on every refresh, e.g. <c>EndpointInfo.NetworkListenPorts(receiver)</c>).</summary>
+    public static HintsVm ForPorts(IEnvironmentState environment, INavigator navigator, Func<IReadOnlyList<int>> ports)
+        => new(navigator, () => Compute(environment, ports()));
+
+    private static IReadOnlyList<HintItem> Compute(IEnvironmentState environment, IReadOnlyList<int> ports)
+    {
+        if (!environment.FirewallAccess.IsSupported || ports.Count == 0) return [];
+        if (environment.Firewall(ports) is not { NeedsAttention: true } status) return [];
+        return [Firewall(status)];
+    }
 
     /// <summary>The listen port of the source when it is open to the network (null: no port, port 0 or loopback only).</summary>
     public static int? NetworkPort(EndpointUiContext ctx)
@@ -23,9 +35,7 @@ public static class NetworkSourceHints
 
     public static IReadOnlyList<HintItem> Compute(EndpointUiContext ctx)
     {
-        if (!ctx.Environment.FirewallAccess.IsSupported || NetworkPort(ctx) is not int port) return [];
-        if (ctx.Environment.Firewall([port]) is not { NeedsAttention: true } status) return [];
-        return [Firewall(status)];
+        return NetworkPort(ctx) is int port ? Compute(ctx.Environment, [port]) : [];
     }
 
     /// <summary>The structured status (<see cref="FirewallTexts.StatusLines"/>) with the button that helps: the one-click fix on a private

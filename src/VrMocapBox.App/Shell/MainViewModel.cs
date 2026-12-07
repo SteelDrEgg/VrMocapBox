@@ -20,7 +20,7 @@ public sealed partial class MainViewModel : ObservableObject, IShellActions, IDi
     private readonly IDialogService _dialogs;
     private readonly AppPreferencesStore? _preferencesStore;
     private readonly IEnvironmentState _environment;
-    private int _seenTopology = -1, _seenRoutes = -1, _seenChannels = -1;
+    private int _seenTopology = -1, _seenRoutes = -1, _seenEntries = -1;
     private int _tick;
     private string? _pageKey;      // the detail page to keep when the selection / endpoint instance changes
     private bool _syncing;         // cards are being rebuilt: selection changes are not user selections
@@ -39,7 +39,7 @@ public sealed partial class MainViewModel : ObservableObject, IShellActions, IDi
         Ui = EndpointUiRegistry.CreateDefault();
         environment ??= new NoEnvironmentState();
         _environment = environment;
-        Navigator = new AppNavigator(dialogs, host, environment, () => EndpointInfo.NetworkListenPorts(Host.Engine.Sources, Host.Registry), status => StatusText = status, openUri);
+        Navigator = new AppNavigator(dialogs, host, environment, () => EndpointInfo.NetworkListenPorts(Host.Engine, Host.Registry), status => StatusText = status, SelectEndpoint, openUri);
         Sources = new EndpointPanelVm(true, host, Routing, dialogs, environment, Navigator, Ui, this);
         Outputs = new EndpointPanelVm(false, host, Routing, dialogs, environment, Navigator, Ui, this);
         Sources.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(EndpointPanelVm.SelectedCard)) OnPanelSelectionChanged(Sources, Outputs); };
@@ -134,6 +134,14 @@ public sealed partial class MainViewModel : ObservableObject, IShellActions, IDi
         else if (other.SelectedCard is null) Detail = null;
     }
 
+    /// <summary>Selects the source / output with the id (the users listed in the receivers / transmitters windows). No-op when it is gone.</summary>
+    public void SelectEndpoint(string id, bool isSource)
+    {
+        Tick(true); // pending topology changes first
+        var panel = isSource ? Sources : Outputs;
+        if (panel.Cards.FirstOrDefault(c => c.Id == id) is { } card) panel.SelectedCard = card;
+    }
+
     void IShellActions.RefreshNow() => Tick(true);
     void IShellActions.ShowPage(string key) => Detail?.SelectKey(key);
     void IShellActions.Report(string status) => StatusText = status;
@@ -202,6 +210,14 @@ public sealed partial class MainViewModel : ObservableObject, IShellActions, IDi
     [RelayCommand]
     private Task OpenSteamVrSettings() => Navigator.NavigateAsync(NavigationTarget.SteamVrSettings);
 
+    /// <summary>Options / Receivers: the receivers window.</summary>
+    [RelayCommand]
+    private void OpenReceivers() => Navigator.ShowTransceivers(true);
+
+    /// <summary>Options / Transmitters: the transmitters window.</summary>
+    [RelayCommand]
+    private void OpenTransmitters() => Navigator.ShowTransceivers(false);
+
     [RelayCommand]
     private Task CheckFirewall() => Navigator.NavigateAsync(NavigationTarget.FirewallCheck);
 
@@ -218,11 +234,11 @@ public sealed partial class MainViewModel : ObservableObject, IShellActions, IDi
         if (topology) { _seenTopology = Host.TopologyVersion; SyncCards(); }
 
         bool routes = force || _seenRoutes != Host.RoutesVersion;
-        bool channels = force || _seenChannels != Host.ChannelsVersion;
+        bool entries = force || _seenEntries != Host.EntriesVersion;
         _seenRoutes = Host.RoutesVersion;
-        _seenChannels = Host.ChannelsVersion;
+        _seenEntries = Host.EntriesVersion;
         bool slow = force || _tick % 15 == 0; // ~2 Hz
-        Detail?.Tick(new DetailTick(force, slow, topology, routes, channels));
+        Detail?.Tick(new DetailTick(force, slow, topology, routes, entries));
 
         if (slow)
         {

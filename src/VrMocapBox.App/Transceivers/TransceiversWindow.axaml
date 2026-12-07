@@ -1,0 +1,169 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:l="using:VrMocapBox.App.Localization"
+        xmlns:s="using:VrMocapBox.App.Shell"
+        xmlns:c="using:VrMocapBox.App.Endpoints.Common"
+        xmlns:t="using:VrMocapBox.App.Transceivers"
+        x:Class="VrMocapBox.App.Transceivers.TransceiversWindow"
+        x:DataType="t:TransceiversVm"
+        Title="{Binding Title}" Width="940" Height="640" MinWidth="720" MinHeight="420"
+        Background="{DynamicResource AppWindowBackgroundBrush}" WindowStartupLocation="CenterOwner">
+  <Grid ColumnDefinitions="320,12,*" Margin="12">
+    <!-- list + add -->
+    <Border Grid.Column="0" CornerRadius="12" Background="{DynamicResource AppPanelBrush}" BorderBrush="{DynamicResource AppPanelBorderBrush}" BorderThickness="1" ClipToBounds="True">
+      <Grid RowDefinitions="*,Auto">
+        <TextBlock Text="{l:Tr app.transceivers.empty}" Classes="dim" TextWrapping="Wrap" Margin="16" IsVisible="{Binding IsEmpty}" />
+        <ListBox Grid.Row="0" ItemsSource="{Binding Items}" SelectedItem="{Binding Selected}" Background="Transparent" Padding="4">
+          <ListBox.Styles>
+            <Style Selector="ListBoxItem">
+              <Setter Property="CornerRadius" Value="8" />
+              <Setter Property="Padding" Value="10,7" />
+              <Setter Property="Margin" Value="4,2" />
+            </Style>
+            <Style Selector="ListBoxItem:pointerover /template/ ContentPresenter#PART_ContentPresenter"><Setter Property="Background" Value="{DynamicResource AppCardHoverBrush}" /></Style>
+            <Style Selector="ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter"><Setter Property="Background" Value="{DynamicResource AppCardSelectedBrush}" /></Style>
+            <Style Selector="ListBoxItem:selected:pointerover /template/ ContentPresenter#PART_ContentPresenter"><Setter Property="Background" Value="{DynamicResource AppCardSelectedBrush}" /></Style>
+          </ListBox.Styles>
+          <ListBox.ItemTemplate>
+            <DataTemplate x:DataType="t:TransceiverItemVm">
+              <Grid ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto,Auto">
+                <Ellipse Grid.RowSpan="2" Width="10" Height="10" Margin="0,6,10,0" VerticalAlignment="Top"
+                         Fill="{Binding State, Converter={x:Static s:Converters.StateBrush}}" />
+                <TextBlock Grid.Column="1" Text="{Binding Title}" FontWeight="SemiBold" FontSize="14" TextTrimming="CharacterEllipsis" />
+                <Border Grid.Column="2" Background="{DynamicResource AppBadgeNeutralBrush}" CornerRadius="9" Padding="9,1" Margin="8,0,0,0" VerticalAlignment="Center">
+                  <TextBlock Text="{Binding ProtocolLabel}" Foreground="{DynamicResource AppBadgeTextBrush}" FontSize="11" />
+                </Border>
+                <TextBlock Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" Text="{Binding Summary}" Classes="dim mono" FontSize="11.5" TextTrimming="CharacterEllipsis" />
+                <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding StateText}" Classes="dim" FontSize="11.5" />
+                <TextBlock Grid.Row="2" Grid.Column="2" Text="{Binding UsageText}" Classes="dim" FontSize="11.5" HorizontalAlignment="Right" />
+              </Grid>
+            </DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
+        <Border Grid.Row="1" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource AppPanelBorderBrush}" Padding="10">
+          <StackPanel Spacing="6">
+            <TextBlock Text="{Binding Message}" IsVisible="{Binding HasMessage}" Foreground="{DynamicResource AppErrorBrush}" TextWrapping="Wrap" />
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+              <ComboBox ItemsSource="{Binding Protocols}" SelectedItem="{Binding SelectedProtocol}" HorizontalAlignment="Stretch" />
+              <Button Grid.Column="1" Content="{l:Tr app.transceivers.add}" Command="{Binding AddCommand}" Classes="accent" />
+            </Grid>
+          </StackPanel>
+        </Border>
+      </Grid>
+    </Border>
+
+    <!-- details of the selected item -->
+    <Border Grid.Column="2" CornerRadius="12" Background="{DynamicResource AppPanelBrush}" BorderBrush="{DynamicResource AppPanelBorderBrush}" BorderThickness="1" Padding="16" ClipToBounds="True">
+      <Grid>
+        <TextBlock Text="{l:Tr app.transceivers.select}" Classes="dim" HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding !HasSelected}" />
+        <ContentControl Content="{Binding Selected}" IsVisible="{Binding HasSelected}">
+          <ContentControl.DataTemplates>
+            <DataTemplate DataType="t:TransceiverItemVm">
+              <ScrollViewer VerticalScrollBarVisibility="Auto">
+                <StackPanel Spacing="12" Margin="0,0,12,0">
+                  <!-- edit form -->
+                  <StackPanel Spacing="8">
+                    <StackPanel Orientation="Horizontal" Spacing="10">
+                      <Ellipse Width="10" Height="10" Fill="{Binding State, Converter={x:Static s:Converters.StateBrush}}" VerticalAlignment="Center" />
+                      <TextBlock Text="{Binding StateText}" FontWeight="SemiBold" />
+                      <TextBlock Text="{Binding ProtocolLabel}" Classes="dim" />
+                    </StackPanel>
+                    <Grid ColumnDefinitions="130,*">
+                      <TextBlock Text="{l:Tr app.transceivers.alias}" VerticalAlignment="Center" />
+                      <TextBox Grid.Column="1" Text="{Binding Alias}" />
+                    </Grid>
+                    <Grid ColumnDefinitions="130,*" IsVisible="{Binding IsTransmitter}">
+                      <TextBlock Text="{l:Tr app.transceivers.host}" VerticalAlignment="Center" />
+                      <TextBox Grid.Column="1" Text="{Binding HostText}" />
+                    </Grid>
+                    <Grid ColumnDefinitions="130,*">
+                      <TextBlock Text="{l:Tr app.transceivers.port}" VerticalAlignment="Center" />
+                      <TextBox Grid.Column="1" Text="{Binding PortText}" />
+                    </Grid>
+                    <Grid ColumnDefinitions="130,*" IsVisible="{Binding IsTransmitter}">
+                      <TextBlock Text="{l:Tr app.transceivers.rate}" VerticalAlignment="Center" />
+                      <TextBox Grid.Column="1" Text="{Binding RateText}" />
+                    </Grid>
+                    <CheckBox Content="{l:Tr app.transceivers.loopback}" IsChecked="{Binding LoopbackOnly}" IsVisible="{Binding IsReceiver}" />
+                    <TextBlock Text="{l:Tr app.transceivers.loopback_hint}" Classes="dim" FontSize="11" TextWrapping="Wrap" Margin="28,-6,0,0" IsVisible="{Binding IsReceiver}" />
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                      <Button Content="{l:Tr app.settings.apply}" Command="{Binding ApplyCommand}" Classes="accent" MinWidth="80" />
+                      <Button Content="{l:Tr app.settings.revert}" Command="{Binding RevertCommand}" MinWidth="80" />
+                    </StackPanel>
+                    <TextBlock Text="{Binding Error}" IsVisible="{Binding HasError}" Foreground="{DynamicResource AppErrorBrush}" TextWrapping="Wrap" />
+                  </StackPanel>
+
+                  <!-- firewall hint (receivers) -->
+                  <StackPanel IsVisible="{Binding HasHints}">
+                    <c:HintsView DataContext="{Binding Hints}" />
+                  </StackPanel>
+
+                  <!-- status -->
+                  <StackPanel Spacing="4">
+                    <TextBlock Text="{l:Tr app.transceivers.status}" FontWeight="SemiBold" FontSize="14" />
+                    <TextBlock Text="{Binding Diagnostics}" Classes="mono" FontSize="12" TextWrapping="Wrap" />
+                    <TextBlock Text="{Binding Fault}" IsVisible="{Binding HasFault}" Foreground="{DynamicResource AppErrorBrush}" TextWrapping="Wrap" />
+                  </StackPanel>
+
+                  <!-- unknown addresses (receivers) -->
+                  <StackPanel Spacing="4" IsVisible="{Binding IsReceiver}">
+                    <TextBlock Text="{l:Tr app.transceivers.unknown_title}" FontWeight="SemiBold" FontSize="14" />
+                    <TextBlock Text="{l:Tr app.transceivers.unknown_hint}" Classes="dim" FontSize="11" TextWrapping="Wrap" />
+                    <TextBlock Text="{Binding UnknownSummary}" />
+                    <TextBlock Text="{l:Tr app.transceivers.unknown_empty}" Classes="dim" IsVisible="{Binding !HasUnknownAddresses}" />
+                    <Border Background="{DynamicResource AppInsetBrush}" CornerRadius="4" Padding="8,6" IsVisible="{Binding HasUnknownAddresses}">
+                      <ItemsControl ItemsSource="{Binding UnknownAddresses}">
+                        <ItemsControl.ItemTemplate>
+                          <DataTemplate x:DataType="x:String"><TextBlock Text="{Binding}" Classes="mono" FontSize="12" /></DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                      </ItemsControl>
+                    </Border>
+                  </StackPanel>
+
+                  <!-- entry conflicts (transmitters) -->
+                  <StackPanel Spacing="4" IsVisible="{Binding IsTransmitter}">
+                    <TextBlock Text="{l:Tr app.transceivers.conflicts_title}" FontWeight="SemiBold" FontSize="14" />
+                    <TextBlock Text="{l:Tr app.transceivers.conflicts_hint}" Classes="dim" FontSize="11" TextWrapping="Wrap" />
+                    <TextBlock Text="{l:Tr app.transceivers.conflicts_none}" Classes="dim" IsVisible="{Binding !HasConflicts}" />
+                    <Border Background="{DynamicResource AppWarnBackgroundBrush}" BorderBrush="{DynamicResource AppWarnBorderBrush}" BorderThickness="1" CornerRadius="4" Padding="8,6" IsVisible="{Binding HasConflicts}">
+                      <ItemsControl ItemsSource="{Binding Conflicts}">
+                        <ItemsControl.ItemTemplate>
+                          <DataTemplate x:DataType="x:String"><TextBlock Text="{Binding}" TextWrapping="Wrap" /></DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                      </ItemsControl>
+                    </Border>
+                  </StackPanel>
+
+                  <!-- users -->
+                  <StackPanel Spacing="4">
+                    <TextBlock Text="{l:Tr app.transceivers.users_title}" FontWeight="SemiBold" FontSize="14" />
+                    <TextBlock Text="{l:Tr app.transceivers.users_none}" Classes="dim" IsVisible="{Binding !HasUsers}" />
+                    <ItemsControl ItemsSource="{Binding Users}" IsVisible="{Binding HasUsers}">
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="t:TransceiverUserVm">
+                          <Button Command="{Binding OpenCommand}" Background="Transparent" BorderThickness="0" HorizontalAlignment="Left" Padding="4,3" Cursor="Hand">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                              <TextBlock Text="{Binding SideLabel}" Classes="dim" />
+                              <TextBlock Text="{Binding Name}" TextDecorations="Underline" />
+                              <TextBlock Text="{Binding KindLabel}" Classes="dim" />
+                            </StackPanel>
+                          </Button>
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                  </StackPanel>
+
+                  <!-- remove -->
+                  <StackPanel Spacing="4">
+                    <Button Content="{l:Tr app.transceivers.remove}" Command="{Binding RemoveCommand}" HorizontalAlignment="Left" ToolTip.Tip="{Binding RemoveTip}" />
+                    <TextBlock Text="{Binding RemoveTip}" IsVisible="{Binding InUse}" Classes="dim" FontSize="11" TextWrapping="Wrap" />
+                  </StackPanel>
+                </StackPanel>
+              </ScrollViewer>
+            </DataTemplate>
+          </ContentControl.DataTemplates>
+        </ContentControl>
+      </Grid>
+    </Border>
+  </Grid>
+</Window>
