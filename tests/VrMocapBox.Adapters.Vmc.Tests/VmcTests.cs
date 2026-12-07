@@ -1,521 +1,575 @@
 using System.Diagnostics;
-using System.Net;
-using System.Net.Sockets;
 using System.Numerics;
-using System.Text.Json;
 using VrMocapBox.Adapters.Vmc;
 using VrMocapBox.Core;
 using VrMocapBox.Osc;
+using VrMocapBox.OscTransport;
 
 namespace VrMocapBox.Adapters.Vmc.Tests;
 
-internal static class T
+public class VmcTests
 {
-    public static JsonElement Json(string s) => JsonDocument.Parse(s).RootElement.Clone();
-    public static VmcSource Src(string json = "{\"port\":0}") => new("s", "s", Json(json));
+    private static OscMessage PoseMsg(string address, string name, float px = 1, float py = 2, float pz = 3, float qx = 0, float qy = 0, float qz = 0, float qw = 1)
+        => new(address, name, px, py, pz, qx, qy, qz, qw);
 
-    public static OscMessage Pose(string addr, string name, Vector3 p, Quaternion q)
-        => new(addr, name, p.X, p.Y, p.Z, q.X, q.Y, q.Z, q.W);
-
-    public static bool Wait(Func<bool> cond, int ms = 3000)
+    private static void Packet(IOscInput input, long now, params OscMessage[] messages)
     {
-        var sw = Stopwatch.StartNew();
-        while (sw.ElapsedMilliseconds < ms) { if (cond()) return true; Thread.Sleep(5); }
-        return cond();
+        foreach (var m in messages) input.HandleMessage(m, now);
+        input.EndPacket(now);
     }
 
-    public static int FreeUdpPort()
+    private static T Snap<T>(ISource s) where T : Frame
     {
-        using var s = new UdpClient(new IPEndPoint(IPAddress.Loopback, 0));
-        return ((IPEndPoint)s.Client.LocalEndPoint!).Port;
-    }
-
-    public static List<OscMessage> ParseAll(IEnumerable<byte[]> datagrams)
-    {
-        var l = new List<OscMessage>();
-        foreach (var d in datagrams) Assert.True(OscParser.Parse(d, l.Add));
-        return l;
-    }
-}
-
-public class VmcSourceDecodeTests
-{
-    [Fact]
-    public void Decodes_all_message_types()
-    {
-        using var s = T.Src();
-        var q = new Quaternion(0.1f, 0.2f, 0.3f, 0.9f);
-        s.Decode(T.Pose(VmcAddresses.RootPos, "root", new(1, 2, 3), q));
-        s.Decode(T.Pose(VmcAddresses.BonePos, "LeftHand", new(4, 5, 6), q));
-        s.Decode(new OscMessage(VmcAddresses.BlendVal, "Joy", 0.5f));
-        s.Decode(T.Pose(VmcAddresses.HmdPos, "HMD", new(0, 1.6f, 0), q));
-        s.Decode(T.Pose(VmcAddresses.ConPos, "CTRL-L", new(1, 1, 1), q));
-        s.Decode(T.Pose(VmcAddresses.TraPos, "TRK-1", new(2, 2, 2), q));
-        s.Decode(new OscMessage(VmcAddresses.Ok, 1));
-        s.Decode(new OscMessage(VmcAddresses.Time, 1.5f));
-        s.Decode(new OscMessage(VmcAddresses.BlendApply));
-
-        Assert.Equal(6, s.Store.Channels.Count);
-        Assert.True(s.Store.TryReadPose(ChannelPath.Root, out var root, out _));
-        Assert.Equal(new Vector3(1, 2, 3), root.Position);
-        Assert.Equal(q, root.Rotation);
-        Assert.True(s.Store.TryReadBone(ChannelPath.Body("LeftHand"), out var bone, out _));
-        Assert.Equal(new Vector3(4, 5, 6), bone.Position);
-        Assert.True(s.Store.TryReadScalar(ChannelPath.Face("Joy"), out var f, out _));
-        Assert.Equal(0.5f, f);
-
-        s.Store.TryGetDescriptor(ChannelPath.Device("HMD"), out var hmd);
-        Assert.Equal(DeviceClass.Hmd, hmd.Metadata.DeviceClass);
-        Assert.Equal("HMD", hmd.Metadata.Serial);
-        Assert.Equal("HMD", hmd.Metadata.DisplayName);
-        s.Store.TryGetDescriptor(ChannelPath.Device("CTRL-L"), out var con);
-        Assert.Equal(DeviceClass.Controller, con.Metadata.DeviceClass);
-        s.Store.TryGetDescriptor(ChannelPath.Device("TRK-1"), out var tra);
-        Assert.Equal(DeviceClass.Tracker, tra.Metadata.DeviceClass);
-        Assert.Equal(0, s.Status.UnknownAddressCount);
-    }
-
-    [Fact]
-    public void Unknown_addresses_counted_local_ignored()
-    {
-        using var s = T.Src();
-        s.Decode(new OscMessage("/foo/bar", 1));
-        s.Decode(new OscMessage("/foo/bar", 2));
-        s.Decode(new OscMessage("/other"));
-        s.Decode(T.Pose("/VMC/Ext/Hmd/Pos/Local", "HMD", default, Quaternion.Identity));
-        s.Decode(T.Pose("/VMC/Ext/Bone/Pos/Local", "Hips", default, Quaternion.Identity));
-        Assert.Equal(3, s.Status.UnknownAddressCount);
-        Assert.Equal(new[] { "/foo/bar", "/other" }, s.UnknownAddresses.OrderBy(x => x).ToArray());
-        Assert.Empty(s.Store.Channels);
-    }
-
-    [Fact]
-    public void Unknown_address_set_is_capped()
-    {
-        using var s = T.Src();
-        for (int i = 0; i < 500; i++) s.Decode(new OscMessage("/x/" + i));
-        Assert.Equal(500, s.Status.UnknownAddressCount);
-        Assert.True(s.UnknownAddresses.Count <= 32);
-    }
-
-    [Fact]
-    public void Velocity_patch_does_not_refresh_pose_timestamp()
-    {
-        using var s = T.Src();
-        s.Decode(T.Pose(VmcAddresses.TraPos, "T1", new(1, 0, 0), Quaternion.Identity));
-        s.Store.TryReadPose(ChannelPath.Device("T1"), out _, out var ts0);
-        Thread.Sleep(20);
-        s.Decode(new OscMessage(VmcAddresses.TraVel, "T1", 1f, 2f, 3f, 4f, 5f, 6f));
-        s.Store.TryReadPose(ChannelPath.Device("T1"), out var p, out var ts1);
-        Assert.Equal(ts0, ts1);
-        Assert.Equal(new Vector3(1, 2, 3), p.Velocity);
-    }
-
-    [Fact]
-    public void Distinct_channels_are_capped()
-    {
-        using var s = T.Src();
-        for (int i = 0; i < VmcSource.MaxChannels + 50; i++)
-            s.Decode(T.Pose(VmcAddresses.BonePos, "B" + i, Vector3.Zero, Quaternion.Identity));
-        Assert.Equal(VmcSource.MaxChannels, s.Store.Channels.Count);
-        Assert.Equal(50, s.DroppedChannelCount);
-    }
-
-    [Fact]
-    public void Velocity_after_pose_updates_pose()
-    {
-        using var s = T.Src();
-        s.Decode(T.Pose(VmcAddresses.TraPos, "T1", new(1, 0, 0), Quaternion.Identity));
-        s.Store.TryReadPose(ChannelPath.Device("T1"), out var p0, out _);
-        Assert.Null(p0.Velocity);
-        s.Decode(new OscMessage(VmcAddresses.TraVel, "T1", 1f, 2f, 3f, 4f, 5f, 6f));
-        s.Store.TryReadPose(ChannelPath.Device("T1"), out var p, out _);
-        Assert.Equal(new Vector3(1, 2, 3), p.Velocity);
-        Assert.Equal(new Vector3(4, 5, 6), p.AngularVelocity);
-        Assert.Equal(new Vector3(1, 0, 0), p.Position);
-    }
-
-    [Fact]
-    public void Velocity_before_pose_is_merged()
-    {
-        using var s = T.Src();
-        s.Decode(new OscMessage(VmcAddresses.TraVel, "T1", 1f, 2f, 3f, 4f, 5f, 6f));
-        Assert.Empty(s.Store.Channels); // velocity alone creates no channel
-        s.Decode(T.Pose(VmcAddresses.TraPos, "T1", new(1, 0, 0), Quaternion.Identity));
-        s.Store.TryReadPose(ChannelPath.Device("T1"), out var p, out _);
-        Assert.Equal(new Vector3(1, 2, 3), p.Velocity);
-        Assert.Equal(new Vector3(4, 5, 6), p.AngularVelocity);
-    }
-
-    [Fact]
-    public void Stale_velocity_not_used()
-    {
-        using var s = T.Src();
-        s.Decode(new OscMessage(VmcAddresses.TraVel, "T1", 1f, 2f, 3f, 4f, 5f, 6f));
-        Thread.Sleep(200);
-        s.Decode(T.Pose(VmcAddresses.TraPos, "T1", new(1, 0, 0), Quaternion.Identity));
-        s.Store.TryReadPose(ChannelPath.Device("T1"), out var p, out _);
-        Assert.Null(p.Velocity);
-    }
-
-    [Fact]
-    public void Malformed_messages_do_not_throw()
-    {
-        using var s = T.Src();
-        s.Decode(new OscMessage(VmcAddresses.BonePos, "Hips", 1f));
-        s.Decode(new OscMessage(VmcAddresses.BlendVal, 5));
-        Assert.Empty(s.Store.Channels);
-    }
-
-    [Fact]
-    public void Settings_roundtrip_and_defaults()
-    {
-        using var s = new VmcSource("a", "a", T.Json("{\"port\":1234,\"loopbackOnly\":true}"));
-        var j = s.GetSettings();
-        Assert.Equal(1234, j.GetProperty("port").GetInt32());
-        Assert.True(j.GetProperty("loopbackOnly").GetBoolean());
-        using var d = new VmcSource("b", "b", default);
-        Assert.Equal(39540, d.GetSettings().GetProperty("port").GetInt32());
-    }
-}
-
-public class VmcOutputTests
-{
-    private static ChannelDescriptor Dev(string serial, DeviceClass c, string? metaSerial = null)
-        => new(ChannelPath.Device(serial), ChannelType.TrackedPose, new ChannelMetadata(serial, metaSerial, c));
-
-    private static OutputFrame BigFrame(bool velocity = true)
-    {
-        var f = new OutputFrame();
-        f.Poses.Add((new(ChannelPath.Root, ChannelType.TrackedPose), new TrackedPose(new(1, 2, 3), Quaternion.Identity)));
-        foreach (var b in HumanBones.All)
-            f.Bones.Add((new(ChannelPath.Body(b), ChannelType.BoneLocal), new BoneLocal(new(1, 1, 1), Quaternion.Identity)));
-        for (int i = 0; i < 10; i++)
-        {
-            var cls = i == 0 ? DeviceClass.Hmd : i < 3 ? DeviceClass.Controller : i < 8 ? DeviceClass.Tracker : DeviceClass.TrackingReference;
-            f.Poses.Add((Dev("SERIAL-LONG-" + i, cls), new TrackedPose(new(i, 0, 0), Quaternion.Identity, velocity ? new Vector3(1, 2, 3) : null, velocity ? new Vector3(4, 5, 6) : null)));
-        }
-        for (int i = 0; i < 52; i++)
-            f.Scalars.Add((new(ChannelPath.Face("BlendShapeName" + i), ChannelType.Scalar), i / 52f));
+        var f = (T)s.Frames.Type.CreateFrame();
+        s.Frames.Snapshot(f);
         return f;
     }
 
+    // ---- pose input ----
+
     [Fact]
-    public void Encodes_frame_in_order_within_datagram_limit()
+    public void PoseInput_decodes_root_and_bones()
     {
-        using var o = new VmcOutput("o", "o", T.Json("{\"maxDatagramSize\":512}"));
-        var dg = o.EncodeToDatagrams(BigFrame());
-        Assert.True(dg.Count > 1);
-        Assert.All(dg, d => Assert.True(d.Length <= 512));
-        var msgs = T.ParseAll(dg);
-
-        var addrs = msgs.Select(m => m.Address).ToList();
-        int root = addrs.IndexOf(VmcAddresses.RootPos);
-        int firstBone = addrs.IndexOf(VmcAddresses.BonePos);
-        int lastBone = addrs.LastIndexOf(VmcAddresses.BonePos);
-        int firstDev = addrs.FindIndex(a => a is VmcAddresses.HmdPos or VmcAddresses.ConPos or VmcAddresses.TraPos);
-        int lastDev = addrs.FindLastIndex(a => a is VmcAddresses.HmdPos or VmcAddresses.ConPos or VmcAddresses.TraPos);
-        int firstVel = addrs.IndexOf(VmcAddresses.TraVel);
-        int lastVel = addrs.LastIndexOf(VmcAddresses.TraVel);
-        int firstVal = addrs.IndexOf(VmcAddresses.BlendVal);
-        int lastVal = addrs.LastIndexOf(VmcAddresses.BlendVal);
-        int apply = addrs.IndexOf(VmcAddresses.BlendApply);
-        int time = addrs.IndexOf(VmcAddresses.Time);
-        int ok = addrs.IndexOf(VmcAddresses.Ok);
-
-        Assert.Equal(0, root);
-        Assert.True(firstBone == 1 && lastBone - firstBone + 1 == 55);
-        Assert.True(firstDev == lastBone + 1 && lastDev - firstDev + 1 == 10);
-        Assert.True(firstVel == lastDev + 1 && lastVel - firstVel + 1 == 10);
-        int firstInfo = addrs.IndexOf(VmcAddresses.DevInfo);
-        int lastInfo = addrs.LastIndexOf(VmcAddresses.DevInfo);
-        Assert.True(firstInfo == lastVel + 1 && lastInfo - firstInfo + 1 == 10);
-        Assert.True(firstVal == lastInfo + 1 && lastVal - firstVal + 1 == 52);
-        Assert.Equal(lastVal + 1, apply);
-        Assert.Equal(apply + 1, time);
-        Assert.Equal(time + 1, ok);
-        Assert.Equal(msgs.Count - 1, ok);
-        Assert.Equal(1, addrs.Count(a => a == VmcAddresses.BlendApply));
-        Assert.Equal(1, msgs[ok].GetInt(0));
-
-        Assert.Equal(1, addrs.Count(a => a == VmcAddresses.HmdPos));
-        Assert.Equal(2, addrs.Count(a => a == VmcAddresses.ConPos));
-        Assert.Equal(7, addrs.Count(a => a == VmcAddresses.TraPos)); // 5 trackers + 2 reference -> Tra
-        Assert.Equal("root", msgs[0].GetString(0));
-        Assert.Equal("Hips", msgs[firstBone].GetString(0));
-        Assert.Equal(3f, msgs[0].GetFloat(3));
+        var src = new VmcPoseInput("p", "p");
+        src.Start();
+        Packet(src, 100,
+            PoseMsg(VmcAddresses.RootPos, "root", 1, 2, 3),
+            PoseMsg(VmcAddresses.BonePos, "Hips", 0, 0, 0, 0, 0.7071f, 0, 0.7071f));
+        var f = Snap<PoseFrame>(src);
+        Assert.True(f.TryGetRoot(out var root));
+        Assert.Equal(new Vector3(1, 2, 3), root.Position);
+        Assert.True(f.TryGetBone(HumanBone.Hips, out var hips));
+        Assert.Equal(0.7071f, hips.Rotation.Y, 3);
+        Assert.Equal(100, f.BoneTimestamp(HumanBone.Hips));
+        Assert.Equal(2, src.Frames.Entries.Count);
     }
 
     [Fact]
-    public void Default_datagram_size_1400()
+    public void PoseInput_ignores_extra_root_arguments()
     {
-        using var o = new VmcOutput("o", "o", default);
-        var dg = o.EncodeToDatagrams(BigFrame());
-        Assert.All(dg, d => Assert.True(d.Length <= 1400));
+        var src = new VmcPoseInput("p", "p");
+        Packet(src, 5, new OscMessage(VmcAddresses.RootPos, "root", 1f, 2f, 3f, 0f, 0f, 0f, 1f, 1f, 1f, 1f, 0f, 0f, 0f));
+        Assert.True(Snap<PoseFrame>(src).TryGetRoot(out var r));
+        Assert.Equal(new Vector3(1, 2, 3), r.Position);
     }
 
     [Fact]
-    public void Velocity_can_be_disabled_and_lost_poses_skipped()
+    public void PoseInput_unknown_bone_is_dropped_and_reported()
     {
-        using var o = new VmcOutput("o", "o", T.Json("{\"sendVelocity\":false}"));
-        var f = BigFrame();
-        f.Poses.Add((Dev("LOST", DeviceClass.Tracker), new TrackedPose(default, Quaternion.Identity, null, null, TrackingState.Lost)));
-        var msgs = T.ParseAll(o.EncodeToDatagrams(f));
-        Assert.DoesNotContain(msgs, m => m.Address == VmcAddresses.TraVel);
-        Assert.DoesNotContain(msgs, m => m.Address == VmcAddresses.TraPos && m.GetString(0) == "LOST");
+        var src = new VmcPoseInput("p", "p");
+        src.Start();
+        Assert.True(src.HandleMessage(PoseMsg(VmcAddresses.BonePos, "Tail"), 1));
+        Assert.True(src.HandleMessage(PoseMsg(VmcAddresses.BonePos, "Wing"), 1));
+        src.EndPacket(1);
+        Assert.Equal(0, Snap<PoseFrame>(src).Count);
+        Assert.Equal(2, src.UnknownBoneCount);
+        Assert.Contains("2", src.Status.Message);
     }
 
     [Fact]
-    public void Serial_falls_back_to_path_and_no_apply_without_blends()
+    public void PoseInput_malformed_is_recognised_and_counted()
     {
-        using var o = new VmcOutput("o", "o", default);
-        var f = new OutputFrame();
-        f.Poses.Add((Dev("PATHSER", DeviceClass.Tracker), TrackedPose.Identity));
-        f.Poses.Add((Dev("X", DeviceClass.Tracker, "META"), TrackedPose.Identity));
-        var msgs = T.ParseAll(o.EncodeToDatagrams(f));
-        Assert.Equal("PATHSER", msgs[0].GetString(0));
-        Assert.Equal("META", msgs[1].GetString(0));
-        Assert.DoesNotContain(msgs, m => m.Address == VmcAddresses.BlendApply);
-        Assert.Equal(VmcAddresses.Time, msgs[^2].Address);
-        Assert.Equal(VmcAddresses.Ok, msgs[^1].Address);
+        var src = new VmcPoseInput("p", "p");
+        src.Start();
+        Assert.True(src.HandleMessage(new OscMessage(VmcAddresses.BonePos, "Hips", 1f), 1));
+        Assert.True(src.HandleMessage(new OscMessage(VmcAddresses.BonePos, 1f, 2f, 3f, 0f, 0f, 0f, 1f, 1f), 1));
+        Assert.True(src.HandleMessage(PoseMsg(VmcAddresses.RootPos, "root", float.NaN), 1));
+        src.EndPacket(1);
+        Assert.Equal(3, src.MalformedCount);
+        Assert.Equal(0, Snap<PoseFrame>(src).Count);
+        Assert.NotNull(src.Status.Message);
     }
 
     [Fact]
-    public void Settings_defaults_and_accepted_types()
+    public void PoseInput_does_not_recognise_other_addresses()
     {
-        using var o = new VmcOutput("o", "o", default);
-        var j = o.GetSettings();
-        Assert.Equal(39539, j.GetProperty("port").GetInt32());
-        Assert.Equal("127.0.0.1", j.GetProperty("host").GetString());
-        Assert.Equal(60, o.RateHz);
-        Assert.Equal(3, o.AcceptedTypes.Count);
+        var src = new VmcPoseInput("p", "p");
+        Assert.False(src.HandleMessage(new OscMessage(VmcAddresses.BlendVal, "Joy", 1f), 1));
+        Assert.False(src.HandleMessage(PoseMsg(VmcAddresses.HmdPos, "hmd"), 1));
+        Assert.False(src.HandleMessage(new OscMessage(VmcAddresses.Ok, 1), 1));
     }
-}
 
-public class VmcNetworkTests
-{
     [Fact]
-    public void Loopback_output_to_source_end_to_end()
+    public void Zero_quaternion_becomes_identity()
     {
-        int port = T.FreeUdpPort();
-        using var src = new VmcSource("s", "s", T.Json($"{{\"port\":{port},\"loopbackOnly\":true}}"));
+        var src = new VmcPoseInput("p", "p");
+        Packet(src, 1, PoseMsg(VmcAddresses.BonePos, "Head", 0, 0, 0, 0, 0, 0, 0));
+        Assert.True(Snap<PoseFrame>(src).TryGetBone(HumanBone.Head, out var t));
+        Assert.Equal(Quaternion.Identity, t.Rotation);
+    }
+
+    [Fact]
+    public void Input_publishes_once_per_packet_and_only_when_changed()
+    {
+        var src = new VmcPoseInput("p", "p");
+        int changes = 0;
+        src.Frames.EntriesChanged += () => changes++;
+        src.HandleMessage(PoseMsg(VmcAddresses.BonePos, "Hips"), 1);
+        Assert.Equal(0, Snap<PoseFrame>(src).Count); // not published yet
+        src.HandleMessage(PoseMsg(VmcAddresses.BonePos, "Spine"), 1);
+        src.EndPacket(1);
+        Assert.Equal(2, Snap<PoseFrame>(src).Count);
+        Assert.Equal(1, changes);
+        src.HandleMessage(new OscMessage(VmcAddresses.BlendVal, "Joy", 1f), 2);
+        src.EndPacket(2); // nothing changed: no publish needed
+        Assert.Equal(1, changes);
+    }
+
+    [Fact]
+    public void Input_status_follows_start_stop_and_reports_packet_rate()
+    {
+        var src = new VmcPoseInput("p", "p");
+        Assert.Equal(EndpointState.Stopped, src.Status.State);
         src.Start();
         Assert.Equal(EndpointState.Running, src.Status.State);
-        using var o = new VmcOutput("o", "o", T.Json($"{{\"host\":\"127.0.0.1\",\"port\":{port}}}"));
-        o.Start();
-        Assert.Equal(EndpointState.Running, o.Status.State);
-
-        var q = Quaternion.Normalize(new Quaternion(0.1f, 0.2f, 0.3f, 0.9f));
-        var f = new OutputFrame();
-        f.Poses.Add((new(ChannelPath.Root, ChannelType.TrackedPose), new TrackedPose(new(1, 2, 3), q)));
-        f.Poses.Add((new(ChannelPath.Device("TRK"), ChannelType.TrackedPose, new ChannelMetadata("TRK", "TRK", DeviceClass.Tracker)),
-            new TrackedPose(new(7, 8, 9), q, new Vector3(1, 2, 3), new Vector3(4, 5, 6))));
-        f.Bones.Add((new(ChannelPath.Body("Head"), ChannelType.BoneLocal), new BoneLocal(new(0, 1, 0), q)));
-        f.Scalars.Add((new(ChannelPath.Face("Blink"), ChannelType.Scalar), 0.75f));
-
-        Assert.True(T.Wait(() =>
+        Assert.Equal(SourceRateUnit.Packets, src.Status.RateUnit);
+        var sw = Stopwatch.StartNew();
+        int packets = 0;
+        while (sw.ElapsedMilliseconds < 1100)
         {
-            o.Send(f);
-            return src.Store.TryReadScalar(ChannelPath.Face("Blink"), out _, out _)
-                && src.Store.TryReadPose(ChannelPath.Device("TRK"), out var d, out _) && d.Velocity.HasValue;
-        }));
-
-        Assert.True(src.Store.TryReadPose(ChannelPath.Root, out var root, out _));
-        Assert.Equal(new Vector3(1, 2, 3), root.Position);
-        Assert.Equal(q.W, root.Rotation.W, 5);
-        src.Store.TryReadBone(ChannelPath.Body("Head"), out var head, out _);
-        Assert.Equal(new Vector3(0, 1, 0), head.Position);
-        src.Store.TryReadScalar(ChannelPath.Face("Blink"), out var blink, out _);
-        Assert.Equal(0.75f, blink);
-        src.Store.TryReadPose(ChannelPath.Device("TRK"), out var trk, out _);
-        Assert.Equal(new Vector3(7, 8, 9), trk.Position);
-        Assert.Equal(new Vector3(1, 2, 3), trk.Velocity);
-        Assert.Equal(new Vector3(4, 5, 6), trk.AngularVelocity);
-        Assert.Equal(0, src.Status.UnknownAddressCount);
-        Assert.True(o.Status.ChannelCount == 4);
+            Packet(src, Stopwatch.GetTimestamp(), PoseMsg(VmcAddresses.BonePos, "Hips"));
+            packets++;
+            Thread.Sleep(10);
+        }
+        Assert.InRange(src.Status.RatePerSecond, 20, 110);
+        src.Stop();
+        Assert.Equal(EndpointState.Stopped, src.Status.State);
+        Assert.Equal("{}", src.GetSettings().GetRawText());
     }
 
     [Fact]
-    public void Bind_conflict_sets_error_status_without_throwing()
+    public void Packets_without_a_handled_message_do_not_count_for_the_rate()
     {
-        using var first = T.Src("{\"port\":0}");
-        first.Start();
-        int port = first.LocalPort;
-        Assert.True(port > 0);
-        using var second = new VmcSource("b", "b", T.Json($"{{\"port\":{port}}}"));
-        second.Start();
-        Assert.Equal(EndpointState.Error, second.Status.State);
-        Assert.False(string.IsNullOrWhiteSpace(second.Status.Message));
-        Assert.Contains(port.ToString(), second.Status.Message);
-        second.Stop();
-        first.Stop();
-        Assert.Equal(EndpointState.Stopped, first.Status.State);
-        first.Start(); // restartable
-        Assert.Equal(EndpointState.Running, first.Status.State);
-    }
-
-    [Fact]
-    public void Packets_per_second_is_reported()
-    {
-        using var src = T.Src();
+        var src = new VmcPoseInput("p", "p");
         src.Start();
-        using var udp = new UdpClient();
-        var ep = new IPEndPoint(IPAddress.Loopback, src.LocalPort);
-        var pkt = OscWriter.ToBytes(new OscMessage(VmcAddresses.Ok, 1));
-        Assert.True(T.Wait(() =>
+        var end = Stopwatch.GetTimestamp() + Stopwatch.Frequency * 11 / 10;
+        while (Stopwatch.GetTimestamp() < end)
         {
-            for (int i = 0; i < 20; i++) udp.Send(pkt, pkt.Length, ep);
-            return src.Status.RatePerSecond > 0 && src.Status.RateSuffix == "pps";
-        }, 4000));
+            Packet(src, Stopwatch.GetTimestamp(), new OscMessage(VmcAddresses.BlendVal, "Joy", 1f));
+            Thread.Sleep(5);
+        }
+        Assert.Equal(0, src.Status.RatePerSecond);
     }
-}
 
-public class VmcRegistryAndEngineTests
-{
+    // ---- tracker input ----
+
     [Fact]
-    public void Registers_source_and_output()
+    public void TrackerInput_decodes_classes()
+    {
+        var src = new VmcTrackerInput("t", "t");
+        Packet(src, 7,
+            PoseMsg(VmcAddresses.HmdPos, "HMD", 0, 1.6f, 0),
+            PoseMsg(VmcAddresses.ConPos, "LeftCon"),
+            PoseMsg(VmcAddresses.TraPos, "Waist"));
+        var f = Snap<TrackerFrame>(src);
+        Assert.Equal(DeviceClass.Hmd, f.TryGet("HMD", out var h) ? h.Class : default);
+        Assert.Equal(1.6f, h.Pose.Position.Y);
+        Assert.True(f.TryGet("LeftCon", out var c)); Assert.Equal(DeviceClass.Controller, c.Class);
+        Assert.True(f.TryGet("Waist", out var w)); Assert.Equal(DeviceClass.Tracker, w.Class);
+        Assert.Equal(7, w.Timestamp);
+        Assert.Null(w.Pose.Velocity);
+        Assert.Equal(3, src.Frames.Entries.Count);
+        Assert.Contains(src.Frames.Entries, e => e.Label.Contains("Waist") && e.Label.Contains("Tracker"));
+    }
+
+    [Fact]
+    public void TrackerInput_local_variants_are_recognised_but_ignored()
+    {
+        var src = new VmcTrackerInput("t", "t");
+        Assert.True(src.HandleMessage(PoseMsg(VmcAddresses.HmdPosLocal, "HMD"), 1));
+        Assert.True(src.HandleMessage(PoseMsg(VmcAddresses.ConPosLocal, "C"), 1));
+        Assert.True(src.HandleMessage(PoseMsg(VmcAddresses.TraPosLocal, "T"), 1));
+        src.EndPacket(1);
+        Assert.Equal(0, Snap<TrackerFrame>(src).Count);
+        Assert.Equal(0, src.MalformedCount);
+    }
+
+    [Fact]
+    public void TrackerInput_malformed_and_foreign_addresses()
+    {
+        var src = new VmcTrackerInput("t", "t");
+        Assert.True(src.HandleMessage(new OscMessage(VmcAddresses.TraPos, "x", 1f), 1));
+        Assert.Equal(1, src.MalformedCount);
+        Assert.False(src.HandleMessage(PoseMsg(VmcAddresses.BonePos, "Hips"), 1));
+        Assert.False(src.HandleMessage(PoseMsg("/VMB/Tra/Vel", "x"), 1));
+    }
+
+    [Fact]
+    public void TrackerInput_device_limit_is_counted()
+    {
+        var src = new VmcTrackerInput("t", "t");
+        src.Start();
+        for (int i = 0; i < TrackerFrame.MaxDevices + 5; i++) src.HandleMessage(PoseMsg(VmcAddresses.TraPos, "d" + i), 1);
+        src.EndPacket(1);
+        Assert.Equal(TrackerFrame.MaxDevices, Snap<TrackerFrame>(src).Count);
+        Assert.Equal(5, src.DroppedCount);
+        Assert.NotNull(src.Status.Message);
+    }
+
+    // ---- raw input ----
+
+    [Fact]
+    public void RawInput_stores_messages_by_address_and_first_string()
+    {
+        var src = new VmcRawInput("r", "r");
+        Packet(src, 9,
+            new OscMessage(VmcAddresses.BlendVal, "Joy", 0.5f),
+            new OscMessage(VmcAddresses.BlendVal, "Fun", 0.25f),
+            new OscMessage("/some/where", 1, 2),
+            PoseMsg(VmcAddresses.BonePos, "Hips"));
+        var f = Snap<VmcRawFrame>(src);
+        Assert.Equal(4, f.Count);
+        Assert.True(f.TryGet("/VMC/Ext/Blend/Val|Joy", out var joy));
+        Assert.Equal(0.5f, joy.Arguments[1]);
+        Assert.True(f.TryGet("/some/where", out _));
+        Assert.True(f.TryGet("/VMC/Ext/Bone/Pos|Hips", out _));
+        Assert.Equal(9, f.TimestampOf(new EntryKey("/VMC/Ext/Blend/Val|Fun")));
+    }
+
+    [Fact]
+    public void RawInput_keeps_the_latest_message_per_key()
+    {
+        var src = new VmcRawInput("r", "r");
+        Packet(src, 1, new OscMessage(VmcAddresses.BlendVal, "Joy", 0.1f));
+        Packet(src, 2, new OscMessage(VmcAddresses.BlendVal, "Joy", 0.9f));
+        var f = Snap<VmcRawFrame>(src);
+        Assert.Equal(1, f.Count);
+        Assert.True(f.TryGet("/VMC/Ext/Blend/Val|Joy", out var m));
+        Assert.Equal(0.9f, m.Arguments[1]);
+        Assert.Equal(2, f.TimestampOf(new EntryKey("/VMC/Ext/Blend/Val|Joy")));
+    }
+
+    [Fact]
+    public void RawInput_skips_control_messages()
+    {
+        var src = new VmcRawInput("r", "r");
+        Assert.False(src.HandleMessage(new OscMessage(VmcAddresses.Ok, 1), 1));
+        Assert.False(src.HandleMessage(new OscMessage(VmcAddresses.Time, 1f), 1));
+        Assert.False(src.HandleMessage(new OscMessage(VmcAddresses.BlendApply), 1));
+        src.EndPacket(1);
+        Assert.Equal(0, Snap<VmcRawFrame>(src).Count);
+    }
+
+    [Fact]
+    public void RawInput_key_limit_drops_and_counts()
+    {
+        var src = new VmcRawInput("r", "r");
+        src.Start();
+        for (int i = 0; i < VmcRawFrame.MaxKeys + 3; i++) src.HandleMessage(new OscMessage("/a", "k" + i, 1f), 1);
+        src.EndPacket(1);
+        Assert.Equal(VmcRawFrame.MaxKeys, Snap<VmcRawFrame>(src).Count);
+        Assert.Equal(3, src.DroppedCount);
+        Assert.NotNull(src.Status.Message);
+        // an existing key can still be updated
+        Assert.True(src.HandleMessage(new OscMessage("/a", "k0", 2f), 2));
+        Assert.Equal(3, src.DroppedCount);
+    }
+
+    [Fact]
+    public void RawType_groups_and_labels()
+    {
+        var src = new VmcRawInput("r", "r");
+        Packet(src, 1, new OscMessage(VmcAddresses.BlendVal, "Joy", 1f), new OscMessage("/x/y", 1));
+        var e = src.Frames.Entries;
+        var joy = e.Single(i => i.Key.Name == "/VMC/Ext/Blend/Val|Joy");
+        Assert.Equal("Joy", joy.Label);
+        Assert.Equal(["Blend/Val"], joy.GroupPath);
+        var other = e.Single(i => i.Key.Name == "/x/y");
+        Assert.Equal("/x/y", other.Label);
+        Assert.Equal(["/x/y"], other.GroupPath);
+        Assert.Equal("vmc-raw", VmcRawType.Instance.Id);
+        Assert.False(VmcRawType.Instance.TryGetKey("", out _));
+    }
+
+    [Fact]
+    public void RawFrame_copy_semantics()
+    {
+        var a = new VmcRawFrame();
+        a.Set("/k|a", new OscMessage("/k", "a", 1f), 10);
+        a.Set("/k|b", new OscMessage("/k", "b", 1f), 20);
+        var b = new VmcRawFrame();
+        Assert.False(b.CopyEntry(a, new EntryKey("/k|a"), 11)); // too old
+        Assert.True(b.CopyEntry(a, new EntryKey("/k|b"), 11));
+        Assert.Equal(1, b.Count);
+        var c = new VmcRawFrame();
+        c.CopyAllFrom(a);
+        Assert.Equal(2, c.Count);
+        Assert.Equal(a.StructureVersion, c.StructureVersion);
+    }
+
+    // ---- outputs ----
+
+    [Fact]
+    public void PoseOutput_encodes_root_and_bones()
+    {
+        var o = new VmcPoseOutput("o", "o");
+        o.Start();
+        var f = new PoseFrame();
+        f.SetRoot(new RigidTransform(new Vector3(1, 2, 3), Quaternion.Identity), 1);
+        f.SetBone(HumanBone.Head, new RigidTransform(new Vector3(0, 0.1f, 0), new Quaternion(0.1f, 0.2f, 0.3f, 0.9f)), 1);
+        var sink = new CollectingOscSink();
+        o.Encode(f, sink);
+        Assert.Equal(2, sink.Messages.Count);
+        var root = sink.Messages[0];
+        Assert.Equal(VmcAddresses.RootPos, root.Address);
+        Assert.Equal("root", root.Arguments[0]);
+        Assert.Equal(8, root.Count);
+        Assert.Equal(3f, root.Arguments[3]);
+        var head = sink.Messages[1];
+        Assert.Equal(VmcAddresses.BonePos, head.Address);
+        Assert.Equal("Head", head.Arguments[0]);
+        Assert.Equal(0.9f, head.Arguments[7]);
+        Assert.Equal(2, o.Status.EntryCount);
+        Assert.Equal(EndpointState.Running, o.Status.State);
+    }
+
+    [Fact]
+    public void PoseOutput_empty_frame_sends_nothing()
+    {
+        var o = new VmcPoseOutput("o", "o");
+        o.Start();
+        var sink = new CollectingOscSink();
+        o.Encode(new PoseFrame(), sink);
+        Assert.Empty(sink.Messages);
+        Assert.Equal(0, o.Status.EntryCount);
+    }
+
+    [Fact]
+    public void TrackerOutput_sends_only_ok_trackers_with_class_addresses()
+    {
+        var o = new VmcTrackerOutput("o", "o");
+        o.Start();
+        var f = new TrackerFrame();
+        f.SetInfo("h", DeviceClass.Hmd, null); f.SetPose("h", new TrackedPose(new Vector3(0, 1.7f, 0), Quaternion.Identity), 1);
+        f.SetInfo("c", DeviceClass.Controller, null); f.SetPose("c", TrackedPose.Identity, 1);
+        f.SetInfo("t", DeviceClass.Tracker, null); f.SetPose("t", new TrackedPose(Vector3.One, Quaternion.Identity, new Vector3(1, 1, 1)), 1);
+        f.SetInfo("r", DeviceClass.TrackingReference, null); f.SetPose("r", TrackedPose.Identity, 1);
+        f.SetInfo("lost", DeviceClass.Tracker, null); f.SetPose("lost", new TrackedPose(Vector3.Zero, Quaternion.Identity, state: TrackingState.Lost), 1);
+        var sink = new CollectingOscSink();
+        o.Encode(f, sink);
+        Assert.Equal([VmcAddresses.HmdPos, VmcAddresses.ConPos, VmcAddresses.TraPos, VmcAddresses.TraPos], sink.Messages.Select(m => m.Address));
+        Assert.Equal(["h", "c", "t", "r"], sink.Messages.Select(m => (string)m.Arguments[0]));
+        Assert.Equal(8, sink.Messages[0].Count);
+        Assert.Equal(1.7f, sink.Messages[0].Arguments[2]);
+        Assert.Equal(4, o.Status.EntryCount);
+        Assert.DoesNotContain(sink.Messages, m => m.Address.StartsWith("/VMB"));
+    }
+
+    [Fact]
+    public void RawOutput_forwards_messages_unchanged()
+    {
+        var o = new VmcRawOutput("o", "o");
+        o.Start();
+        var f = new VmcRawFrame();
+        var m1 = new OscMessage(VmcAddresses.BlendVal, "Joy", 0.5f);
+        var m2 = new OscMessage("/odd", 1, "x", 2.5f);
+        f.Set(VmcRawType.KeyOf(m1), m1, 1);
+        f.Set(VmcRawType.KeyOf(m2), m2, 1);
+        var sink = new CollectingOscSink();
+        o.Encode(f, sink);
+        Assert.Same(m1, sink.Messages[0]);
+        Assert.Same(m2, sink.Messages[1]);
+        Assert.Equal(2, o.Status.EntryCount);
+    }
+
+    [Fact]
+    public void Output_rate_is_measured_per_second_and_start_stop_change_state()
+    {
+        var o = new VmcPoseOutput("o", "o");
+        Assert.Equal(EndpointState.Stopped, o.Status.State);
+        o.Start();
+        var f = new PoseFrame();
+        var sink = new CollectingOscSink();
+        var end = Stopwatch.GetTimestamp() + Stopwatch.Frequency * 11 / 10;
+        while (Stopwatch.GetTimestamp() < end) { o.Encode(f, sink); Thread.Sleep(10); }
+        Assert.InRange(o.Status.FramesPerSecond, 20, 110);
+        o.Stop();
+        Assert.Equal(EndpointState.Stopped, o.Status.State);
+        Assert.Equal("{}", o.GetSettings().GetRawText());
+        Assert.Equal("vmc", ((IOutput)o).ProtocolId);
+    }
+
+    // ---- round trips ----
+
+    [Fact]
+    public void Raw_input_to_raw_output_round_trip_keeps_messages()
+    {
+        var src = new VmcRawInput("r", "r");
+        var msgs = new[]
+        {
+            new OscMessage(VmcAddresses.BlendVal, "Joy", 0.5f),
+            PoseMsg(VmcAddresses.BonePos, "Hips", 1, 2, 3, 0.1f, 0.2f, 0.3f, 0.9f),
+            new OscMessage("/custom", 7, "s", 1.5f),
+        };
+        Packet(src, 1, msgs);
+        var merged = new VmcRawFrame();
+        src.Frames.Snapshot(merged);
+        var sink = new CollectingOscSink();
+        new VmcRawOutput("o", "o").Encode(merged, sink);
+        Assert.Equal(msgs.Length, sink.Messages.Count);
+        foreach (var m in msgs)
+        {
+            var got = sink.Messages.Single(x => x.Address == m.Address);
+            Assert.Equal(m.Arguments, got.Arguments);
+        }
+    }
+
+    [Fact]
+    public void Pose_output_and_raw_input_use_the_same_keys()
+    {
+        var f = new PoseFrame();
+        f.SetRoot(RigidTransform.Identity, 1);
+        f.SetBone(HumanBone.Hips, RigidTransform.Identity, 1);
+        var sink = new CollectingOscSink();
+        new VmcPoseOutput("o", "o").Encode(f, sink);
+        var keys = sink.Messages.Select(VmcRawType.KeyOf).ToArray();
+        Assert.Equal(["/VMC/Ext/Root/Pos|root", "/VMC/Ext/Bone/Pos|Hips"], keys);
+
+        var raw = new VmcRawInput("r", "r");
+        Packet(raw, 1, sink.Messages.ToArray());
+        Assert.Equal(keys.OrderBy(k => k), raw.Frames.Entries.Select(e => e.Key.Name).OrderBy(k => k));
+    }
+
+    [Fact]
+    public void Pose_round_trip()
+    {
+        var f = new PoseFrame();
+        var q = Quaternion.Normalize(new Quaternion(0.1f, 0.2f, 0.3f, 0.9f));
+        f.SetBone(HumanBone.LeftHand, new RigidTransform(new Vector3(0.1f, 0.2f, 0.3f), q), 1);
+        f.SetRoot(new RigidTransform(new Vector3(4, 5, 6), Quaternion.Identity), 1);
+        var sink = new CollectingOscSink();
+        new VmcPoseOutput("o", "o").Encode(f, sink);
+        var src = new VmcPoseInput("p", "p");
+        Packet(src, 2, sink.Messages.ToArray());
+        var g = Snap<PoseFrame>(src);
+        Assert.True(g.TryGetBone(HumanBone.LeftHand, out var t));
+        Assert.Equal(q, t.Rotation);
+        Assert.True(g.TryGetRoot(out var r));
+        Assert.Equal(new Vector3(4, 5, 6), r.Position);
+    }
+
+    [Fact]
+    public void Tracker_round_trip()
+    {
+        var f = new TrackerFrame();
+        f.SetInfo("LeftCon", DeviceClass.Controller, null);
+        f.SetPose("LeftCon", new TrackedPose(new Vector3(1, 2, 3), Quaternion.Identity), 1);
+        var sink = new CollectingOscSink();
+        new VmcTrackerOutput("o", "o").Encode(f, sink);
+        var src = new VmcTrackerInput("t", "t");
+        Packet(src, 2, sink.Messages.ToArray());
+        Assert.True(Snap<TrackerFrame>(src).TryGet("LeftCon", out var e));
+        Assert.Equal(DeviceClass.Controller, e.Class);
+        Assert.Equal(new Vector3(1, 2, 3), e.Pose.Position);
+    }
+
+    // ---- framer ----
+
+    [Fact]
+    public void Framer_without_blend_sends_T_then_OK()
+    {
+        var framer = new VmcFramer(1000);
+        var sink = new CollectingOscSink(1000 + Stopwatch.Frequency * 2);
+        sink.Add("/x", ReadOnlySpan<OscArg>.Empty);
+        framer.EndFrame(sink);
+        Assert.Equal(["/x", VmcAddresses.Time, VmcAddresses.Ok], sink.Messages.Select(m => m.Address));
+        Assert.Equal(2f, (float)sink.Messages[1].Arguments[0], 3);
+        Assert.Equal(1, sink.Messages[2].Arguments[0]);
+    }
+
+    [Fact]
+    public void Framer_with_blend_adds_apply_before_T_and_OK()
+    {
+        var framer = new VmcFramer();
+        var sink = new CollectingOscSink(Stopwatch.GetTimestamp());
+        sink.Add(new OscMessage(VmcAddresses.BlendVal, "Joy", 1f));
+        framer.EndFrame(sink);
+        Assert.Equal([VmcAddresses.BlendVal, VmcAddresses.BlendApply, VmcAddresses.Time, VmcAddresses.Ok], sink.Messages.Select(m => m.Address));
+        Assert.Empty(sink.Messages[1].Arguments);
+    }
+
+    [Fact]
+    public void Framer_time_never_negative()
+    {
+        var sink = new CollectingOscSink(0);
+        new VmcFramer(500).EndFrame(sink);
+        Assert.Equal(0f, (float)sink.Messages[0].Arguments[0]);
+    }
+
+    [Fact]
+    public void Control_addresses()
+    {
+        Assert.Equal(new[] { VmcAddresses.Ok, VmcAddresses.Time, VmcAddresses.BlendApply }.Order(), VmcAddresses.Control.Order());
+        Assert.DoesNotContain(VmcAddresses.BlendVal, VmcAddresses.Control);
+    }
+
+    // ---- registration ----
+
+    [Fact]
+    public void Register_adds_protocol_and_six_factories()
     {
         var reg = new AdapterRegistry();
         VmcAdapters.Register(reg);
-        Assert.IsType<VmcSource>(reg.Find("vmc", true)!.CreateSource("a", "a", default));
-        Assert.IsType<VmcOutput>(reg.Find("VMC", false)!.CreateOutput("b", "b", default));
-        Assert.Throws<ArgumentException>(() => VmcAdapters.Register(reg));
-    }
+        var proto = Assert.IsType<OscProtocol>(reg.FindProtocol("vmc"));
+        Assert.Equal(39540, proto.DefaultReceivePort);
+        Assert.Equal(39539, proto.DefaultTransmitPort);
+        Assert.Equal(VmcAddresses.Control.Order(), proto.ControlAddresses.Order());
+        Assert.Equal(6, reg.Factories.Count);
 
-    private sealed class CaptureOutput : IOutput
-    {
-        public string Id => "cap"; public string Name => "cap"; public string Kind => "capture";
-        public double RateHz => 60;
-        public IReadOnlySet<ChannelType> AcceptedTypes { get; } = new HashSet<ChannelType> { ChannelType.TrackedPose, ChannelType.BoneLocal, ChannelType.Scalar };
-        public OutputStatus Status => OutputStatus.Stopped;
-        public void Start() { } public void Stop() { } public void Send(OutputFrame frame) { } public void Dispose() { }
-        public JsonElement GetSettings() => T.Json("{}");
-    }
-
-    [Fact]
-    public void Engine_merges_body_from_one_source_and_fingers_from_another()
-    {
-        int p1 = T.FreeUdpPort();
-        int p2 = T.FreeUdpPort();
-        while (p2 == p1) p2 = T.FreeUdpPort();
-        using var engine = new Engine();
-        var s1 = new VmcSource("body", "body", T.Json($"{{\"port\":{p1},\"loopbackOnly\":true}}"));
-        var s2 = new VmcSource("fingers", "fingers", T.Json($"{{\"port\":{p2},\"loopbackOnly\":true}}"));
-        engine.AddSource(s1);
-        engine.AddSource(s2);
-        engine.AddOutput(new CaptureOutput());
-        engine.Start();
-        Assert.Equal(EndpointState.Running, s1.Status.State);
-        Assert.Equal(EndpointState.Running, s2.Status.State);
-
-        using var o1 = new VmcOutput("o1", "o1", T.Json($"{{\"port\":{p1}}}"));
-        using var o2 = new VmcOutput("o2", "o2", T.Json($"{{\"port\":{p2}}}"));
-        o1.Start(); o2.Start();
-
-        var q = Quaternion.Identity;
-        var f1 = new OutputFrame();
-        f1.Poses.Add((new(ChannelPath.Root, ChannelType.TrackedPose), new TrackedPose(new(1, 0, 0), q)));
-        f1.Bones.Add((new(ChannelPath.Body("Hips"), ChannelType.BoneLocal), new BoneLocal(new(0, 1, 0), q)));
-        f1.Bones.Add((new(ChannelPath.Body("LeftHand"), ChannelType.BoneLocal), new BoneLocal(new(9, 9, 9), q))); // must be overridden away
-        f1.Bones.Add((new(ChannelPath.Body("LeftIndexProximal"), ChannelType.BoneLocal), new BoneLocal(new(8, 8, 8), q)));
-        f1.Scalars.Add((new(ChannelPath.Face("Joy"), ChannelType.Scalar), 0.25f));
-        var f2 = new OutputFrame();
-        f2.Bones.Add((new(ChannelPath.Body("LeftIndexProximal"), ChannelType.BoneLocal), new BoneLocal(new(0, 0, 2), q)));
-        f2.Bones.Add((new(ChannelPath.Body("LeftIndexDistal"), ChannelType.BoneLocal), new BoneLocal(new(0, 0, 3), q)));
-
-        Assert.True(T.Wait(() =>
+        (string Kind, DataType Type)[] kinds = [("vmc", VmcRawType.Instance), ("vmc-tracker", TrackerType.Instance), ("vmc-pose", PoseType.Instance)];
+        foreach (var (kind, type) in kinds)
         {
-            o1.Send(f1); o2.Send(f2);
-            return s1.Store.Channels.Count >= 5 && s2.Store.Channels.Count >= 2;
-        }));
+            foreach (bool isSource in new[] { true, false })
+            {
+                var fac = reg.Find(kind, isSource);
+                Assert.NotNull(fac);
+                Assert.Same(type, fac!.DataType);
+                Assert.Equal("vmc", fac.ProtocolId);
+                Assert.Empty(fac.Fields);
+                Assert.False(string.IsNullOrWhiteSpace(fac.KindLabel));
+                Assert.False(string.IsNullOrWhiteSpace(fac.ShortLabel));
+                Assert.False(string.IsNullOrWhiteSpace(fac.DefaultName));
+                Assert.DoesNotContain("vmc.", fac.KindLabel + fac.ShortLabel + fac.DefaultName);
+                if (isSource)
+                {
+                    var s = fac.CreateSource("id", "n", default);
+                    Assert.Equal(kind, s.Kind);
+                    Assert.Equal("vmc", s.ProtocolId);
+                    Assert.Same(type, s.Frames.Type);
+                    Assert.IsAssignableFrom<IOscInput>(s);
+                    Assert.Throws<NotSupportedException>(() => fac.CreateOutput("id", "n", default));
+                }
+                else
+                {
+                    var o = fac.CreateOutput("id", "n", default);
+                    Assert.Equal(kind, o.Kind);
+                    Assert.Equal("vmc", o.ProtocolId);
+                    Assert.Same(type, o.InputType);
+                    Assert.IsAssignableFrom<IOscOutput>(o);
+                    Assert.Throws<NotSupportedException>(() => fac.CreateSource("id", "n", default));
+                }
+            }
+        }
+    }
 
-        engine.Routes.Apply("cap", "body", [ChannelPath.Root, ChannelPath.Body("Hips"), ChannelPath.Body("LeftHand"), ChannelPath.Face("Joy")], ConflictResolution.ReplaceAll);
-        engine.Routes.Apply("cap", "fingers", [ChannelPath.Body("LeftIndexProximal"), ChannelPath.Body("LeftIndexDistal")], ConflictResolution.ReplaceAll);
+    [Fact]
+    public void Protocol_has_a_label()
+    {
+        var reg = new AdapterRegistry();
+        VmcAdapters.Register(reg);
+        var proto = reg.FindProtocol("vmc")!;
+        Assert.False(string.IsNullOrWhiteSpace(proto.Label));
+    }
 
-        OutputFrame frame = null!;
-        Assert.True(T.Wait(() =>
+    [Fact]
+    public void Locales_have_identical_keys()
+    {
+        static HashSet<string> Keys(string name)
         {
-            o1.Send(f1); o2.Send(f2);
-            frame = engine.BuildFrame("cap", Stopwatch.GetTimestamp());
-            return frame.Count == 6;
-        }));
-
-        Assert.Single(frame.Poses);
-        Assert.Equal(new Vector3(1, 0, 0), frame.Poses[0].Value.Position);
-        Assert.Equal(4, frame.Bones.Count);
-        Assert.Equal(new Vector3(0, 1, 0), frame.Bones.First(b => b.Descriptor.Path.Value == "Body/Hips").Value.Position);
-        Assert.Equal(new Vector3(9, 9, 9), frame.Bones.First(b => b.Descriptor.Path.Value == "Body/LeftHand").Value.Position);
-        // Finger channel comes from the fingers source, not the body source's 8,8,8.
-        Assert.Equal(new Vector3(0, 0, 2), frame.Bones.First(b => b.Descriptor.Path.Value == "Body/LeftIndexProximal").Value.Position);
-        Assert.Equal(new Vector3(0, 0, 3), frame.Bones.First(b => b.Descriptor.Path.Value == "Body/LeftIndexDistal").Value.Position);
-        Assert.Equal(0.25f, frame.Scalars.Single().Value);
-    }
-}
-
-public class DevInfoTests
-{
-    private static OutputFrame Frame(string serial, DeviceClass cls, string display)
-    {
-        var f = new OutputFrame();
-        f.Poses.Add((new ChannelDescriptor(ChannelPath.Device(serial), ChannelType.TrackedPose, new ChannelMetadata(display, serial, cls)),
-            new TrackedPose(new(1, 2, 3), Quaternion.Identity)));
-        return f;
-    }
-
-    [Fact]
-    public void Output_sends_DevInfo_first_time_then_rate_limited()
-    {
-        using var o = new VmcOutput("o", "o", T.Json("{}"));
-        var frame = Frame("LHR-1", DeviceClass.Hmd, "VRLINKHMDQUEST3");
-        var first = T.ParseAll(o.EncodeToDatagrams(frame)).Where(m => m.Address == VmcAddresses.DevInfo).ToList();
-        Assert.Single(first);
-        Assert.Equal("LHR-1", first[0].GetString(0));
-        Assert.Equal((int)DeviceClass.Hmd, first[0].GetInt(1));
-        Assert.Equal("VRLINKHMDQUEST3", first[0].GetString(2));
-
-        var second = T.ParseAll(o.EncodeToDatagrams(frame)).Where(m => m.Address == VmcAddresses.DevInfo);
-        Assert.Empty(second);
-    }
-
-    [Fact]
-    public void Source_applies_DevInfo_and_velocity_to_devices()
-    {
-        using var s = T.Src();
-        var q = Quaternion.Identity;
-        s.Decode(T.Pose(VmcAddresses.HmdPos, "SER-1", new(0, 1.6f, 0), q));
-        var path = ChannelPath.Device("SER-1");
-        Assert.True(s.Store.TryGetDescriptor(path, out var d0));
-        Assert.Equal("SER-1", d0.Metadata.DisplayName); // fallback until DevInfo arrives
-        Assert.Equal(DeviceClass.Hmd, d0.Metadata.DeviceClass);
-
-        int changes = 0;
-        s.Store.ChannelsChanged += () => changes++;
-        var info = new OscMessage(VmcAddresses.DevInfo, "SER-1", (int)DeviceClass.Controller, "VRLINKHMDQUEST3");
-        s.Decode(info);
-        s.Decode(info); // repeat: no further change
-        Assert.Equal(1, changes);
-        Assert.True(s.Store.TryGetDescriptor(path, out var d1));
-        Assert.Equal("VRLINKHMDQUEST3", d1.Metadata.DisplayName);
-        Assert.Equal(DeviceClass.Controller, d1.Metadata.DeviceClass);
-        Assert.Single(s.Store.Channels);
-        Assert.Equal("VRLINKHMDQUEST3", s.Store.Channels[0].Metadata.DisplayName);
-
-        s.Decode(new OscMessage(VmcAddresses.TraVel, "SER-1", 1f, 2f, 3f, 4f, 5f, 6f));
-        s.Decode(T.Pose(VmcAddresses.HmdPos, "SER-1", new(0, 1.7f, 0), q));
-        Assert.True(s.Store.TryReadPose(path, out var pose, out _));
-        Assert.Equal(new Vector3(1, 2, 3), pose.Velocity);
-        Assert.Equal(new Vector3(4, 5, 6), pose.AngularVelocity);
-    }
-
-    [Fact]
-    public void Generic_source_applies_DevInfo_arriving_before_pose()
-    {
-        using var s = T.Src();
-        s.Decode(new OscMessage(VmcAddresses.DevInfo, "SER-2", (int)DeviceClass.Tracker, "Waist Tracker"));
-        s.Decode(T.Pose(VmcAddresses.ConPos, "SER-2", new(0, 0, 0), Quaternion.Identity));
-        Assert.True(s.Store.TryGetDescriptor(ChannelPath.Device("SER-2"), out var d));
-        Assert.Equal("Waist Tracker", d.Metadata.DisplayName);
-        Assert.Equal(DeviceClass.Tracker, d.Metadata.DeviceClass);
-        Assert.Equal("vmc", s.Kind);
+            using var s = typeof(VmcAdapters).Assembly.GetManifestResourceStream("Locales/" + name)!;
+            using var doc = System.Text.Json.JsonDocument.Parse(s);
+            return doc.RootElement.EnumerateObject().Select(p => p.Name).ToHashSet();
+        }
+        Assert.Equal(Keys("zh-CN.json").Order(), Keys("en-US.json").Order());
     }
 }

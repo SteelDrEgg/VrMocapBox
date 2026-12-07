@@ -3,6 +3,7 @@
   <ItemGroup>
     <ProjectReference Include="..\VrMocapBox.Core\VrMocapBox.Core.csproj" />
     <ProjectReference Include="..\VrMocapBox.Osc\VrMocapBox.Osc.csproj" />
+    <ProjectReference Include="..\VrMocapBox.OscTransport\VrMocapBox.OscTransport.csproj" />
   </ItemGroup>
 
   <PropertyGroup>
