@@ -20,7 +20,6 @@ public static class VmbAddresses
     public const string PoseBone = "/VMB/Pose/Bone";
     public const string PoseEnd = "/VMB/Pose/End";
 
-    // Reserved for face data (not implemented yet).
     public const string FaceVal = "/VMB/Face/Val";
     public const string FaceHead = "/VMB/Face/Head";
     public const string FaceEnd = "/VMB/Face/End";

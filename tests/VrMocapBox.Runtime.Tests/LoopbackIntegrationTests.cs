@@ -120,6 +120,43 @@ public sealed class LoopbackIntegrationTests : IDisposable
     }
 
     [Fact]
+    public void VmbFaceFrameSplitOverSeveralDatagramsArrivesWhole()
+    {
+        var (rx, tx) = Wire("vmb");
+        var source = new FakeSource<FaceFrame>("fake-face", "PaperTracker", FaceType.Instance, "fake-face");
+        _host.Engine.AddSource(source);
+        var output = _host.AddOutput("vmb-face", "To remote", Fakes.J("{}"), tx);
+        var input = _host.AddSource("vmb-face", "From remote", Fakes.J("{}"), rx);
+        // every scalar plus the head: about 4 KB per frame, so the transmitter splits it over several datagrams
+        var keys = Enumerable.Range(0, FaceType.ScalarCount).Select(i => FaceType.Key((FaceKey)i)).Append(FaceType.HeadKey).ToArray();
+        _host.Engine.Routes.Apply(output.Id, source.Id, keys, ConflictResolution.ReplaceAll);
+
+        var frame = new FaceFrame();
+        bool ok = Pump(() =>
+        {
+            long now = Stopwatch.GetTimestamp();
+            for (int i = 0; i < FaceType.ScalarCount; i++) source.Store.Working.Set((FaceKey)i, i / 200f, now);
+            source.Store.Working.SetHead(new RigidTransform(new Vector3(0, 0.1f, 0), Quaternion.Identity), now);
+            source.Store.Publish();
+        }, () =>
+        {
+            input.Frames.Snapshot(frame);
+            return frame.Count == FaceType.EntryCount;
+        });
+        Assert.True(ok, "no full frame arrived: receiver " + _host.Engine.FindReceiver(rx)!.Status.Message + " / input " + input.Status.Message
+            + " / entries " + frame.Count);
+
+        for (int i = 0; i < FaceType.ScalarCount; i++)
+        {
+            Assert.True(frame.TryGet((FaceKey)i, out float v));
+            Assert.Equal(i / 200f, v);
+        }
+        Assert.True(frame.TryGetHead(out var head));
+        Assert.Equal(0.1f, head.Position.Y);
+        Assert.Equal(0, ((VrMocapBox.Adapters.Vmb.VmbFaceSource)input).MalformedCount);
+    }
+
+    [Fact]
     public void ReceiverCountsUnknownAddressesAndTransmitterReportsEntryConflicts()
     {
         var (rx, tx) = Wire("vmc");

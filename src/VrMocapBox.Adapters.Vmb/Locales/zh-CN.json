@@ -3,14 +3,19 @@
   "vmb.protocol": "VMB",
   "vmb.kind.tracker": "VMB 追踪器",
   "vmb.kind.pose": "VMB 姿态",
+  "vmb.kind.face": "VMB 面捕",
   "vmb.short.tracker": "VMB 追踪器",
   "vmb.short.pose": "VMB 姿态",
+  "vmb.short.face": "VMB 面捕",
   "vmb.default_name.tracker.source": "VMB 追踪器输入",
   "vmb.default_name.tracker.output": "VMB 追踪器输出",
   "vmb.default_name.pose.source": "VMB 姿态输入",
   "vmb.default_name.pose.output": "VMB 姿态输出",
+  "vmb.default_name.face.source": "VMB 面捕输入",
+  "vmb.default_name.face.output": "VMB 面捕输出",
   "vmb.status.version_mismatch": "协议版本不一致：发送方使用 VMB 版本 {0}，本程序使用版本 {1}。数据已被忽略。",
   "vmb.status.malformed": "已忽略 {0} 条畸形消息",
   "vmb.status.unknown_bones": "已忽略 {0} 个未知骨骼名",
-  "vmb.status.dropped_devices": "已忽略超出设备数上限的 {0} 条设备位姿"
+  "vmb.status.dropped_devices": "已忽略超出设备数上限的 {0} 条设备位姿",
+  "vmb.status.unknown_face_entries": "已忽略 {0} 个未知面捕条目名"
 }

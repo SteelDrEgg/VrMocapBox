@@ -16,6 +16,8 @@ internal static class T
     public static VmbPoseSource PoseIn() { var s = new VmbPoseSource("p-in", "p", NoSettings); s.Start(); return s; }
     public static VmbTrackerOutput TrackerOut() => new("t-out", "t", NoSettings);
     public static VmbPoseOutput PoseOut() => new("p-out", "p", NoSettings);
+    public static VmbFaceSource FaceIn() { var s = new VmbFaceSource("f-in", "f", NoSettings); s.Start(); return s; }
+    public static VmbFaceOutput FaceOut() => new("f-out", "f", NoSettings);
 
     /// <summary>Feeds messages to the input as one packet.</summary>
     public static void Packet(IOscInput input, IEnumerable<OscMessage> messages, long now = 100)
@@ -26,6 +28,7 @@ internal static class T
 
     public static TrackerFrame Snapshot(VmbTrackerSource s) { var f = new TrackerFrame(); s.Frames.Snapshot(f); return f; }
     public static PoseFrame Snapshot(VmbPoseSource s) { var f = new PoseFrame(); s.Frames.Snapshot(f); return f; }
+    public static FaceFrame Snapshot(VmbFaceSource s) { var f = new FaceFrame(); s.Frames.Snapshot(f); return f; }
 
     public static List<OscMessage> Encode(IOscOutput o, Frame f, long now = 0)
     {
@@ -481,10 +484,130 @@ public class VmbPoseTests
     }
 }
 
+public class VmbFaceTests
+{
+    [Fact]
+    public void RoundTripSendsOnlyPresentEntries()
+    {
+        var f = new FaceFrame();
+        f.Set(FaceKey.JawOpen, 0.75f, 10);
+        f.Set(FaceKey.MouthCornerPullLeft, 0.25f, 10);
+        f.Set(FaceKey.EyeLeftX, -0.5f, 10);
+        f.Set(FaceKey.PupilDiameterRight, 4.5f, 10);
+        f.SetHead(T.Rt(0.1f, 0.2f, 0.3f), 10);
+
+        var o = T.FaceOut();
+        o.Start();
+        var msgs = T.Encode(o, f);
+        Assert.Equal(4, msgs.Count(m => m.Address == VmbAddresses.FaceVal));
+        Assert.Single(msgs, m => m.Address == VmbAddresses.FaceHead);
+        Assert.Equal(VmbAddresses.FaceEnd, msgs[^1].Address);
+        Assert.Equal(5, o.Status.EntryCount);
+
+        var src = T.FaceIn();
+        T.Packet(src, msgs);
+        var got = T.Snapshot(src);
+        Assert.Equal(0, src.MalformedCount);
+        Assert.Equal(5, got.Count);
+        Assert.True(got.TryGet(FaceKey.JawOpen, out float jaw));
+        Assert.Equal(0.75f, jaw);
+        Assert.True(got.TryGet(FaceKey.MouthCornerPullLeft, out float pull));
+        Assert.Equal(0.25f, pull);
+        Assert.True(got.TryGet(FaceKey.EyeLeftX, out float gaze));
+        Assert.Equal(-0.5f, gaze);
+        Assert.True(got.TryGet(FaceKey.PupilDiameterRight, out float mm));
+        Assert.Equal(4.5f, mm);
+        Assert.False(got.TryGet(FaceKey.JawLeft, out _));
+        Assert.True(got.TryGetHead(out var head));
+        f.TryGetHead(out var expHead);
+        Assert.Equal(expHead.Position, head.Position);
+        Assert.Equal(expHead.Rotation, head.Rotation);
+    }
+
+    [Fact]
+    public void EmptyFrameSendsNothing()
+    {
+        Assert.Empty(T.Encode(T.FaceOut(), new FaceFrame()));
+    }
+
+    [Fact]
+    public void FrameNumbersIncrementAndResetOnStart()
+    {
+        var f = new FaceFrame();
+        f.Set(FaceKey.JawOpen, 1, 1);
+        var o = T.FaceOut();
+        o.Start();
+        int End() => T.Encode(o, f).Single(m => m.Address == VmbAddresses.FaceEnd).GetInt(0);
+        Assert.Equal(0, End());
+        Assert.Equal(1, End());
+        o.Start();
+        Assert.Equal(0, End());
+    }
+
+    [Fact]
+    public void PublishesOnlyOnEnd()
+    {
+        var src = T.FaceIn();
+        T.Packet(src, [new OscMessage(VmbAddresses.FaceVal, "JawOpen", 0.5f)]);
+        Assert.Equal(0, T.Snapshot(src).Count);
+        T.Packet(src, [T.End(VmbAddresses.FaceEnd)]);
+        Assert.True(T.Snapshot(src).TryGet(FaceKey.JawOpen, out float v));
+        Assert.Equal(0.5f, v);
+    }
+
+    [Fact]
+    public void UnknownNamesAreDroppedAndBadArgumentsAreMalformed()
+    {
+        var src = T.FaceIn();
+        T.Packet(src,
+        [
+            new OscMessage(VmbAddresses.FaceVal, "NotAFaceKey", 0.5f),
+            new OscMessage(VmbAddresses.FaceVal, "Head", 0.5f),
+            new OscMessage(VmbAddresses.FaceVal, "JawOpen"),
+            new OscMessage(VmbAddresses.FaceVal, "JawOpen", float.NaN),
+            new OscMessage(VmbAddresses.FaceVal, 1f, 0.5f),
+            new OscMessage(VmbAddresses.FaceHead, 0f, 0f, 0f),
+            new OscMessage(VmbAddresses.FaceEnd, "x"),
+            T.End(VmbAddresses.FaceEnd),
+        ]);
+        Assert.Equal(2, src.DroppedCount);
+        Assert.Equal(5, src.MalformedCount);
+        Assert.Equal(0, T.Snapshot(src).Count);
+        Assert.Contains("2", src.Status.Message);
+    }
+
+    [Fact]
+    public void FaceInputIgnoresOtherTypesAndOtherInputsIgnoreFace()
+    {
+        var face = T.FaceIn();
+        Assert.False(face.HandleMessage(T.End(VmbAddresses.PoseEnd), 1));
+        Assert.False(face.HandleMessage(T.Pos("A"), 1));
+        Assert.True(face.HandleMessage(T.End(VmbAddresses.FaceEnd), 1));
+        Assert.False(T.PoseIn().HandleMessage(new OscMessage(VmbAddresses.FaceVal, "JawOpen", 0.5f), 1));
+        Assert.False(T.TrackerIn().HandleMessage(T.End(VmbAddresses.FaceEnd), 1));
+    }
+
+    [Fact]
+    public void AFullFrameRoundTripsEveryScalar()
+    {
+        var f = new FaceFrame();
+        for (int i = 0; i < FaceType.ScalarCount; i++) f.Set((FaceKey)i, i / 100f, 1);
+        var src = T.FaceIn();
+        T.Packet(src, T.Encode(T.FaceOut(), f));
+        var got = T.Snapshot(src);
+        Assert.Equal(FaceType.ScalarCount, got.Count);
+        for (int i = 0; i < FaceType.ScalarCount; i++)
+        {
+            Assert.True(got.TryGet((FaceKey)i, out float v));
+            Assert.Equal(i / 100f, v);
+        }
+    }
+}
+
 public class VmbRegistrationTests
 {
     [Fact]
-    public void RegistersProtocolAndFourFactories()
+    public void RegistersProtocolAndSixFactories()
     {
         var reg = new AdapterRegistry();
         VmbAdapters.Register(reg);
@@ -495,8 +618,8 @@ public class VmbRegistrationTests
         Assert.Equal(39590, p.DefaultTransmitPort);
         Assert.False(string.IsNullOrEmpty(p.Label));
 
-        Assert.Equal(4, reg.Factories.Count);
-        foreach (var (kind, type) in new (string, DataType)[] { ("vmb-tracker", TrackerType.Instance), ("vmb-pose", PoseType.Instance) })
+        Assert.Equal(6, reg.Factories.Count);
+        foreach (var (kind, type) in new (string, DataType)[] { ("vmb-tracker", TrackerType.Instance), ("vmb-pose", PoseType.Instance), ("vmb-face", FaceType.Instance) })
         {
             foreach (bool isSource in new[] { true, false })
             {
@@ -518,7 +641,7 @@ public class VmbRegistrationTests
     {
         var reg = new AdapterRegistry();
         VmbAdapters.Register(reg);
-        foreach (var kind in new[] { "vmb-tracker", "vmb-pose" })
+        foreach (var kind in new[] { "vmb-tracker", "vmb-pose", "vmb-face" })
         {
             var src = reg.Find(kind, true)!.CreateSource("s1", "S", T.NoSettings);
             Assert.Equal(kind, src.Kind);

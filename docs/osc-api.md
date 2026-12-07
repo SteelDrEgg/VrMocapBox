@@ -156,6 +156,8 @@ VrMocapBox's own OSC-over-UDP protocol for VMB-to-VMB links (e.g. across machine
 | `/VMB/Pose/Root` | `f f f` `f f f f` | Position, rotation |
 | `/VMB/Pose/Bone` | `s:bone name` `f f f` `f f f f` | Bone name = `HumanBone` (Unity `HumanBodyBones`) |
 | `/VMB/Pose/End` | `i:frame number` | Same as `Tra/End` |
-| `/VMB/Face/Val`, `/VMB/Face/Head`, `/VMB/Face/End` | | **Reserved**, not implemented yet |
+| `/VMB/Face/Val` | `s:entry name` `f:value` | One per present face scalar. Entry name = `FaceKey` name (VRCFT Unified Expressions, then `EyeLeftX`…`PupilDiameterRight`); unknown names are dropped and counted, not malformed |
+| `/VMB/Face/Head` | `f f f` `f f f f` | Head pose (offset from the tracking neutral position), only when present |
+| `/VMB/Face/End` | `i:frame number` | Same as `Tra/End` |
 
 All float arguments must be finite; otherwise the whole message is malformed. VMT (the SteamVR driver) does not take velocity, so velocity only matters on VMB-to-VMB links.
