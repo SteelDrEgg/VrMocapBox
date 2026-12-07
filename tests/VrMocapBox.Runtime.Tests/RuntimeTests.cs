@@ -24,34 +24,72 @@ public class RuntimeTests
     }
 
     /// <summary>Host with the built-in adapters and a counting observer (no driver service is created: no VMT output is used).</summary>
-    private static (EngineHost Host, CountingObserver Observer) NewHost()
+    private static (EngineHost Host, CountingObserver Observer) NewHost(Action<AdapterRegistry>? configure = null)
     {
-        var services = new RuntimeServices();
+        var registry = RuntimeAdapters.CreateRegistry();
+        configure?.Invoke(registry);
+        var services = new RuntimeServices(registry);
         var obs = new CountingObserver();
-        services.Registry.AddRouteObserver(obs);
-        return (new EngineHost(services, ownsServices: true), obs);
+        registry.AddRouteObserver(obs);
+        return (new EngineHost(services), obs);
     }
 
-    private static (EngineHost Host, CountingObserver Observer, string SrcId, string OutId) HostWithRoutes()
+    private static EntryKey Key(string name) => Fakes.Key(name);
+
+    /// <summary>A VMC pose input on a receiver, a VMC pose output on a transmitter, two routes (Hips, Spine).</summary>
+    private static (EngineHost Host, CountingObserver Observer, string SrcId, string OutId, string RxId, string TxId) HostWithRoutes()
     {
         var (host, obs) = NewHost();
-        var src = host.AddSource("vmc", "in", J("""{"port":0}"""));
-        var o = host.AddOutput("vmc", "out", J("""{"host":"127.0.0.1","port":39539}"""));
-        host.Engine.Routes.Apply(o.Id, src.Id, [ChannelPath.Body("Hips"), ChannelPath.Body("Spine")], ConflictResolution.ReplaceAll);
-        return (host, obs, src.Id, o.Id);
+        var rx = host.AddReceiver("vmc", new ReceiverSettings("rx", 0));
+        var tx = host.AddTransmitter("vmc", new TransmitterSettings("tx", "127.0.0.1", 39539));
+        var src = host.AddSource("vmc-pose", "in", J("{}"), rx.Id);
+        var o = host.AddOutput("vmc-pose", "out", J("{}"), tx.Id);
+        host.Engine.Routes.Apply(o.Id, src.Id, Fakes.Poses("Hips", "Spine"), ConflictResolution.ReplaceAll);
+        return (host, obs, src.Id, o.Id, rx.Id, tx.Id);
     }
 
     // ---- registry / services ----
 
     [Fact]
-    public void RegistryHasAllAdaptersAndTheVmtObserver()
+    public void RegistryHasAllAdaptersProtocolsAndTheVmtObserver()
     {
         var reg = RuntimeAdapters.CreateRegistry();
-        Assert.NotNull(reg.Find("vmc", true));
-        Assert.NotNull(reg.Find("vmc", false));
+        foreach (var kind in new[] { "vmc", "vmc-tracker", "vmc-pose", "vmb-tracker", "vmb-pose" })
+        {
+            Assert.NotNull(reg.Find(kind, true));
+            Assert.NotNull(reg.Find(kind, false));
+        }
         Assert.NotNull(reg.Find("steamvr", true));
         Assert.NotNull(reg.Find("vmt", false));
+        Assert.NotNull(reg.FindProtocol("vmc"));
+        Assert.NotNull(reg.FindProtocol("vmb"));
         Assert.Contains(reg.RouteObservers, o => o is VmtRouteObserver);
+        Assert.Equal(39540, reg.FindProtocol("vmc")!.DefaultReceivePort);
+        Assert.Equal(39539, reg.FindProtocol("vmc")!.DefaultTransmitPort);
+        Assert.Equal(39590, reg.FindProtocol("vmb")!.DefaultReceivePort);
+        Assert.Equal(39590, reg.FindProtocol("vmb")!.DefaultTransmitPort);
+    }
+
+    [Fact]
+    public void FactoriesDeclareTypeAndProtocolConsistently()
+    {
+        var reg = RuntimeAdapters.CreateRegistry();
+        foreach (var f in reg.Factories)
+        {
+            if (f.ProtocolId is not null) Assert.NotNull(reg.FindProtocol(f.ProtocolId));
+            if (f.IsSource)
+            {
+                using var s = f.CreateSource("x", "x", J("{}"));
+                Assert.Same(f.DataType, s.Frames.Type);
+                Assert.Equal(f.ProtocolId, s.ProtocolId);
+            }
+            else if (f.Kind != "vmt") // a VMT output needs the driver service
+            {
+                using var o = f.CreateOutput("x", "x", J("{}"));
+                Assert.Same(f.DataType, o.InputType);
+                Assert.Equal(f.ProtocolId, o.ProtocolId);
+            }
+        }
     }
 
     [Fact]
@@ -60,55 +98,115 @@ public class RuntimeTests
         using var services = new RuntimeServices();
         Assert.False(services.IsDriverCreated);
         using var host = new EngineHost(services);
-        host.AddSource("vmc", "in", J("""{"port":0}"""));
+        host.AddSource("vmc-pose", "in", J("{}"));
         Assert.False(services.IsDriverCreated);
     }
 
     // ---- host: replace / observers ----
 
     [Fact]
-    public void ReplaceSourceRestoresRoutes()
+    public void ReplaceSourceKeepsRoutesAndTheReceiver()
     {
-        var (host, _, srcId, outId) = HostWithRoutes();
+        var (host, _, srcId, outId, rxId, _) = HostWithRoutes();
         using var _h = host;
-        var fresh = host.ReplaceSource(srcId, "in2", J("""{"port":0}"""));
+        var fresh = host.ReplaceSource(srcId, "in2", J("{}"));
         Assert.Equal("in2", fresh.Name);
         Assert.Same(fresh, host.Engine.FindSource(srcId));
+        Assert.Equal(rxId, host.Engine.ReceiverOf(srcId));
         var routes = host.Engine.Routes.GetRoutesForOutput(outId);
         Assert.Equal(2, routes.Count);
         Assert.All(routes, r => Assert.Equal(srcId, r.SourceId));
     }
 
     [Fact]
-    public void ReplaceOutputRestoresRoutesAndClearsFault()
+    public void ReplaceOutputKeepsRoutesAndTheTransmitterAndClearsFault()
     {
-        var (host, _, srcId, outId) = HostWithRoutes();
+        var (host, _, srcId, outId, _, txId) = HostWithRoutes();
         using var _h = host;
         host.Faults[outId] = "boom";
-        var fresh = host.ReplaceOutput(outId, "out2", J("""{"host":"127.0.0.1","port":39540}"""));
+        var fresh = host.ReplaceOutput(outId, "out2", J("{}"));
         Assert.Equal("out2", fresh.Name);
         Assert.False(host.Faults.ContainsKey(outId));
+        Assert.Equal(txId, host.Engine.TransmitterOf(outId));
         Assert.Equal(2, host.Engine.Routes.GetRoutesForSource(srcId).Count);
+    }
+
+    [Fact]
+    public void ReplaceReceiverAndTransmitterKeepTheirUsers()
+    {
+        var (host, _, srcId, outId, rxId, txId) = HostWithRoutes();
+        using var _h = host;
+        host.Faults[txId] = "boom";
+        host.ReplaceReceiver(rxId, new ReceiverSettings("rx2", 0, true));
+        host.ReplaceTransmitter(txId, new TransmitterSettings("tx2", "127.0.0.1", 39600, 30));
+        Assert.Equal("rx2", host.Engine.FindReceiver(rxId)!.Settings.Alias);
+        Assert.Equal(30, host.Engine.FindTransmitter(txId)!.Settings.RateHz);
+        Assert.Equal(rxId, host.Engine.ReceiverOf(srcId));
+        Assert.Equal(txId, host.Engine.TransmitterOf(outId));
+        Assert.False(host.Faults.ContainsKey(txId));
+    }
+
+    [Fact]
+    public void SetReceiverAndTransmitterChangeTheAttachmentAndMarkDirty()
+    {
+        var (host, _, srcId, outId, rxId, txId) = HostWithRoutes();
+        using var _h = host;
+        host.MarkClean();
+        int version = host.TopologyVersion;
+        host.SetReceiver(srcId, null);
+        host.SetTransmitter(outId, null);
+        Assert.Null(host.Engine.ReceiverOf(srcId));
+        Assert.Null(host.Engine.TransmitterOf(outId));
+        Assert.True(host.IsDirty);
+        Assert.True(host.TopologyVersion > version);
+        host.SetReceiver(srcId, rxId);
+        Assert.Equal(rxId, host.Engine.ReceiverOf(srcId));
+        // a source cannot use a receiver of another protocol
+        var vmbRx = host.AddReceiver("vmb", new ReceiverSettings("vmb", 0));
+        Assert.Throws<ArgumentException>(() => host.SetReceiver(srcId, vmbRx.Id));
+        host.SetTransmitter(outId, txId);
+    }
+
+    [Fact]
+    public void RemovingAReceiverDetachesItsSources()
+    {
+        var (host, _, srcId, _, rxId, _) = HostWithRoutes();
+        using var _h = host;
+        host.RemoveReceiver(rxId);
+        Assert.Null(host.Engine.FindReceiver(rxId));
+        Assert.Null(host.Engine.ReceiverOf(srcId));
+        Assert.NotNull(host.Engine.FindSource(srcId));
+    }
+
+    [Fact]
+    public void EntriesVersionFollowsTheEntryLists()
+    {
+        var (host, _) = NewHost();
+        using var _h = host;
+        var src = new FakeSource<PoseFrame>("fake-in-1", "fake", PoseType.Instance);
+        host.Engine.AddSource(src);
+        int v = host.EntriesVersion;
+        Fakes.SetPose(src, "Hips");
+        Assert.True(host.EntriesVersion > v);
     }
 
     [Fact]
     public void ObserversRunOnceAfterACompoundOperationNotDuringIt()
     {
-        var (host, obs, srcId, _) = HostWithRoutes();
+        var (host, obs, srcId, _, _, _) = HostWithRoutes();
         using var _h = host;
         obs.RouteCounts.Clear();
-        host.ReplaceSource(srcId, "in2", J("""{"port":0}"""));
-        // The routes are removed and re-applied piecewise inside; the observer only sees the final state, once.
-        Assert.Equal([2], obs.RouteCounts);
+        host.ReplaceSource(srcId, "in2", J("{}"));
+        Assert.Equal([2], obs.RouteCounts); // the routes are kept by the engine; the observer sees the final state once
     }
 
     [Fact]
     public void ObserversRunForPlainRouteChanges()
     {
-        var (host, obs, srcId, outId) = HostWithRoutes();
+        var (host, obs, _, outId, _, _) = HostWithRoutes();
         using var _h = host;
         obs.RouteCounts.Clear();
-        host.Engine.Routes.Remove(outId, ChannelPath.Body("Spine"));
+        host.Engine.Routes.Remove(outId, Key("Spine"));
         Assert.Equal([1], obs.RouteCounts);
         host.SyncRoutes();
         Assert.Equal([1, 1], obs.RouteCounts);
@@ -117,83 +215,116 @@ public class RuntimeTests
     [Fact]
     public void LoadNotifiesObserversOnceAtTheEnd()
     {
-        var (host, obs, _, _) = HostWithRoutes();
+        var (host, obs, _, _, _, _) = HostWithRoutes();
         using var _h = host;
         var cfg = host.Capture();
         obs.RouteCounts.Clear();
         host.Load(cfg);
         Assert.Equal([2], obs.RouteCounts);
         Assert.False(host.IsDirty);
+        Assert.Single(host.Engine.Receivers);
+        Assert.Single(host.Engine.Transmitters);
     }
 
     [Fact]
-    public void NextIdSkipsUsedIds()
+    public void NextIdIsUniqueAcrossAllNodeKinds()
     {
         var (host, _) = NewHost();
         using var _h = host;
-        var a = host.AddSource("vmc", "a", J("""{"port":0}"""));
-        var b = host.AddSource("vmc", "b", J("""{"port":0}"""));
+        var a = host.AddSource("vmc-pose", "a", J("{}"));
+        var b = host.AddSource("vmc-pose", "b", J("{}"));
         Assert.NotEqual(a.Id, b.Id);
+        var rx1 = host.AddReceiver("vmc", new ReceiverSettings("a", 0));
+        var rx2 = host.AddReceiver("vmc", new ReceiverSettings("b", 0));
+        var tx1 = host.AddTransmitter("vmc", new TransmitterSettings("a", "127.0.0.1", 39539));
+        Assert.Equal("vmc-rx-1", rx1.Id);
+        Assert.Equal("vmc-rx-2", rx2.Id);
+        Assert.Equal("vmc-tx-1", tx1.Id);
+        Assert.Equal("vmc-pose-in-1", a.Id);
+        // an id taken by any node kind is skipped
+        Assert.Equal("vmc-rx-3", host.NextId("vmc-rx-"));
     }
 
-    // ---- port conflicts ----
-
     [Fact]
-    public void PortConflictWithAnotherSourceIsReported()
+    public void UnknownKindsAndProtocolsAreRejected()
     {
         var (host, _) = NewHost();
+        using var _h = host;
+        Assert.Throws<InvalidOperationException>(() => host.AddSource("nope", "x", J("{}")));
+        Assert.Throws<InvalidOperationException>(() => host.AddOutput("nope", "x", J("{}")));
+        Assert.Throws<InvalidOperationException>(() => host.AddReceiver("nope", new ReceiverSettings("x", 1)));
+        Assert.Throws<InvalidOperationException>(() => host.AddTransmitter("nope", new TransmitterSettings("x", "h", 1)));
+        Assert.Throws<ArgumentException>(() => host.AddSource("vmc-pose", "x", J("{}"), "missing-rx"));
+        Assert.Empty(host.Engine.Sources);
+    }
+
+    // ---- port conflicts (sources that claim a port themselves, and receivers) ----
+
+    private static (EngineHost Host, CountingObserver Observer) ClaimHost() => NewHost(r => r.Register(new ClaimingFactory()));
+
+    [Fact]
+    public void PortConflictWithAnotherClaimingSourceIsReported()
+    {
+        var (host, _) = ClaimHost();
         using var _h = host;
         int port = FreeUdpPort();
-        host.AddSource("vmc", "第一个", J($$"""{"port":{{port}}}"""));
-        var msg = EndpointValidator.CheckSourcePort(host.Registry, host.Engine, null, "vmc", J($$"""{"port":{{port}}}"""));
+        host.AddSource("claim", "第一个", J($$"""{"port":{{port}}}"""));
+        var msg = EndpointValidator.CheckSourcePort(host.Registry, host.Engine, null, "claim", J($$"""{"port":{{port}}}"""));
         Assert.Equal($"端口 {port} 已被本程序中的源「第一个」使用。请换一个端口。", msg);
+    }
+
+    [Fact]
+    public void PortConflictWithAReceiverIsReported()
+    {
+        var (host, _) = ClaimHost();
+        using var _h = host;
+        int port = FreeUdpPort();
+        host.AddReceiver("vmc", new ReceiverSettings("VMC :x", port));
+        var msg = EndpointValidator.CheckSourcePort(host.Registry, host.Engine, null, "claim", J($$"""{"port":{{port}}}"""));
+        Assert.Equal($"端口 {port} 已被接收器「VMC :x」使用。请换一个端口。", msg);
     }
 
     [Fact]
     public void EditingASourceMayKeepItsOwnPort()
     {
-        var (host, _) = NewHost();
+        var (host, _) = ClaimHost();
         using var _h = host;
         int port = FreeUdpPort();
-        var s = host.AddSource("vmc", "s", J($$"""{"port":{{port}}}"""));
-        Assert.Null(EndpointValidator.CheckSourcePort(host.Registry, host.Engine, s.Id, "vmc", J($$"""{"port":{{port}}}""")));
+        var s = host.AddSource("claim", "s", J($$"""{"port":{{port}}}"""));
+        Assert.Null(EndpointValidator.CheckSourcePort(host.Registry, host.Engine, s.Id, "claim", J($$"""{"port":{{port}}}""")));
     }
 
     [Fact]
     public void PortUsedByAnotherProcessIsReported()
     {
-        var (host, _) = NewHost();
+        var (host, _) = ClaimHost();
         using var _h = host;
         using var blocker = new UdpClient(new IPEndPoint(IPAddress.Any, 0));
         int port = ((IPEndPoint)blocker.Client.LocalEndPoint!).Port;
-        var msg = EndpointValidator.CheckSourcePort(host.Registry, host.Engine, null, "vmc", J($$"""{"port":{{port}}}"""));
+        var msg = EndpointValidator.CheckSourcePort(host.Registry, host.Engine, null, "claim", J($$"""{"port":{{port}}}"""));
         Assert.Equal($"UDP 端口 {port} 已被其他程序占用（或没有权限绑定）。请关闭占用该端口的程序，或换一个端口。", msg);
     }
 
     [Fact]
     public void KindsWithoutPortClaimAreNotChecked()
     {
-        var (host, _) = NewHost();
+        var (host, _) = ClaimHost();
         using var _h = host;
         Assert.Null(EndpointValidator.CheckSourcePort(host.Registry, host.Engine, null, "steamvr", J("""{"port":80}""")));
-        Assert.Null(EndpointValidator.CheckSourcePort(host.Registry, host.Engine, null, "vmc", J("""{"port":0}""")));
+        Assert.Null(EndpointValidator.CheckSourcePort(host.Registry, host.Engine, null, "vmc-pose", J("""{"port":80}""")));
+        Assert.Null(EndpointValidator.CheckSourcePort(host.Registry, host.Engine, null, "claim", J("""{"port":0}""")));
     }
 
     [Fact]
-    public void VmcOutputsAndSourcesClaimPortsCorrectly()
+    public void BuiltInAdaptersDoNotClaimPortsTheReceiversDo()
     {
         var reg = RuntimeAdapters.CreateRegistry();
-        var src = Assert.IsAssignableFrom<IUdpPortClaim>(reg.Find("vmc", true));
-        var outp = Assert.IsAssignableFrom<IUdpPortClaim>(reg.Find("vmc", false));
-        Assert.Equal(1234, src.ListenPort(J("""{"port":1234}""")));
-        Assert.True(src.IsLoopbackOnly(J("""{"port":1234,"loopbackOnly":true}""")));
-        Assert.Null(outp.ListenPort(J("""{"port":1234}""")));
-        Assert.Null(reg.Find("vmt", false) as IUdpPortClaim);
+        Assert.All(reg.Factories, f => Assert.False(f is IUdpPortClaim, f.Kind));
     }
 
     // ---- validation ----
 
-    private static IReadOnlyList<EndpointField> VmcOut => RuntimeAdapters.CreateRegistry().Find("vmc", false)!.Fields;
+    private static IReadOnlyList<EndpointField> ClaimFields => new ClaimingFactory().Fields;
 
     private static Dictionary<string, string> Defaults(IReadOnlyList<EndpointField> f) => EndpointSettingsCodec.ReadValues(f, default);
 
@@ -207,17 +338,9 @@ public class RuntimeTests
     [Fact]
     public void ValidationMessagesComeFromDescriptors()
     {
-        var f = VmcOut;
+        var f = RuntimeAdapters.CreateRegistry().Find("vmt", false)!.Fields;
         var v = Defaults(f);
         Assert.Equal("名称不能为空。", EndpointValidator.ValidateFields(f, "  ", v));
-
-        v["port"] = "abc";
-        Assert.Equal("“目标端口”必须是整数。", EndpointValidator.ValidateFields(f, "n", v));
-        v["port"] = "70000";
-        Assert.Equal("“目标端口”必须在 1–65535 之间。", EndpointValidator.ValidateFields(f, "n", v));
-        v["port"] = "0";
-        Assert.Equal("“目标端口”必须在 1–65535 之间。", EndpointValidator.ValidateFields(f, "n", v));
-        v["port"] = "39539";
 
         v["rateHz"] = "0";
         Assert.Equal("“发送频率 (Hz)”必须是 0–1000 之间的正数。", EndpointValidator.ValidateFields(f, "n", v));
@@ -226,32 +349,38 @@ public class RuntimeTests
         v["rateHz"] = "NaN";
         Assert.NotNull(EndpointValidator.ValidateFields(f, "n", v));
         v["rateHz"] = "60";
+        Assert.Null(EndpointValidator.ValidateFields(f, "n", v));
 
-        v["host"] = " ";
-        Assert.Equal("“目标主机”不能为空。", EndpointValidator.ValidateFields(f, "n", v));
+        var pf = ClaimFields;
+        var pv = Defaults(pf);
+        pv["port"] = "abc";
+        Assert.Contains("必须是整数", EndpointValidator.ValidateFields(pf, "n", pv));
+        pv["port"] = "70000";
+        Assert.Contains("1–65535", EndpointValidator.ValidateFields(pf, "n", pv));
+        pv["port"] = "0";
+        Assert.Contains("1–65535", EndpointValidator.ValidateFields(pf, "n", pv));
     }
 
     [Fact]
     public void OnlyPortFieldsGetThePortRange()
     {
-        // The VMT device type is an Int-like choice but not a port: no range message for it.
         var reg = RuntimeAdapters.CreateRegistry();
-        var vmt = reg.Find("vmt", false)!;
-        Assert.DoesNotContain(vmt.Fields, f => f.IsPort);
-        Assert.All(reg.Find("vmc", true)!.Fields.Where(f => f.Key == "port"), f => Assert.True(f.IsPort));
+        Assert.DoesNotContain(reg.Find("vmt", false)!.Fields, f => f.IsPort);
+        Assert.All(reg.Factories, f => Assert.Empty(f.Fields.Where(x => x.IsPort)));
     }
 
     [Fact]
     public void FullValidationIncludesPortConflict()
     {
-        var (host, _) = NewHost();
+        var (host, _) = ClaimHost();
         using var _h = host;
         int port = FreeUdpPort();
-        host.AddSource("vmc", "dup", J($$"""{"port":{{port}}}"""));
-        var v = new Dictionary<string, string> { ["port"] = port.ToString(), ["loopbackOnly"] = "false" };
-        Assert.Contains("已被本程序中的源", EndpointValidator.Validate(host.Registry, host.Engine, true, null, "vmc", "x", v));
+        host.AddSource("claim", "dup", J($$"""{"port":{{port}}}"""));
+        var v = new Dictionary<string, string> { ["port"] = port.ToString() };
+        Assert.Contains("已被本程序中的源", EndpointValidator.Validate(host.Registry, host.Engine, true, null, "claim", "x", v));
         v["port"] = "abc";
-        Assert.Equal("“监听端口”必须是整数。", EndpointValidator.Validate(host.Registry, host.Engine, true, null, "vmc", "x", v));
+        Assert.Contains("必须是整数", EndpointValidator.Validate(host.Registry, host.Engine, true, null, "claim", "x", v));
+        Assert.Contains("nope", EndpointValidator.Validate(host.Registry, host.Engine, true, null, "nope", "x", v));
     }
 
     // ---- descriptors / codec ----
@@ -260,20 +389,21 @@ public class RuntimeTests
     public void DescriptorsDescribeEachKind()
     {
         var reg = RuntimeAdapters.CreateRegistry();
-        var vmcIn = reg.Find("vmc", true)!;
-        Assert.Equal("VMC 接收 (源)", vmcIn.KindLabel);
-        Assert.Equal("VMC 输入", vmcIn.DefaultName);
-        Assert.Equal(["port", "loopbackOnly"], vmcIn.Fields.Select(f => f.Key));
-        var vmcOut = reg.Find("vmc", false)!;
-        Assert.Equal("VMC 发送 (输出)", vmcOut.KindLabel);
-        Assert.Equal(["host", "port", "rateHz", "sendVelocity"], vmcOut.Fields.Select(f => f.Key));
+        var vmcPoseIn = reg.Find("vmc-pose", true)!;
+        Assert.Same(PoseType.Instance, vmcPoseIn.DataType);
+        Assert.Equal("vmc", vmcPoseIn.ProtocolId);
+        Assert.Equal("VMC 姿态", vmcPoseIn.ShortLabel);
+        Assert.Empty(vmcPoseIn.Fields);
+        Assert.Same(TrackerType.Instance, reg.Find("vmb-tracker", false)!.DataType);
+        Assert.Equal("vmb", reg.Find("vmb-tracker", false)!.ProtocolId);
+        Assert.Equal("vmc-raw", reg.Find("vmc", true)!.DataType.Id);
         var svr = reg.Find("steamvr", true)!;
+        Assert.Null(svr.ProtocolId);
         Assert.Equal(["rateHz", "excludeVirtual"], svr.Fields.Select(f => f.Key));
-        var vmt = reg.Find("vmt", false)!;
-        Assert.Equal("SteamVR 输出", vmt.ShortLabel);
-        Assert.Equal("VMC 接收", vmcIn.ShortLabel);
-        Assert.Equal("VMC 发送", vmcOut.ShortLabel);
         Assert.Equal("SteamVR 输入", svr.ShortLabel);
+        var vmt = reg.Find("vmt", false)!;
+        Assert.Null(vmt.ProtocolId);
+        Assert.Equal("SteamVR 输出", vmt.ShortLabel);
         Assert.Equal(["rateHz", "space", "deviceType"], vmt.Fields.Select(f => f.Key));
         Assert.Equal(EndpointFieldKind.IntChoice, vmt.Fields.Single(f => f.Key == "deviceType").Kind);
         Assert.Equal(VmtUiLogic.TypeOptions().Count, vmt.Fields.Single(f => f.Key == "deviceType").Choices!.Count);
@@ -283,7 +413,7 @@ public class RuntimeTests
     public void SettingsRoundTripPreservesUnknownKeysAndNumberTypes()
     {
         var vmt = RuntimeAdapters.CreateRegistry().Find("vmt", false)!;
-        var original = J("""{"rateHz":72,"space":"raw","deviceType":3,"trackers":[{"index":0,"path":"Device/A"}],"extra":{"x":1}}""");
+        var original = J("""{"rateHz":72,"space":"raw","deviceType":3,"trackers":[{"index":0,"serial":"A"}],"extra":{"x":1}}""");
         var values = EndpointSettingsCodec.ReadValues(vmt.Fields, original);
         Assert.Equal("72", values["rateHz"]);
         Assert.Equal("raw", values["space"]);
@@ -296,22 +426,21 @@ public class RuntimeTests
         Assert.Equal(JsonValueKind.Number, result.GetProperty("deviceType").ValueKind);
         Assert.Equal(3, result.GetProperty("deviceType").GetInt32());
         Assert.Equal(JsonValueKind.Array, result.GetProperty("trackers").ValueKind);
-        Assert.Equal("Device/A", result.GetProperty("trackers")[0].GetProperty("path").GetString());
+        Assert.Equal("A", result.GetProperty("trackers")[0].GetProperty("serial").GetString());
         Assert.Equal(1, result.GetProperty("extra").GetProperty("x").GetInt32());
     }
 
     [Fact]
-    public void CodecUsesDefaultsAndStoresBoolsAndIntsWithTheirJsonTypes()
+    public void CodecUsesDefaultsAndStoresBoolsAndNumbersWithTheirJsonTypes()
     {
-        var f = VmcOut;
+        var f = RuntimeAdapters.CreateRegistry().Find("steamvr", true)!.Fields;
         var values = Defaults(f);
-        Assert.Equal("true", values["sendVelocity"]);
-        Assert.Equal("39539", values["port"]);
+        Assert.Equal("true", values["excludeVirtual"]);
+        Assert.Equal("60", values["rateHz"]);
         var s = EndpointSettingsCodec.BuildSettings(f, values);
-        Assert.Equal(JsonValueKind.Number, s.GetProperty("port").ValueKind);
-        Assert.Equal(JsonValueKind.True, s.GetProperty("sendVelocity").ValueKind);
-        Assert.Equal("127.0.0.1", s.GetProperty("host").GetString());
-        values["sendVelocity"] = "false";
-        Assert.Equal(JsonValueKind.False, EndpointSettingsCodec.BuildSettings(f, values).GetProperty("sendVelocity").ValueKind);
+        Assert.Equal(JsonValueKind.Number, s.GetProperty("rateHz").ValueKind);
+        Assert.Equal(JsonValueKind.True, s.GetProperty("excludeVirtual").ValueKind);
+        values["excludeVirtual"] = "false";
+        Assert.Equal(JsonValueKind.False, EndpointSettingsCodec.BuildSettings(f, values).GetProperty("excludeVirtual").ValueKind);
     }
 }

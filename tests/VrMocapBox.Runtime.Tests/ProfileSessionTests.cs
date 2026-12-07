@@ -28,9 +28,11 @@ public sealed class ProfileSessionTests : IDisposable
 
     private static void AddEndpoints(EngineHost host)
     {
-        var src = host.AddSource("vmc", "in", J("""{"port":0}"""));
-        var o = host.AddOutput("vmc", "out", J("""{"host":"127.0.0.1","port":39539}"""));
-        host.Engine.Routes.Apply(o.Id, src.Id, [ChannelPath.Body("Hips")], ConflictResolution.ReplaceAll);
+        var rx = host.AddReceiver("vmc", new ReceiverSettings("VMC :39540", 39540));
+        var tx = host.AddTransmitter("vmc", new TransmitterSettings("Warudo", "127.0.0.1", 39539, 60));
+        var src = host.AddSource("vmc-pose", "in", J("{}"), rx.Id);
+        var o = host.AddOutput("vmc-pose", "out", J("{}"), tx.Id);
+        host.Engine.Routes.Apply(o.Id, src.Id, [Fakes.Key("Hips")], ConflictResolution.ReplaceAll);
     }
 
     [Fact]
@@ -64,6 +66,10 @@ public sealed class ProfileSessionTests : IDisposable
         Assert.Single(host2.Engine.Sources);
         Assert.Single(host2.Engine.Outputs);
         Assert.Single(host2.Engine.Routes.GetAllRoutes());
+        Assert.Equal("VMC :39540", Assert.Single(host2.Engine.Receivers).Settings.Alias);
+        Assert.Equal("Warudo", Assert.Single(host2.Engine.Transmitters).Settings.Alias);
+        Assert.Equal("vmc-rx-1", host2.Engine.ReceiverOf("vmc-pose-in-1"));
+        Assert.Equal("vmc-tx-1", host2.Engine.TransmitterOf("vmc-pose-out-1"));
         Assert.False(s2.IsDirty);
     }
 
@@ -103,7 +109,7 @@ public sealed class ProfileSessionTests : IDisposable
         Assert.False(s.NeedsDiscardConfirmation); // unnamed: autosave covers it
         s.SaveAs(Path.Combine(_dir, "a.json"));
         Assert.False(s.NeedsDiscardConfirmation);
-        host.AddSource("vmc", "more", J("""{"port":0}"""));
+        host.AddSource("vmc-pose", "more", J("{}"));
         Assert.True(s.NeedsDiscardConfirmation);
         s.New();
         Assert.False(s.NeedsDiscardConfirmation);
@@ -177,7 +183,7 @@ public sealed class ProfileSessionTests : IDisposable
         s.Autosave();
 
         var (host2, s2) = Make(dataDir: data);
-        Assert.Null(s2.Initialize(new ProfileConfig([], [], [])));
+        Assert.Null(s2.Initialize(new ProfileConfig()));
         Assert.Empty(host2.Engine.Sources);
     }
 

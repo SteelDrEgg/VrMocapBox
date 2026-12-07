@@ -3,7 +3,9 @@
   <ItemGroup>
     <ProjectReference Include="..\VrMocapBox.Core\VrMocapBox.Core.csproj" />
     <ProjectReference Include="..\VrMocapBox.Osc\VrMocapBox.Osc.csproj" />
+    <ProjectReference Include="..\VrMocapBox.OscTransport\VrMocapBox.OscTransport.csproj" />
     <ProjectReference Include="..\VrMocapBox.Adapters.Vmc\VrMocapBox.Adapters.Vmc.csproj" />
+    <ProjectReference Include="..\VrMocapBox.Adapters.Vmb\VrMocapBox.Adapters.Vmb.csproj" />
     <ProjectReference Include="..\VrMocapBox.Adapters.SteamVR\VrMocapBox.Adapters.SteamVR.csproj" />
     <ProjectReference Include="..\VrMocapBox.Adapters.Vmt\VrMocapBox.Adapters.Vmt.csproj" />
   </ItemGroup>

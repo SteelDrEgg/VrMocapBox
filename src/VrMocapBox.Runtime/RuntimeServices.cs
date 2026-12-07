@@ -1,4 +1,5 @@
 using VrMocapBox.Adapters.SteamVR;
+using VrMocapBox.Adapters.Vmb;
 using VrMocapBox.Adapters.Vmc;
 using VrMocapBox.Adapters.Vmt;
 using VrMocapBox.Core;
@@ -14,6 +15,7 @@ public static class RuntimeAdapters
         Loc.RegisterAssembly(typeof(RuntimeAdapters).Assembly);
         var registry = new AdapterRegistry();
         VmcAdapters.Register(registry);
+        VmbAdapters.Register(registry);
         SteamVrAdapters.Register(registry);
         VmtAdapters.Register(registry, driverProvider);
         return registry;
