@@ -123,7 +123,7 @@ SteamVR 输入（自带收发）──[追踪器]──► VMB 追踪器输出 �
 
 - **根节点归入姿态类型**：骨骼都是相对父骨骼的局部旋转，只有加上根节点才能确定 avatar 在空间中的位置。不认识的骨骼名丢弃并计数。
 - **VMC（原始）用于 VMC 之间的透传**：它存的是原始 OSC 消息，连不认识的消息（相机等）也会原样转发。`OK`、`T`、`Blend/Apply` 这类每帧控制消息不存，由发射器的 framer 统一发送。
-- **面捕类型目前只在 Core 里定义**，还没有任何面捕输入或输出。
+- 面捕目前只有 iFacialMocap 输入和输出（`Adapters.IFacialMocap`）。
 - 追踪器的设备类别和显示名放在条目里，随条目一起拷贝。
 
 ### 4.3 面捕类型
@@ -361,7 +361,8 @@ docs/
 | M4 | SteamVR 输入 → 跨机器转发（VMB 协议，含速度） | 完成 |
 | M5 | 追踪器 → SteamVR 输出（VMT）；`steamvr.vrsettings` 选项 | 完成 |
 | M6 | 完整 Avalonia UI：输入/输出视图、收发器窗口、冲突对话框、配置方案 | 完成 |
-| 后续 | 面捕输入和输出（PaperTracker、VRCFT、iFacialMocap、VRM 面捕（VMC）、VMB 面捕）、VRChat OSC、备用源、自定义驱动、多来源空间对齐 | |
+| M7 | 第一个面捕适配器：iFacialMocap 输入 + 输出 | 完成（头部/眼睛坐标轴未用真机核对） |
+| 后续 | 面捕输入和输出（PaperTracker、VRCFT、VRM 面捕（VMC）、VMB 面捕）、VRChat OSC、备用源、自定义驱动、多来源空间对齐 | |
 
 ---
 

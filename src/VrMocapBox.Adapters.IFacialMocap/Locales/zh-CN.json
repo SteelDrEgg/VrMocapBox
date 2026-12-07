@@ -1,0 +1,21 @@
+{
+  "_language": "简体中文",
+  "ifm.kind": "iFacialMocap",
+  "ifm.short": "iFacialMocap",
+  "ifm.default_name.in": "iFacialMocap 输入",
+  "ifm.default_name.out": "iFacialMocap 输出",
+  "ifm.field.phone_address": "手机 IP 地址",
+  "ifm.hint.phone_address": "iFacialMocap 应用顶部显示的地址。VMB 会向它发送启动消息；留空则只监听。",
+  "ifm.field.listen_port": "监听端口",
+  "ifm.field.target_address": "接收端 IP 地址",
+  "ifm.hint.target_address": "运行接收程序（VSeeFace、Warudo 等）的电脑；本机填 127.0.0.1。在接收程序里把 iPhone 地址填成运行 VMB 的电脑。",
+  "ifm.field.target_port": "接收端端口",
+  "ifm.field.rate_hz": "发送频率 (Hz)",
+  "ifm.status.starting": "正在启动...",
+  "ifm.status.bind_failed": "无法监听 UDP 端口 {0}: {1}",
+  "ifm.status.listening": "正在监听端口 {0}，等待数据...",
+  "ifm.status.bad_address": "无法解析地址“{0}”",
+  "ifm.status.waiting": "正在等待手机 ({0}) 的数据...",
+  "ifm.status.receiving": "正在接收",
+  "ifm.status.sending_to": "正在发送到 {0}"
+}

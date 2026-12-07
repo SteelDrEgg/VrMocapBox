@@ -10,7 +10,7 @@ SteamVR 设备的数据，按条目（一根骨骼、一个追踪器）选择发
 
 ## 功能
 
-- 数据有类型：追踪器、人形姿态（面捕类型已定义，但还没有输入和输出）；只有类型相同的输入和输出才能连接
+- 数据有类型：追踪器、人形姿态、面捕（目前有 iFacialMocap 输入和输出）；只有类型相同的输入和输出才能连接
 - 输入：VMC（原始、追踪器、姿态）、VMB（追踪器、姿态）、SteamVR（OpenVR）设备
 - 输出：VMC（原始、追踪器、姿态）、VMB（追踪器、姿态）、SteamVR 虚拟追踪器（随程序附带 VMB 驱动）
 - 按条目路由，例如透传一路 VMC，只把其中几根骨骼换成另一个输入的数据
@@ -40,6 +40,7 @@ dotnet run --project src/VrMocapBox.App
 | `VrMocapBox.Adapters.Vmc` | VMC 输入与输出（只按官方协议） |
 | `VrMocapBox.Adapters.Vmb` | VMB 协议的输入与输出（VMB 之间通信） |
 | `VrMocapBox.Adapters.SteamVR` | SteamVR（OpenVR）输入 |
+| `VrMocapBox.Adapters.IFacialMocap` | iFacialMocap 面捕输入和输出 |
 | `VrMocapBox.Adapters.Vmt` | SteamVR 虚拟追踪器输出、驱动安装 |
 | `VrMocapBox.Runtime` | 无 UI 的应用逻辑 |
 | `VrMocapBox.App` / `VrMocapBox.Cli` | 图形界面 / 命令行 |
