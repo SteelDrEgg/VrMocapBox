@@ -260,19 +260,6 @@ public sealed class FirewallTests
     // ---- ports, texts, helper contract ----
 
     [Fact]
-    public void NetworkListenPortsSkipLoopbackAndUnclaimedSources()
-    {
-        using var host = new EngineHost(new RuntimeServices(), ownsServices: true);
-        static JsonElement J(string json) => JsonDocument.Parse(json).RootElement.Clone();
-        host.AddSource("vmc", "a", J("""{"port":39541}"""));
-        host.AddSource("vmc", "b", J("""{"port":39540,"loopbackOnly":false}"""));
-        host.AddSource("vmc", "lo", J("""{"port":39542,"loopbackOnly":true}"""));
-        host.AddSource("vmc", "ephemeral", J("""{"port":0}"""));
-        host.AddSource("steamvr", "svr", J("{}"));
-        Assert.Equal(new[] { 39540, 39541 }, EndpointInfo.NetworkListenPorts(host.Engine.Sources, host.Registry));
-    }
-
-    [Fact]
     public void TextsFollowTheVerdict()
     {
         var notAllowed = FirewallEvaluator.Evaluate(Snap(Private, Block(Exe)), Exe, [39540]);

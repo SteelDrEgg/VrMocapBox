@@ -1,19 +1,28 @@
 {
+  "receivers": [
+    {
+      "id": "vmc-rx-1",
+      "protocol": "vmc",
+      "alias": "VMC :39540",
+      "port": 39540,
+      "loopbackOnly": false
+    }
+  ],
+  "transmitters": [],
   "sources": [
     {
-      "id": "from-machine1",
-      "kind": "vmc",
+      "id": "vmc-tracker-in-1",
+      "kind": "vmc-tracker",
       "name": "\u6765\u81EA\u673A\u5668 1",
-      "settings": {
-        "port": 39540
-      }
+      "settings": {},
+      "transceiver": "vmc-rx-1"
     }
   ],
   "outputs": [
     {
-      "id": "vmt",
+      "id": "vmt-out-1",
       "kind": "vmt",
-      "name": "SteamVR 输出",
+      "name": "SteamVR \u8F93\u51FA",
       "settings": {
         "rateHz": 60,
         "space": "room",
@@ -22,5 +31,5 @@
     }
   ],
   "routes": [],
-  "channelTimeoutSeconds": 1
+  "entryTimeoutSeconds": 1
 }

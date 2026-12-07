@@ -110,7 +110,7 @@ public class LocaleFilesTests
     private static readonly Regex CallRx = new(@"\b(?:L|Loc)\.(?<fn>T|F|N)\(\s*""(?<key>[^""]+)""", RegexOptions.Compiled);
     // Key-shaped literals in the descriptor/presentation files that hand keys around instead of calling L.T directly
     // (EndpointField label/section/hint keys, EndpointChoice label keys, VmtUiLogic.TypeOptionKey).
-    private static readonly Regex DescriptorRx = new(@"""((?:core|vmc|steamvr|vmt|runtime|cli|app)\.[a-z0-9_]+(?:\.[a-z0-9_]+)*)""", RegexOptions.Compiled);
+    private static readonly Regex DescriptorRx = new(@"""((?:core|vmc|vmb|osctransport|steamvr|vmt|runtime|cli|app)\.[a-z0-9_]+(?:\.[a-z0-9_]+)*)""", RegexOptions.Compiled);
     private static readonly Regex XamlRx = new(@"\{(?:\w+):Tr\s+(?:Key=)?(?<key>[a-z][a-z0-9_.]*)", RegexOptions.Compiled);
 
     [Fact]

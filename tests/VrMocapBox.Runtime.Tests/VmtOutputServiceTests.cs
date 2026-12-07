@@ -1,4 +1,3 @@
-using System.Text.Json;
 using VrMocapBox.Adapters.Vmt;
 using VrMocapBox.Core;
 using VrMocapBox.Runtime;
@@ -14,10 +13,9 @@ public sealed class VmtOutputServiceTests : IDisposable
 
     private readonly EngineHost _host;
     private readonly VmtOutputService _vmtService;
-    private readonly ISource _a, _b;
+    private readonly FakeSource<TrackerFrame> _a, _b;
+    private readonly FakeSource<PoseFrame> _pose;
     private readonly VmtOutput _vmt;
-
-    private static JsonElement J(string json) => JsonDocument.Parse(json).RootElement.Clone();
 
     public VmtOutputServiceTests()
     {
@@ -27,13 +25,16 @@ public sealed class VmtOutputServiceTests : IDisposable
         }));
         _host = new EngineHost(services, ownsServices: true);
         _vmtService = new VmtOutputService(_host);
-        _a = _host.AddSource("vmc", "Quest", J("""{"port":0}"""));
-        _b = _host.AddSource("vmc", "Index", J("""{"port":0}"""));
-        _a.Store.Declare(new ChannelDescriptor(ChannelPath.Device("TRK-A"), ChannelType.TrackedPose, new ChannelMetadata("Waist", "TRK-A", DeviceClass.Tracker)));
-        _a.Store.Declare(new ChannelDescriptor(ChannelPath.Device("TRK-B"), ChannelType.TrackedPose, new ChannelMetadata(null, "TRK-B", DeviceClass.Tracker)));
-        _b.Store.Declare(new ChannelDescriptor(ChannelPath.Device("CTRL"), ChannelType.TrackedPose, new ChannelMetadata("Left", "CTRL", DeviceClass.Controller)));
-        _a.Store.Declare(new ChannelDescriptor(ChannelPath.Body("Hips"), ChannelType.BoneLocal));
-        _vmt = (VmtOutput)_host.AddOutput("vmt", "SteamVR", J("""{}"""));
+        _a = Fakes.Tracker("trk-a", "Quest");
+        Fakes.SetTracker(_a, "TRK-A", DeviceClass.Tracker, "Waist");
+        Fakes.SetTracker(_a, "TRK-B");
+        _b = Fakes.Tracker("trk-b", "Index");
+        Fakes.SetTracker(_b, "CTRL", DeviceClass.Controller, "Left");
+        _pose = Fakes.Pose("pose-a", "Body", "Hips");
+        _host.Engine.AddSource(_a);
+        _host.Engine.AddSource(_b);
+        _host.Engine.AddSource(_pose);
+        _vmt = (VmtOutput)_host.AddOutput("vmt", "SteamVR", Fakes.J("{}"));
     }
 
     public void Dispose() => _host.Dispose();
@@ -43,40 +44,38 @@ public sealed class VmtOutputServiceTests : IDisposable
     /// <summary>Routes a device so the VMT output creates a row for it, and returns that row's index.</summary>
     private int RouteDevice(ISource s, string serial)
     {
-        _host.Engine.Routes.Apply(_vmt.Id, s.Id, [ChannelPath.Device(serial)], ConflictResolution.ReplaceAll);
-        return _vmt.Trackers.Single(t => t.Path == "Device/" + serial).Index;
+        _host.Engine.Routes.Apply(_vmt.Id, s.Id, [new EntryKey(serial)], ConflictResolution.ReplaceAll);
+        return _vmt.Trackers.Single(t => t.Path == serial).Index;
     }
 
     [Fact]
-    public void OptionListHasUnassignedFirstThenAcceptedDevicesOnly()
+    public void OptionListHasUnassignedFirstThenTrackersOfTrackerSourcesOnly()
     {
         var opts = _vmtService.GetDeviceOptions(_vmt);
         Assert.Equal(new VmtDeviceOptionInfo(null, null, VmtUiLogic.UnassignedDeviceText), opts[0]);
-        Assert.Equal(4, opts.Count); // no Body/Hips
-        // sources in engine order, devices sorted by path; the display name falls back to the serial
-        Assert.Equal(["Waist (Quest)", "TRK-B (Quest)", "Left (Index)"], opts.Skip(1).Select(o => o.Text));
-        Assert.All(opts.Skip(1), o => Assert.StartsWith("Device/", o.Path));
-        Assert.Contains(opts, o => o.SourceId == _b.Id && o.Path == "Device/CTRL");
+        Assert.Equal(4, opts.Count); // the pose source does not take part
+        // sources in engine order, trackers sorted by serial; the label comes from the entry info
+        Assert.Equal(["TRK-A - Waist [Tracker] (Quest)", "TRK-B [Tracker] (Quest)", "CTRL - Left [Controller] (Index)"], opts.Skip(1).Select(o => o.Text));
+        Assert.Contains(opts, o => o.SourceId == _b.Id && o.Serial == "CTRL");
+        Assert.DoesNotContain(opts, o => o.SourceId == _pose.Id);
     }
 
     [Fact]
-    public void AssignDeviceToAnUnassignedRowRoutesAndFillsTheRow()
+    public void AssignDeviceToARowRoutesAndFillsTheRow()
     {
         int first = RouteDevice(_a, "TRK-A");
-        // a second, empty row to assign into
-        Assert.True(_vmt.Trackers.Count >= 1);
-        _vmtService.AssignDevice(_vmt, first, _b.Id, "Device/CTRL");
-        Assert.Equal(_b.Id, _host.Engine.Routes.GetSource(_vmt.Id, ChannelPath.Device("CTRL")));
-        Assert.Equal("Device/CTRL", RowPath(first));
+        _vmtService.AssignDevice(_vmt, first, _b.Id, "CTRL");
+        Assert.Equal(_b.Id, _host.Engine.Routes.GetSource(_vmt.Id, new EntryKey("CTRL")));
+        Assert.Equal("CTRL", RowPath(first));
     }
 
     [Fact]
     public void UnassignRemovesTheRouteAndEmptiesTheRow()
     {
         int idx = RouteDevice(_a, "TRK-A");
-        Assert.Equal("Device/TRK-A", RowPath(idx));
+        Assert.Equal("TRK-A", RowPath(idx));
         _vmtService.AssignDevice(_vmt, idx, null, null);
-        Assert.Null(_host.Engine.Routes.GetSource(_vmt.Id, ChannelPath.Device("TRK-A")));
+        Assert.Null(_host.Engine.Routes.GetSource(_vmt.Id, new EntryKey("TRK-A")));
         Assert.Null(_vmt.Trackers.FirstOrDefault(t => t.Index == idx)?.Path);
     }
 
@@ -86,8 +85,8 @@ public sealed class VmtOutputServiceTests : IDisposable
         int idx = RouteDevice(_a, "TRK-A");
         var snap = _vmtService.GetSnapshot(_vmt);
         var row = snap.Rows.Single(r => r.Tracker.Index == idx);
-        Assert.Equal(new VmtDeviceOptionInfo(_a.Id, "Device/TRK-A", "Waist (Quest)"), row.Current);
-        Assert.Contains(row.Options, o => o.SourceId == _b.Id && o.Path == "Device/CTRL");
+        Assert.Equal(new VmtDeviceOptionInfo(_a.Id, "TRK-A", "TRK-A - Waist [Tracker] (Quest)"), row.Current);
+        Assert.Contains(row.Options, o => o.SourceId == _b.Id && o.Serial == "CTRL");
         Assert.Contains(idx, row.AvailableIndices);
     }
 
@@ -95,11 +94,10 @@ public sealed class VmtOutputServiceTests : IDisposable
     public void SnapshotAddsTheCurrentDeviceWhenItIsNotSelectable()
     {
         int idx = RouteDevice(_a, "TRK-A");
-        _a.Store.Declare(new ChannelDescriptor(ChannelPath.Device("TRK-GHOST"), ChannelType.TrackedPose));
-        // routed device whose channel the source never declared: shows the leaf and the source name
-        _host.Engine.Routes.Apply(_vmt.Id, _a.Id, [ChannelPath.Device("TRK-X")], ConflictResolution.ReplaceAll);
+        // a routed device the source does not have (any more): shows the serial and the source name
+        _host.Engine.Routes.Apply(_vmt.Id, _a.Id, [new EntryKey("TRK-X")], ConflictResolution.ReplaceAll);
         var rows = _vmtService.GetSnapshot(_vmt).Rows;
-        var x = rows.Single(r => r.Tracker.Path == "Device/TRK-X");
+        var x = rows.Single(r => r.Tracker.Path == "TRK-X");
         Assert.Equal("TRK-X (Quest)", x.Current.Text);
         Assert.Contains(x.Current, x.Options);
         Assert.Equal(x.Options.Count, x.Options.Distinct().Count());

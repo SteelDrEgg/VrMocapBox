@@ -1,0 +1,35 @@
+{
+  "receivers": [],
+  "transmitters": [
+    {
+      "id": "vmb-tx-1",
+      "protocol": "vmb",
+      "alias": "VMB \u2192 192.168.1.2:39590",
+      "host": "192.168.1.2",
+      "port": 39590,
+      "rateHz": 90
+    }
+  ],
+  "sources": [
+    {
+      "id": "steamvr-in-1",
+      "kind": "steamvr",
+      "name": "SteamVR",
+      "settings": {
+        "rateHz": 60,
+        "excludeVirtual": true
+      }
+    }
+  ],
+  "outputs": [
+    {
+      "id": "vmb-tracker-out-1",
+      "kind": "vmb-tracker",
+      "name": "\u53D1\u9001\u5230\u673A\u5668 2 (VMB)",
+      "settings": {},
+      "transceiver": "vmb-tx-1"
+    }
+  ],
+  "routes": [],
+  "entryTimeoutSeconds": 1
+}
