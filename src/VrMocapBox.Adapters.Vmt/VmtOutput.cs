@@ -8,21 +8,20 @@ namespace VrMocapBox.Adapters.Vmt;
 
 /// <summary>
 /// Drives virtual SteamVR trackers of the VMB driver over OSC. The output holds an ordered list of rows; each row is one
-/// virtual tracker (index 0..57, device type, the <c>Device/*</c> channel feeding it, and the user's sending intent).
+/// virtual tracker (index 0..57, device type, the tracker (serial) feeding it, and the user's sending intent).
 /// Rows are created from routes (<see cref="SyncRoutedPaths"/>), never from incoming data. Velocities are ignored.
 /// </summary>
-public sealed class VmtOutput : IOutput, IVmtRowHost
+public sealed class VmtOutput : IScheduledOutput, IVmtRowHost
 {
     public const int MaxIndex = 57;
     public const string RoomAddress = "/VMT/Room/Unity";
     public const string RawAddress = "/VMT/Raw/Unity";
 
-    private static readonly IReadOnlySet<ChannelType> Accepted = new HashSet<ChannelType> { ChannelType.TrackedPose };
-
     private sealed class Row
     {
         public int Index;
         public int Type;
+        /// <summary>Serial of the tracker feeding this row (an entry of the tracker type), or null.</summary>
         public string? Path;
         public bool Sending;
         /// <summary>The last message sent for this row was an enabled one (data flowing).</summary>
@@ -55,7 +54,7 @@ public sealed class VmtOutput : IOutput, IVmtRowHost
     public bool RawSpace { get; }
     /// <summary>Default device type of this output (type of newly created rows).</summary>
     public int DeviceType { get; }
-    public IReadOnlySet<ChannelType> AcceptedTypes => Accepted;
+    public DataType InputType => TrackerType.Instance;
 
     public OutputStatus Status { get { lock (_lock) return _running ? BuildStatus(EndpointState.Running) : _status; } }
 
@@ -109,8 +108,8 @@ public sealed class VmtOutput : IOutput, IVmtRowHost
                 foreach (var e in tr.EnumerateArray())
                 {
                     if (e.ValueKind != JsonValueKind.Object) { _warnings.Add(L.T("vmt.warning.entry_not_object")); continue; }
-                    string? path = e.TryGetProperty("path", out var pe) && pe.ValueKind == JsonValueKind.String ? pe.GetString() : null;
-                    if (path == null || !path.StartsWith("Device/", StringComparison.Ordinal))
+                    string? path = e.TryGetProperty("serial", out var pe) && pe.ValueKind == JsonValueKind.String ? pe.GetString() : null;
+                    if (string.IsNullOrEmpty(path))
                     { _warnings.Add(L.F("vmt.warning.entry_invalid_path", path)); continue; }
                     if (!e.TryGetProperty("type", out var ty) || !ty.TryGetInt32(out var tv) || !VmtDeviceTypes.IsValid(tv))
                     { _warnings.Add(L.F("vmt.warning.tracker_invalid_type", path)); continue; }
@@ -205,19 +204,20 @@ public sealed class VmtOutput : IOutput, IVmtRowHost
 
     // ---- data ----
 
-    public void Send(OutputFrame frame)
+    public void Send(Frame frame, long now)
     {
+        var trackers = (TrackerFrame)frame;
         lock (_lock)
         {
             if (_sender == null) return;
-            long now = frame.TimestampTicks;
             long timeoutTicks = (long)(_timeoutSeconds * System.Diagnostics.Stopwatch.Frequency);
             _builder.Reset();
 
-            foreach (var (desc, pose) in frame.Poses)
+            foreach (var serial in trackers.Serials)
             {
-                if (!desc.Path.IsDevice) continue;
-                if (!_byPath.TryGetValue(desc.Path.Value, out var row) || !row.Sending) continue;
+                if (!trackers.TryGet(serial, out var entry)) continue;
+                var pose = entry.Pose;
+                if (!_byPath.TryGetValue(serial, out var row) || !row.Sending) continue;
                 if (pose.State != TrackingState.Ok) continue;
                 row.Enabled = true;
                 row.LastSeenTicks = now;
@@ -252,18 +252,18 @@ public sealed class VmtOutput : IOutput, IVmtRowHost
 
     // ---- routes ----
 
-    /// <summary>Calls <see cref="SyncRoutedPaths"/> on every VMT output of the engine with the <c>Device/*</c> paths routed to it.</summary>
+    /// <summary>Calls <see cref="SyncRoutedPaths"/> on every VMT output of the engine with the tracker serials routed to it.</summary>
     public static void SyncAll(Engine engine)
     {
         foreach (var o in engine.Outputs)
         {
             if (o is not VmtOutput vmt) continue;
-            vmt.SyncRoutedPaths(engine.Routes.GetRoutesForOutput(o.Id).Where(r => r.Path.IsDevice).Select(r => r.Path.Value).ToArray());
+            vmt.SyncRoutedPaths(engine.Routes.GetRoutesForOutput(o.Id).Select(r => r.Entry.Name).ToArray());
         }
     }
 
     /// <summary>
-    /// Idempotent reconcile with the set of <c>Device/*</c> paths routed to this output. A routed path without a row gets one
+    /// Idempotent reconcile with the set of tracker serials routed to this output. A routed path without a row gets one
     /// (an unassigned row of the default type is reused, otherwise a new draft row with the lowest free index; failing that, any
     /// unassigned row). A row whose path is no longer routed becomes unassigned (enable=0 is sent once if it was sending) and
     /// is dropped when SteamVR has not registered it.
@@ -273,7 +273,7 @@ public sealed class VmtOutput : IOutput, IVmtRowHost
         bool changed = false;
         lock (_lock)
         {
-            var set = new HashSet<string>(paths.Where(p => p.StartsWith("Device/", StringComparison.Ordinal)), StringComparer.Ordinal);
+            var set = new HashSet<string>(paths.Where(p => !string.IsNullOrEmpty(p)), StringComparer.Ordinal);
             foreach (var row in _rows.ToArray())
                 if (row.Path != null && !set.Contains(row.Path)) { UnassignLocked(row); changed = true; }
             foreach (var p in set.Order(StringComparer.Ordinal))
@@ -337,7 +337,7 @@ public sealed class VmtOutput : IOutput, IVmtRowHost
     /// </summary>
     public bool AssignPathToRow(int index, string? path)
     {
-        if (path != null && !path.StartsWith("Device/", StringComparison.Ordinal)) return false;
+        if (path != null && path.Length == 0) return false;
         lock (_lock)
         {
             var row = _rows.FirstOrDefault(r => r.Index == index);
@@ -508,7 +508,7 @@ public sealed class VmtOutput : IOutput, IVmtRowHost
         var trackers = new JsonArray();
         lock (_lock)
             foreach (var r in _rows.Where(r => r.Path != null).OrderBy(r => r.Index))
-                trackers.Add(new JsonObject { ["index"] = r.Index, ["type"] = r.Type, ["path"] = r.Path, ["sending"] = r.Sending });
+                trackers.Add(new JsonObject { ["index"] = r.Index, ["type"] = r.Type, ["serial"] = r.Path, ["sending"] = r.Sending });
         var obj = new JsonObject
         {
             ["rateHz"] = RateHz,

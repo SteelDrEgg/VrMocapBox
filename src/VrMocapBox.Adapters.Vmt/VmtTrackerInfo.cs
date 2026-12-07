@@ -19,7 +19,7 @@ public enum VmtRowState
 /// <param name="Index">VMT index 0..57, unique across all VMT outputs.</param>
 /// <param name="Type">The type the user chose for this row (what it registers as when it is next unlocked).</param>
 /// <param name="EffectiveType">Type that is sent: the registered type when <paramref name="Locked"/>, otherwise <paramref name="Type"/>.</param>
-/// <param name="Path">The <c>Device/*</c> channel feeding the tracker, or null (unassigned).</param>
+/// <param name="Path">Serial of the tracker (an entry of the tracker type) feeding the row, or null (unassigned).</param>
 /// <param name="Sending">The user's intent (the 发送/断开 toggle).</param>
 /// <param name="Locked">The driver reports the index as registered in the current session: type and index cannot change until SteamVR restarts.</param>
 /// <param name="RegisteredType">Type registered with SteamVR (when <paramref name="Locked"/>).</param>

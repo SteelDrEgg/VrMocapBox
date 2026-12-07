@@ -1,40 +1,52 @@
 namespace VrMocapBox.Core;
 
-/// <summary>One routing entry: on <see cref="OutputId"/>, <see cref="Path"/> comes from <see cref="SourceId"/>.</summary>
-public readonly record struct Route(string OutputId, ChannelPath Path, string SourceId);
+/// <summary>One routing entry: on <see cref="OutputId"/>, entry <see cref="Entry"/> comes from <see cref="SourceId"/>.</summary>
+public readonly record struct Route(string OutputId, EntryKey Entry, string SourceId);
 
-/// <summary>A path on an output that is already routed from a different source.</summary>
-public readonly record struct RouteConflict(string OutputId, ChannelPath Path, string ExistingSourceId, string NewSourceId);
+/// <summary>An entry of an output that is already routed from a different source.</summary>
+public readonly record struct RouteConflict(string OutputId, EntryKey Entry, string ExistingSourceId, string NewSourceId);
+
+/// <summary>The entries an output takes from one source (merge plan, see <see cref="RoutingTable.GetPlan"/>).</summary>
+public sealed record SourcePlan(string SourceId, EntryKey[] Entries);
 
 public enum ConflictResolution
 {
-    /// <summary>New source takes over all conflicting channels.</summary>
+    /// <summary>New source takes over all conflicting entries.</summary>
     ReplaceAll,
-    /// <summary>Conflicting channels keep their current source.</summary>
+    /// <summary>Conflicting entries keep their current source.</summary>
     SkipAll,
-    /// <summary>Only conflicting channels in the replace set are taken over.</summary>
+    /// <summary>Only conflicting entries in the replace set are taken over.</summary>
     Manual,
 }
 
-/// <summary>Thread-safe (outputId, path) -> sourceId table. Readers use an immutable snapshot.</summary>
+/// <summary>
+/// Thread-safe (outputId, entry name) → sourceId table. Routes are recorded per entry; there are no wildcards, so conflicts are
+/// decided when routes are added. Readers use an immutable snapshot. The table does not know types: callers (the engine, the
+/// routing service) only route between a source and an output of the same <see cref="DataType"/>.
+/// </summary>
 public sealed class RoutingTable
 {
     private sealed class Snapshot
     {
-        public readonly Dictionary<string, Dictionary<ChannelPath, string>> ByOutput = new();
+        public readonly Dictionary<string, Dictionary<string, Route>> ByOutput = new();
         public readonly Dictionary<string, Route[]> OutputRoutes = new();
         public readonly Dictionary<string, Route[]> SourceRoutes = new();
+        public readonly Dictionary<string, SourcePlan[]> Plans = new();
     }
 
     private static readonly Route[] NoRoutes = [];
+    private static readonly SourcePlan[] NoPlan = [];
     private readonly object _lock = new();
-    private readonly Dictionary<string, Dictionary<ChannelPath, string>> _map = new();
+    private readonly Dictionary<string, Dictionary<string, Route>> _map = new();
     private volatile Snapshot _snapshot = new();
 
+    /// <summary>Raised (on the modifying thread, outside the lock) after any change.</summary>
     public event Action? Changed;
 
-    public string? GetSource(string outputId, ChannelPath path)
-        => _snapshot.ByOutput.TryGetValue(outputId, out var m) && m.TryGetValue(path, out var s) ? s : null;
+    public string? GetSource(string outputId, string entryName)
+        => _snapshot.ByOutput.TryGetValue(outputId, out var m) && m.TryGetValue(entryName, out var r) ? r.SourceId : null;
+
+    public string? GetSource(string outputId, EntryKey entry) => GetSource(outputId, entry.Name);
 
     public IReadOnlyList<Route> GetRoutesForOutput(string outputId)
         => _snapshot.OutputRoutes.TryGetValue(outputId, out var r) ? r : NoRoutes;
@@ -45,41 +57,47 @@ public sealed class RoutingTable
     /// <summary>All routes of all outputs.</summary>
     public IReadOnlyList<Route> GetAllRoutes() => _snapshot.OutputRoutes.Values.SelectMany(r => r).ToArray();
 
-    public IReadOnlyList<RouteConflict> FindConflicts(string outputId, string sourceId, IEnumerable<ChannelPath> paths)
+    /// <summary>The output's routes grouped by source (cached per change; used by the engine on every tick).</summary>
+    public IReadOnlyList<SourcePlan> GetPlan(string outputId)
+        => _snapshot.Plans.TryGetValue(outputId, out var p) ? p : NoPlan;
+
+    public IReadOnlyList<RouteConflict> FindConflicts(string outputId, string sourceId, IEnumerable<EntryKey> entries)
     {
         var snap = _snapshot;
         var result = new List<RouteConflict>();
         if (!snap.ByOutput.TryGetValue(outputId, out var m)) return result;
-        foreach (var p in paths)
-            if (m.TryGetValue(p, out var existing) && existing != sourceId)
-                result.Add(new RouteConflict(outputId, p, existing, sourceId));
+        foreach (var e in entries)
+            if (m.TryGetValue(e.Name, out var existing) && existing.SourceId != sourceId)
+                result.Add(new RouteConflict(outputId, e, existing.SourceId, sourceId));
         return result;
     }
 
-    public void Apply(string outputId, string sourceId, IEnumerable<ChannelPath> paths, ConflictResolution resolution, IReadOnlySet<ChannelPath>? replaceSet = null)
+    /// <param name="replaceSet">Entry names taken over with <see cref="ConflictResolution.Manual"/>.</param>
+    public void Apply(string outputId, string sourceId, IEnumerable<EntryKey> entries, ConflictResolution resolution, IReadOnlySet<string>? replaceSet = null)
     {
+        ArgumentNullException.ThrowIfNull(outputId);
+        ArgumentNullException.ThrowIfNull(sourceId);
         bool changed = false;
         lock (_lock)
         {
-            if (!_map.TryGetValue(outputId, out var m))
-                m = null;
-            foreach (var p in paths)
+            _map.TryGetValue(outputId, out var m);
+            foreach (var e in entries)
             {
-                string? existing = null;
-                if (m is not null) m.TryGetValue(p, out existing);
-                if (existing is not null && existing != sourceId)
+                Route existing = default;
+                bool has = m is not null && m.TryGetValue(e.Name, out existing);
+                if (has && existing.SourceId != sourceId)
                 {
                     bool replace = resolution switch
                     {
                         ConflictResolution.ReplaceAll => true,
                         ConflictResolution.SkipAll => false,
-                        _ => replaceSet?.Contains(p) == true,
+                        _ => replaceSet?.Contains(e.Name) == true,
                     };
                     if (!replace) continue;
                 }
-                else if (existing == sourceId) continue;
-                if (m is null) _map[outputId] = m = new Dictionary<ChannelPath, string>();
-                m[p] = sourceId;
+                else if (has) continue;
+                if (m is null) _map[outputId] = m = new Dictionary<string, Route>(StringComparer.Ordinal);
+                m[e.Name] = new Route(outputId, e, sourceId);
                 changed = true;
             }
             if (changed) Publish();
@@ -87,12 +105,12 @@ public sealed class RoutingTable
         if (changed) Changed?.Invoke();
     }
 
-    public void Remove(string outputId, ChannelPath path)
+    public void Remove(string outputId, string entryName)
     {
         bool changed = false;
         lock (_lock)
         {
-            if (_map.TryGetValue(outputId, out var m) && m.Remove(path))
+            if (_map.TryGetValue(outputId, out var m) && m.Remove(entryName))
             {
                 if (m.Count == 0) _map.Remove(outputId);
                 changed = true;
@@ -101,6 +119,8 @@ public sealed class RoutingTable
         }
         if (changed) Changed?.Invoke();
     }
+
+    public void Remove(string outputId, EntryKey entry) => Remove(outputId, entry.Name);
 
     public void RemoveOutput(string outputId)
     {
@@ -121,9 +141,9 @@ public sealed class RoutingTable
             foreach (var oid in _map.Keys.ToArray())
             {
                 var m = _map[oid];
-                foreach (var p in m.Where(kv => kv.Value == sourceId).Select(kv => kv.Key).ToArray())
+                foreach (var name in m.Where(kv => kv.Value.SourceId == sourceId).Select(kv => kv.Key).ToArray())
                 {
-                    m.Remove(p);
+                    m.Remove(name);
                     changed = true;
                 }
                 if (m.Count == 0) _map.Remove(oid);
@@ -133,15 +153,17 @@ public sealed class RoutingTable
         if (changed) Changed?.Invoke();
     }
 
-    /// <summary>Warnings for an output, e.g. Root and Body/Hips coming from different sources.</summary>
-    public IReadOnlyList<string> Validate(string outputId)
+    /// <summary>Removes everything.</summary>
+    public void Clear()
     {
-        var warnings = new List<string>();
-        var root = GetSource(outputId, ChannelPath.Root);
-        var hips = GetSource(outputId, ChannelPath.Body("Hips"));
-        if (root is not null && hips is not null && root != hips)
-            warnings.Add($"Output '{outputId}': Root comes from '{root}' but Body/Hips comes from '{hips}'; the body may jump.");
-        return warnings;
+        bool changed;
+        lock (_lock)
+        {
+            changed = _map.Count > 0;
+            _map.Clear();
+            if (changed) Publish();
+        }
+        if (changed) Changed?.Invoke();
     }
 
     // Called with _lock held.
@@ -151,17 +173,15 @@ public sealed class RoutingTable
         var bySource = new Dictionary<string, List<Route>>();
         foreach (var (oid, m) in _map)
         {
-            s.ByOutput[oid] = new Dictionary<ChannelPath, string>(m);
-            var arr = new Route[m.Count];
-            int i = 0;
-            foreach (var (p, src) in m)
+            s.ByOutput[oid] = new Dictionary<string, Route>(m, StringComparer.Ordinal);
+            var arr = m.Values.ToArray();
+            s.OutputRoutes[oid] = arr;
+            s.Plans[oid] = arr.GroupBy(r => r.SourceId).Select(g => new SourcePlan(g.Key, g.Select(r => r.Entry).ToArray())).ToArray();
+            foreach (var r in arr)
             {
-                var r = new Route(oid, p, src);
-                arr[i++] = r;
-                if (!bySource.TryGetValue(src, out var l)) bySource[src] = l = new List<Route>();
+                if (!bySource.TryGetValue(r.SourceId, out var l)) bySource[r.SourceId] = l = new List<Route>();
                 l.Add(r);
             }
-            s.OutputRoutes[oid] = arr;
         }
         foreach (var (src, l) in bySource) s.SourceRoutes[src] = l.ToArray();
         _snapshot = s;

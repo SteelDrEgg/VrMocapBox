@@ -15,6 +15,7 @@ public sealed class SteamVrAdapterFactory : IAdapterFactory
 
     public string Kind => KindName;
     public bool IsSource => true;
+    public DataType DataType => TrackerType.Instance;
     public string KindLabel => L.T("steamvr.kind");
     public string ShortLabel => L.T("steamvr.short");
     public string DefaultName => L.T("steamvr.default_name");

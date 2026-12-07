@@ -32,13 +32,12 @@ public sealed class VmtTrackerTests : IDisposable
         return o;
     }
 
-    private static OutputFrame Frame(long ticks, params string[] paths)
+    private static TickFrame Frame(long ticks, params string[] paths)
     {
-        var f = new OutputFrame { TimestampTicks = ticks };
+        var f = new TrackerFrame();
         foreach (var p in paths)
-            f.Poses.Add((new ChannelDescriptor(new ChannelPath(p), ChannelType.TrackedPose, new ChannelMetadata()),
-                new TrackedPose(new Vector3(1, 2, 3), new Quaternion(0.1f, 0.2f, 0.3f, 0.9f), state: TrackingState.Ok)));
-        return f;
+            f.SetPose(p, new TrackedPose(new Vector3(1, 2, 3), new Quaternion(0.1f, 0.2f, 0.3f, 0.9f), state: TrackingState.Ok), Math.Max(1, ticks));
+        return new TickFrame(f, ticks);
     }
 
     private static long Sec(double s) => (long)(s * Stopwatch.Frequency);
@@ -68,7 +67,7 @@ public sealed class VmtTrackerTests : IDisposable
     private static VmtTrackerInfo Row(VmtOutput o, string path) => o.Trackers.Single(t => t.Path == path);
 
     private static string Row_(int index, int type, string path, bool sending) =>
-        $"{{\"index\":{index},\"type\":{type},\"path\":\"{path}\",\"sending\":{(sending ? "true" : "false")}}}";
+        $"{{\"index\":{index},\"type\":{type},\"serial\":\"{path}\",\"sending\":{(sending ? "true" : "false")}}}";
 
     // ---- settings ----
 
@@ -83,7 +82,7 @@ public sealed class VmtTrackerTests : IDisposable
         Assert.Equal(2, arr.Length);
         Assert.Equal(3, arr[0].GetProperty("index").GetInt32());
         Assert.Equal(7, arr[0].GetProperty("type").GetInt32());
-        Assert.Equal("Device/A", arr[0].GetProperty("path").GetString());
+        Assert.Equal("Device/A", arr[0].GetProperty("serial").GetString());
         Assert.True(arr[0].GetProperty("sending").GetBoolean());
         Assert.False(arr[1].GetProperty("sending").GetBoolean());
         Assert.Equal(2, arr[1].GetProperty("type").GetInt32());
@@ -99,7 +98,7 @@ public sealed class VmtTrackerTests : IDisposable
     [Fact]
     public void SettingsLoad_ConflictingIndexGetsFreshIndexAndWarning()
     {
-        var o = Make(json: $"{{\"trackers\":[{Row_(2, 1, "Device/A", false)},{Row_(2, 1, "Device/B", false)},{Row_(99, 1, "Device/C", false)},{{\"path\":\"Nope\"}}]}}");
+        var o = Make(json: $"{{\"trackers\":[{Row_(2, 1, "Device/A", false)},{Row_(2, 1, "Device/B", false)},{Row_(99, 1, "Device/C", false)},{{\"serial\":\"\"}}]}}");
         Assert.Equal(3, o.Trackers.Count);
         Assert.Equal(2, Row(o, "Device/A").Index);
         Assert.Equal(0, Row(o, "Device/B").Index); // lowest free
@@ -415,7 +414,7 @@ public sealed class VmtTrackerTests : IDisposable
         Assert.Equal("Device/A", Row(o, 5).Path);
         Assert.DoesNotContain(o.Trackers, t => t.Index == b);
         Assert.Contains(b, _hub.FreeIndices());
-        Assert.False(o.AssignPathToRow(5, "Body/Hips"));
+        Assert.False(o.AssignPathToRow(5, ""));
     }
 
     [Fact]

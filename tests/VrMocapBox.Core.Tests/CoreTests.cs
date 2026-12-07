@@ -4,241 +4,548 @@ using VrMocapBox.Core;
 
 namespace VrMocapBox.Core.Tests;
 
-public class ChannelStoreTests
+public class FrameTests
 {
-    private static readonly ChannelDescriptor Pose = new(new("Device/A"), ChannelType.TrackedPose);
-    private static readonly ChannelDescriptor Bone = new(ChannelPath.Body("Hips"), ChannelType.BoneLocal);
-    private static readonly ChannelDescriptor Scalar = new(ChannelPath.Face("JawOpen"), ChannelType.Scalar);
+    private static readonly RigidTransform T1 = new(new Vector3(1, 2, 3), Quaternion.Identity);
 
     [Fact]
-    public void WriteThenRead_ReturnsValueAndTimestamp()
+    public void Pose_keys_resolve_names_and_indices()
     {
-        var s = new ChannelStore();
-        long before = Stopwatch.GetTimestamp();
-        s.WritePose(Pose, new TrackedPose(new Vector3(1, 2, 3), Quaternion.Identity, new Vector3(4, 5, 6)));
-        s.WriteBone(Bone, new BoneLocal(Vector3.One, Quaternion.Identity));
-        s.WriteScalar(Scalar, 0.5f);
-        long after = Stopwatch.GetTimestamp();
-
-        Assert.True(s.TryReadPose(Pose.Path, out var p, out var t1));
-        Assert.Equal(new Vector3(1, 2, 3), p.Position);
-        Assert.Equal(new Vector3(4, 5, 6), p.Velocity);
-        Assert.InRange(t1, before, after);
-        Assert.True(s.TryReadBone(Bone.Path, out var b, out _));
-        Assert.Equal(Vector3.One, b.Position);
-        Assert.True(s.TryReadScalar(Scalar.Path, out var f, out _));
-        Assert.Equal(0.5f, f);
+        Assert.True(PoseType.Instance.TryGetKey("LeftHand", out var k));
+        Assert.Equal((int)HumanBone.LeftHand, k.Index);
+        Assert.True(PoseType.Instance.TryGetKey("Root", out var r));
+        Assert.Equal(PoseType.RootIndex, r.Index);
+        Assert.False(PoseType.Instance.TryGetKey("lefthand", out _));
+        Assert.Equal(56, PoseType.EntryCount);
+        Assert.Equal("Root", PoseType.DisplayOrder[0]);
+        Assert.Equal(["LeftArm", "Fingers", "Index"], PoseType.Instance.GroupPath(PoseType.Key(HumanBone.LeftIndexDistal)));
+        Assert.Empty(PoseType.Instance.GroupPath(PoseType.Key(HumanBone.Hips)));
     }
 
     [Fact]
-    public void Read_UnknownOrWrongType_ReturnsFalse()
+    public void Face_has_88_unified_expressions_plus_eye_values_and_head()
     {
-        var s = new ChannelStore();
-        s.WriteScalar(Scalar, 1f);
-        Assert.False(s.TryReadPose(Scalar.Path, out _, out _));
-        Assert.False(s.TryReadScalar(new ChannelPath("Face/Nope"), out _, out _));
+        Assert.Equal(88, FaceType.UnifiedExpressionCount);
+        Assert.Equal(98, FaceType.ScalarCount);
+        Assert.Equal("EyeSquintRight", ((FaceKey)0).ToString());
+        Assert.Equal("NeckFlexLeft", ((FaceKey)87).ToString());
+        Assert.True(FaceType.Instance.TryGetKey("Head", out var h));
+        Assert.Equal(FaceType.HeadIndex, h.Index);
+        Assert.Equal(["Mouth"], FaceType.Instance.GroupPath(FaceType.Key(FaceKey.MouthCornerPullLeft)));
+        Assert.Equal(["Eyes"], FaceType.Instance.GroupPath(FaceType.Key(FaceKey.PupilDiameterLeft)));
     }
 
     [Fact]
-    public void Overwrite_UpdatesValueAndTimestamp()
+    public void Absent_entries_are_not_zero()
     {
-        var s = new ChannelStore();
-        s.WriteScalar(Scalar, 1f);
-        s.TryReadScalar(Scalar.Path, out _, out var t1);
-        Thread.Sleep(5);
-        s.WriteScalar(Scalar, 2f);
-        s.TryReadScalar(Scalar.Path, out var v, out var t2);
-        Assert.Equal(2f, v);
-        Assert.True(t2 > t1);
+        var f = new FaceFrame();
+        Assert.Equal(0, f.Count);
+        Assert.False(f.TryGet(FaceKey.JawOpen, out _));
+        f.Set(FaceKey.JawOpen, 0f, 5);
+        Assert.True(f.TryGet(FaceKey.JawOpen, out var v));
+        Assert.Equal(0f, v);
+        Assert.Equal(1, f.Count);
+        Assert.Equal([FaceType.Key(FaceKey.JawOpen)], f.Entries);
     }
 
     [Fact]
-    public void ChannelsChanged_FiresOnlyForNewChannels()
+    public void CopyEntry_skips_absent_and_stale()
     {
-        var s = new ChannelStore();
-        int n = 0;
-        s.ChannelsChanged += () => n++;
-        s.WriteScalar(Scalar, 1f);
-        s.WriteScalar(Scalar, 2f);
+        var a = new PoseFrame();
+        a.SetBone(HumanBone.Hips, T1, 100);
+        a.SetRoot(T1, 50);
+        var m = new PoseFrame();
+        Assert.True(m.CopyEntry(a, PoseType.Key(HumanBone.Hips), 80));
+        Assert.False(m.CopyEntry(a, PoseType.RootKey, 80));          // stale
+        Assert.False(m.CopyEntry(a, PoseType.Key(HumanBone.Head), 0)); // absent
+        Assert.Equal(1, m.Count);
+        Assert.True(m.TryGetBone(HumanBone.Hips, out var t));
+        Assert.Equal(T1, t);
+    }
+
+    [Fact]
+    public void CopyEntry_resolves_unindexed_keys()
+    {
+        var a = new FaceFrame();
+        a.Set(FaceKey.TongueOut, 0.5f, 10);
+        var m = new FaceFrame();
+        Assert.True(m.CopyEntry(a, new EntryKey("TongueOut"), 0));
+        Assert.True(m.TryGet(FaceKey.TongueOut, out var v));
+        Assert.Equal(0.5f, v);
+    }
+
+    [Fact]
+    public void Structure_version_changes_on_new_entries_and_info_only()
+    {
+        var f = new TrackerFrame();
+        long v0 = f.StructureVersion;
+        f.SetPose("A", TrackedPose.Identity, 1);
+        long v1 = f.StructureVersion;
+        Assert.NotEqual(v0, v1);
+        f.SetPose("A", TrackedPose.Identity, 2);
+        Assert.Equal(v1, f.StructureVersion);
+        f.SetInfo("A", DeviceClass.Tracker, "Vive");
+        Assert.NotEqual(v1, f.StructureVersion);
+        long v2 = f.StructureVersion;
+        f.SetInfo("A", DeviceClass.Tracker, "Vive");
+        Assert.Equal(v2, f.StructureVersion);
+        Assert.Equal("A - Vive [Tracker]", f.Describe(new EntryKey("A")).Label);
+    }
+
+    [Fact]
+    public void Tracker_info_given_before_pose_is_kept()
+    {
+        var f = new TrackerFrame();
+        f.SetInfo("A", DeviceClass.Hmd, "Quest");
+        Assert.Equal(0, f.Count);
+        f.SetPose("A", TrackedPose.Identity, 1);
+        Assert.True(f.TryGet("A", out var e));
+        Assert.Equal(DeviceClass.Hmd, e.Class);
+        var m = new TrackerFrame();
+        Assert.True(m.CopyEntry(f, new EntryKey("A"), 0));
+        Assert.True(m.TryGet("A", out var c));
+        Assert.Equal("Quest", c.DisplayName);
+    }
+
+    [Fact]
+    public void Tracker_frame_caps_devices()
+    {
+        var f = new TrackerFrame();
+        for (int i = 0; i < TrackerFrame.MaxDevices; i++) Assert.True(f.SetPose("D" + i, TrackedPose.Identity, 1));
+        Assert.False(f.SetPose("extra", TrackedPose.Identity, 1));
+    }
+
+    [Fact]
+    public void CopyAllFrom_rejects_other_types()
+        => Assert.Throws<ArgumentException>(() => new PoseFrame().CopyAllFrom(new FaceFrame()));
+}
+
+public class FrameStoreTests
+{
+    [Fact]
+    public void Publish_makes_working_data_visible_and_lists_entries()
+    {
+        var s = new FrameStore<FaceFrame>(FaceType.Instance);
+        int changed = 0;
+        s.EntriesChanged += () => changed++;
+        s.Working.Set(FaceKey.JawOpen, 0.3f, 10);
+        s.Working.Set(FaceKey.EyeSquintRight, 0.1f, 10);
+        var snap = new FaceFrame();
+        s.Snapshot(snap);
+        Assert.Equal(0, snap.Count); // not published yet
+        s.Publish();
+        s.Snapshot(snap);
+        Assert.Equal(2, snap.Count);
+        Assert.Equal(1, changed);
+        Assert.Equal(["EyeSquintRight", "JawOpen"], s.Entries.Select(e => e.Key.Name)); // UE order
+        s.Working.Set(FaceKey.JawOpen, 0.4f, 20);
+        s.Publish();
+        Assert.Equal(1, changed); // values only: no entry change
+        Assert.True(s.TryGetEntry("JawOpen", out var info));
+        Assert.Equal(["Jaw"], info.GroupPath);
+    }
+
+    [Fact]
+    public void CopyTo_copies_selected_entries_with_timeout()
+    {
+        var s = new FrameStore<PoseFrame>(PoseType.Instance);
+        s.Working.SetBone(HumanBone.Hips, RigidTransform.Identity, 100);
+        s.Working.SetBone(HumanBone.Head, RigidTransform.Identity, 10);
+        s.Publish();
+        var m = new PoseFrame();
+        int n = s.CopyTo(m, [PoseType.Key(HumanBone.Hips), PoseType.Key(HumanBone.Head), PoseType.RootKey], 50);
         Assert.Equal(1, n);
-        s.WritePose(Pose, TrackedPose.Identity);
-        Assert.Equal(2, n);
-        Assert.Equal(2, s.Channels.Count);
+        Assert.True(m.TryGetBone(HumanBone.Hips, out _));
     }
 
     [Fact]
-    public void ChannelsChanged_IsRaisedOutsideLocks()
+    public void Reset_clears_everything()
     {
-        var s = new ChannelStore();
-        // Re-entrant access from the handler from another thread must not deadlock.
-        s.ChannelsChanged += () => Task.Run(() => s.Channels.Count).Wait(2000);
-        s.WriteScalar(Scalar, 1f);
-        Assert.Single(s.Channels);
+        var s = new FrameStore<TrackerFrame>(TrackerType.Instance);
+        s.Working.SetPose("A", TrackedPose.Identity, 1);
+        s.Publish();
+        Assert.Single(s.Entries);
+        s.Reset();
+        Assert.Empty(s.Entries);
+        var snap = new TrackerFrame();
+        s.Snapshot(snap);
+        Assert.Equal(0, snap.Count);
     }
 
     [Fact]
-    public void ConflictingTypeForPath_Throws()
+    public void Throwing_handlers_are_counted()
     {
-        var s = new ChannelStore();
-        s.WriteScalar(Scalar, 1f);
-        Assert.Throws<InvalidOperationException>(() => s.WriteBone(new ChannelDescriptor(Scalar.Path, ChannelType.BoneLocal), BoneLocal.Identity));
+        var s = new FrameStore<TrackerFrame>(TrackerType.Instance);
+        s.EntriesChanged += () => throw new InvalidOperationException();
+        s.Working.SetPose("A", TrackedPose.Identity, 1);
+        s.Publish();
+        Assert.Equal(1, s.HandlerErrorCount);
     }
 
     [Fact]
-    public void Clear_RemovesEverything()
-    {
-        var s = new ChannelStore();
-        s.WriteScalar(Scalar, 1f);
-        s.Clear();
-        Assert.Empty(s.Channels);
-        Assert.False(s.TryReadScalar(Scalar.Path, out _, out _));
-    }
-
-    [Fact]
-    public void ConcurrentWriters_DoNotTearValues()
-    {
-        var s = new ChannelStore();
-        var d = new ChannelDescriptor(new("Device/T"), ChannelType.TrackedPose);
-        bool torn = false;
-        using var cts = new CancellationTokenSource(200);
-        var w = Task.Run(() => { float i = 0; while (!cts.IsCancellationRequested) { i++; s.WritePose(d, new TrackedPose(new Vector3(i, i, i), Quaternion.Identity)); } });
-        var r = Task.Run(() => { while (!cts.IsCancellationRequested) if (s.TryReadPose(d.Path, out var p, out _) && (p.Position.X != p.Position.Y || p.Position.Y != p.Position.Z)) torn = true; });
-        Task.WaitAll(w, r);
-        Assert.False(torn);
-    }
+    public void Wrong_frame_type_is_rejected()
+        => Assert.Throws<ArgumentException>(() => new FrameStore<PoseFrame>(FaceType.Instance));
 }
 
 public class RoutingTableTests
 {
-    private static ChannelPath[] P(params string[] s) => s.Select(x => new ChannelPath(x)).ToArray();
+    private static EntryKey K(string n) => new(n);
 
     [Fact]
-    public void Apply_NoConflict_AddsRoutes()
+    public void Apply_and_query()
     {
         var t = new RoutingTable();
-        int changed = 0; t.Changed += () => changed++;
-        t.Apply("o", "s1", P("Body/Hips", "Body/Head"), ConflictResolution.SkipAll);
-        Assert.Equal("s1", t.GetSource("o", new("Body/Hips")));
+        t.Apply("o", "s", [K("A"), K("B")], ConflictResolution.ReplaceAll);
+        Assert.Equal("s", t.GetSource("o", "A"));
         Assert.Equal(2, t.GetRoutesForOutput("o").Count);
-        Assert.Equal(2, t.GetRoutesForSource("s1").Count);
-        Assert.Equal(1, changed);
+        Assert.Equal(2, t.GetRoutesForSource("s").Count);
+        var plan = Assert.Single(t.GetPlan("o"));
+        Assert.Equal("s", plan.SourceId);
+        Assert.Equal(2, plan.Entries.Length);
     }
 
     [Fact]
-    public void FindConflicts_ReportsOnlyOtherSources()
+    public void Conflicts_and_resolutions()
     {
         var t = new RoutingTable();
-        t.Apply("o", "s1", P("a", "b"), ConflictResolution.ReplaceAll);
-        var c = t.FindConflicts("o", "s2", P("a", "b", "c"));
-        Assert.Equal(2, c.Count);
-        Assert.All(c, x => Assert.Equal("s1", x.ExistingSourceId));
-        Assert.Empty(t.FindConflicts("o", "s1", P("a", "b")));
+        t.Apply("o", "a", [K("X"), K("Y")], ConflictResolution.ReplaceAll);
+        var c = t.FindConflicts("o", "b", [K("X"), K("Z")]);
+        Assert.Equal("a", Assert.Single(c).ExistingSourceId);
+        t.Apply("o", "b", [K("X"), K("Z")], ConflictResolution.SkipAll);
+        Assert.Equal("a", t.GetSource("o", "X"));
+        Assert.Equal("b", t.GetSource("o", "Z"));
+        t.Apply("o", "b", [K("X"), K("Y")], ConflictResolution.Manual, new HashSet<string> { "Y" });
+        Assert.Equal("a", t.GetSource("o", "X"));
+        Assert.Equal("b", t.GetSource("o", "Y"));
+        Assert.Equal(2, t.GetPlan("o").Count);
     }
 
     [Fact]
-    public void ReplaceAll_TakesOverConflicts()
+    public void Remove_variants_and_changed_event()
     {
         var t = new RoutingTable();
-        t.Apply("o", "s1", P("a", "b"), ConflictResolution.ReplaceAll);
-        t.Apply("o", "s2", P("a", "c"), ConflictResolution.ReplaceAll);
-        Assert.Equal("s2", t.GetSource("o", new("a")));
-        Assert.Equal("s1", t.GetSource("o", new("b")));
-        Assert.Equal("s2", t.GetSource("o", new("c")));
-    }
-
-    [Fact]
-    public void SkipAll_KeepsExistingButAddsFree()
-    {
-        var t = new RoutingTable();
-        t.Apply("o", "s1", P("a"), ConflictResolution.ReplaceAll);
-        t.Apply("o", "s2", P("a", "c"), ConflictResolution.SkipAll);
-        Assert.Equal("s1", t.GetSource("o", new("a")));
-        Assert.Equal("s2", t.GetSource("o", new("c")));
-    }
-
-    [Fact]
-    public void Manual_ReplacesOnlyReplaceSet()
-    {
-        var t = new RoutingTable();
-        t.Apply("o", "s1", P("a", "b"), ConflictResolution.ReplaceAll);
-        t.Apply("o", "s2", P("a", "b"), ConflictResolution.Manual, new HashSet<ChannelPath> { new("b") });
-        Assert.Equal("s1", t.GetSource("o", new("a")));
-        Assert.Equal("s2", t.GetSource("o", new("b")));
-        t.Apply("o", "s3", P("a"), ConflictResolution.Manual); // null set -> none replaced
-        Assert.Equal("s1", t.GetSource("o", new("a")));
-    }
-
-    [Fact]
-    public void Remove_Output_Source()
-    {
-        var t = new RoutingTable();
-        t.Apply("o1", "s1", P("a", "b"), ConflictResolution.ReplaceAll);
-        t.Apply("o2", "s1", P("a"), ConflictResolution.ReplaceAll);
-        t.Apply("o2", "s2", P("b"), ConflictResolution.ReplaceAll);
-        t.Remove("o1", new("a"));
-        Assert.Null(t.GetSource("o1", new("a")));
-        t.RemoveSource("s1");
-        Assert.Empty(t.GetRoutesForOutput("o1"));
-        Assert.Equal("s2", t.GetSource("o2", new("b")));
-        t.RemoveOutput("o2");
-        Assert.Empty(t.GetRoutesForOutput("o2"));
-        Assert.Empty(t.GetRoutesForSource("s2"));
-    }
-
-    [Fact]
-    public void Validate_WarnsWhenRootAndHipsDiffer()
-    {
-        var t = new RoutingTable();
-        t.Apply("o", "s1", P("Root"), ConflictResolution.ReplaceAll);
-        t.Apply("o", "s2", P("Body/Hips"), ConflictResolution.ReplaceAll);
-        Assert.Single(t.Validate("o"));
-        t.Apply("o", "s1", P("Body/Hips"), ConflictResolution.ReplaceAll);
-        Assert.Empty(t.Validate("o"));
-        Assert.Empty(t.Validate("other"));
-    }
-
-    [Fact]
-    public void ConcurrentReadersAndWriters_Work()
-    {
-        var t = new RoutingTable();
-        using var cts = new CancellationTokenSource(150);
-        var w = Task.Run(() => { int i = 0; while (!cts.IsCancellationRequested) t.Apply("o", "s" + (i++ % 3), P("a", "b", "c"), ConflictResolution.ReplaceAll); });
-        var r = Task.Run(() => { while (!cts.IsCancellationRequested) { foreach (var x in t.GetRoutesForOutput("o")) _ = x.SourceId; } });
-        Task.WaitAll(w, r);
+        int changes = 0;
+        t.Changed += () => changes++;
+        t.Apply("o", "a", [K("X")], ConflictResolution.ReplaceAll);
+        t.Apply("o", "a", [K("X")], ConflictResolution.ReplaceAll); // no-op
+        Assert.Equal(1, changes);
+        t.Apply("p", "a", [K("X")], ConflictResolution.ReplaceAll);
+        t.Remove("o", "X");
+        Assert.Null(t.GetSource("o", "X"));
+        t.RemoveSource("a");
+        Assert.Empty(t.GetAllRoutes());
+        t.Apply("o", "a", [K("X")], ConflictResolution.ReplaceAll);
+        t.RemoveOutput("o");
+        Assert.Empty(t.GetPlan("o"));
+        Assert.Equal(6, changes);
     }
 }
 
-public class ConverterRegistryTests
+public class EngineTests
 {
+    private static long Now => Stopwatch.GetTimestamp();
+
     [Fact]
-    public void SameTypeConnects_DifferentDoesNotByDefault()
+    public void BuildFrame_merges_routed_entries_from_several_sources()
     {
-        var r = new ConverterRegistry();
-        foreach (var t in Enum.GetValues<ChannelType>()) Assert.True(r.CanConnect(t, t));
-        Assert.False(r.CanConnect(ChannelType.Scalar, ChannelType.TrackedPose));
-        Assert.False(r.CanConnect(ChannelType.BoneLocal, ChannelType.TrackedPose));
+        using var e = new Engine();
+        var a = Fakes.PoseSource("a");
+        var b = Fakes.PoseSource("b");
+        e.AddSource(a); e.AddSource(b);
+        e.AddOutput(new FakeOutput("o", PoseType.Instance));
+        long now = Now;
+        a.Store.Working.SetBone(HumanBone.Hips, new RigidTransform(Vector3.One, Quaternion.Identity), now);
+        a.Store.Working.SetBone(HumanBone.Head, RigidTransform.Identity, now);
+        a.Store.Publish();
+        b.Store.Working.SetBone(HumanBone.Head, new RigidTransform(Vector3.UnitX, Quaternion.Identity), now);
+        b.Store.Publish();
+        e.Routes.Apply("o", "a", [PoseType.Key(HumanBone.Hips)], ConflictResolution.ReplaceAll);
+        e.Routes.Apply("o", "b", [PoseType.Key(HumanBone.Head)], ConflictResolution.ReplaceAll);
+
+        var f = (PoseFrame)e.BuildFrame("o", now);
+        Assert.Equal(2, f.Count);
+        Assert.True(f.TryGetBone(HumanBone.Head, out var head));
+        Assert.Equal(Vector3.UnitX, head.Position);
     }
 
     [Fact]
-    public void RegisteredConverter_Connects_OneDirection()
+    public void BuildFrame_drops_timed_out_entries()
     {
-        var r = new ConverterRegistry();
-        r.Register(new TestConverter(ChannelType.Scalar, ChannelType.BoneLocal));
-        Assert.True(r.CanConnect(ChannelType.Scalar, ChannelType.BoneLocal));
-        Assert.False(r.CanConnect(ChannelType.BoneLocal, ChannelType.Scalar));
+        using var e = new Engine { EntryTimeout = TimeSpan.FromSeconds(1) };
+        var s = Fakes.FaceSource("s");
+        e.AddSource(s);
+        e.AddOutput(new FakeOutput("o", FaceType.Instance));
+        long now = Now;
+        s.Store.Working.Set(FaceKey.JawOpen, 1f, now);
+        s.Store.Publish();
+        e.Routes.Apply("o", "s", [FaceType.Key(FaceKey.JawOpen)], ConflictResolution.ReplaceAll);
+        Assert.Equal(1, e.BuildFrame("o", now + Stopwatch.Frequency / 2).Count);
+        Assert.Equal(0, e.BuildFrame("o", now + Stopwatch.Frequency * 2).Count);
     }
 
     [Fact]
-    public void BoneLocalToTrackedPose_IsForbidden()
+    public void BuildFrame_ignores_sources_of_another_type()
     {
-        var r = new ConverterRegistry();
-        Assert.Throws<InvalidOperationException>(() => r.Register(new TestConverter(ChannelType.BoneLocal, ChannelType.TrackedPose)));
-        Assert.False(r.CanConnect(ChannelType.BoneLocal, ChannelType.TrackedPose));
+        using var e = new Engine();
+        var s = Fakes.FaceSource("s");
+        e.AddSource(s);
+        e.AddOutput(new FakeOutput("o", PoseType.Instance));
+        Assert.False(e.CanRoute("s", "o"));
+        e.Routes.Apply("o", "s", [new EntryKey("JawOpen")], ConflictResolution.ReplaceAll); // bypassing the check
+        Assert.Equal(0, e.BuildFrame("o", Now).Count);
+        Assert.Throws<ArgumentException>(() => e.BuildFrame("o", Now, new FaceFrame()));
     }
 
     [Fact]
-    public void SameTypeConverter_Rejected()
-        => Assert.Throws<ArgumentException>(() => new ConverterRegistry().Register(new TestConverter(ChannelType.Scalar, ChannelType.Scalar)));
+    public void Ids_are_unique_across_node_kinds()
+    {
+        using var e = new Engine();
+        e.AddReceiver(new FakeReceiver("x"));
+        Assert.Throws<ArgumentException>(() => e.AddSource(Fakes.PoseSource("x")));
+        Assert.Throws<ArgumentException>(() => e.AddTransmitter(new FakeTransmitter("x")));
+    }
+
+    [Fact]
+    public void Scheduled_output_is_called_at_its_rate()
+    {
+        using var e = new Engine();
+        var o = new FakeOutput("o", PoseType.Instance, 200);
+        e.AddOutput(o);
+        e.Start();
+        Thread.Sleep(300);
+        e.Stop();
+        Assert.InRange(o.SendCount, 10, 200);
+        Assert.False(o.Started);
+    }
+
+    [Fact]
+    public void Failing_output_start_raises_faulted_and_is_not_scheduled()
+    {
+        using var e = new Engine();
+        var o = new FakeOutput("o", PoseType.Instance) { ThrowOnStart = true };
+        string? faulted = null;
+        e.Faulted += (id, _) => faulted = id;
+        e.AddOutput(o);
+        e.Start();
+        Thread.Sleep(50);
+        Assert.Equal("o", faulted);
+        Assert.Equal(0, o.SendCount);
+        Assert.Null(e.GetRunStats("o"));
+    }
+
+    [Fact]
+    public void Send_exceptions_are_counted_and_do_not_stop_the_thread()
+    {
+        using var e = new Engine();
+        var o = new FakeOutput("o", PoseType.Instance, 200) { ThrowOnSend = true };
+        e.AddOutput(o);
+        e.Start();
+        Thread.Sleep(200);
+        var st = e.GetRunStats("o");
+        Assert.NotNull(st);
+        Assert.True(st!.Value.SendErrors > 2);
+        Assert.Equal("boom", st.Value.LastError);
+    }
+
+    [Fact]
+    public void Transmitter_ticks_with_the_merged_frames_of_its_outputs()
+    {
+        using var e = new Engine();
+        var src = Fakes.TrackerSource("s");
+        e.AddSource(src);
+        var tx = new FakeTransmitter("tx");
+        e.AddTransmitter(tx);
+        e.AddOutput(new FakeAttachedOutput("o1", TrackerType.Instance), "tx");
+        e.AddOutput(new FakeAttachedOutput("o2", TrackerType.Instance), "tx");
+        e.AddOutput(new FakeAttachedOutput("idle", TrackerType.Instance)); // not attached
+        e.Routes.Apply("o1", "s", [new EntryKey("A"), new EntryKey("B")], ConflictResolution.ReplaceAll);
+        e.Routes.Apply("o2", "s", [new EntryKey("A")], ConflictResolution.ReplaceAll);
+        e.Start();
+        var until = DateTime.UtcNow.AddSeconds(2);
+        while (DateTime.UtcNow < until)
+        {
+            src.Store.Working.SetPose("A", TrackedPose.Identity, Now);
+            src.Store.Working.SetPose("B", TrackedPose.Identity, Now);
+            src.Store.Publish();
+            if (tx.Last.Length == 2 && tx.Last[0].Item2 == 2) break;
+            Thread.Sleep(5);
+        }
+        Assert.Equal([("o1", 2), ("o2", 1)], tx.Last);
+        Assert.True(tx.Started);
+        Assert.NotNull(e.GetRunStats("tx"));
+        Assert.Equal(["o1", "o2"], e.OutputsOf("tx").Select(o => o.Id));
+    }
+
+    [Fact]
+    public void Attachments_are_checked_and_follow_replacements()
+    {
+        using var e = new Engine();
+        var rx = new FakeReceiver("rx");
+        e.AddReceiver(rx);
+        e.AddReceiver(new FakeReceiver("other", "q"));
+        var s = Fakes.PoseSource("s", "p");
+        e.AddSource(s, "rx");
+        Assert.Same(s, Assert.Single(rx.Attached));
+        Assert.Equal("rx", e.ReceiverOf("s"));
+        Assert.Throws<ArgumentException>(() => e.SetReceiver("s", "other")); // protocol mismatch
+        Assert.Throws<ArgumentException>(() => e.AddSource(Fakes.PoseSource("plain"), "rx")); // no protocol
+
+        // replacing the receiver moves the source
+        var rx2 = new FakeReceiver("rx");
+        e.ReplaceReceiver(rx2);
+        Assert.True(rx.Disposed);
+        Assert.Empty(rx.Attached);
+        Assert.Same(s, Assert.Single(rx2.Attached));
+
+        // replacing the source keeps attachment and routes
+        e.AddOutput(new FakeOutput("o", PoseType.Instance));
+        e.Routes.Apply("o", "s", [PoseType.RootKey], ConflictResolution.ReplaceAll);
+        var s2 = Fakes.PoseSource("s", "p");
+        e.ReplaceSource(s2);
+        Assert.Same(s2, Assert.Single(rx2.Attached));
+        Assert.Equal("s", e.Routes.GetSource("o", "Root"));
+
+        // removing the receiver detaches but keeps the source
+        e.RemoveReceiver("rx");
+        Assert.Null(e.ReceiverOf("s"));
+        Assert.NotNull(e.FindSource("s"));
+        Assert.Empty(rx2.Attached);
+    }
+
+    [Fact]
+    public void Removing_a_transmitter_detaches_its_outputs()
+    {
+        using var e = new Engine();
+        e.AddTransmitter(new FakeTransmitter("tx"));
+        e.AddOutput(new FakeAttachedOutput("o", PoseType.Instance), "tx");
+        Assert.Equal("tx", e.TransmitterOf("o"));
+        e.RemoveTransmitter("tx");
+        Assert.Null(e.TransmitterOf("o"));
+        Assert.Throws<ArgumentException>(() => e.SetTransmitter("o", "tx"));
+    }
+
+    [Fact]
+    public void Removing_an_output_while_transmitting_is_safe()
+    {
+        using var e = new Engine();
+        e.AddTransmitter(new FakeTransmitter("tx", rate: 1000));
+        e.Start();
+        for (int i = 0; i < 30; i++)
+        {
+            var o = new FakeAttachedOutput("o" + i, PoseType.Instance);
+            e.AddOutput(o, "tx");
+            Thread.Sleep(2);
+            e.RemoveOutput(o.Id);
+            Assert.True(o.Disposed);
+        }
+    }
+
+    [Fact]
+    public void Removing_a_source_removes_its_routes()
+    {
+        using var e = new Engine();
+        e.AddSource(Fakes.PoseSource("s"));
+        e.AddOutput(new FakeOutput("o", PoseType.Instance));
+        e.Routes.Apply("o", "s", [PoseType.RootKey], ConflictResolution.ReplaceAll);
+        e.RemoveSource("s");
+        Assert.Empty(e.Routes.GetAllRoutes());
+    }
+
+    [Fact]
+    public void Start_order_and_stop()
+    {
+        using var e = new Engine();
+        var rx = new FakeReceiver("rx");
+        var s = Fakes.PoseSource("s", "p");
+        var tx = new FakeTransmitter("tx");
+        e.AddReceiver(rx);
+        e.AddSource(s, "rx");
+        e.AddTransmitter(tx);
+        e.Start();
+        Assert.True(rx.Started && s.Started && tx.Started);
+        e.Stop();
+        Assert.False(rx.Started || s.Started || tx.Started);
+    }
+}
+
+public class ProfileTests
+{
+    private static AdapterRegistry Registry()
+    {
+        var r = new AdapterRegistry();
+        r.Register(new FakeFactory("fake", true, PoseType.Instance));
+        r.Register(new FakeFactory("fake", false, PoseType.Instance));
+        r.Register(new FakeFactory("fake-face", true, FaceType.Instance));
+        r.Register(new FakeFactory("fake-attached", true, PoseType.Instance, "p"));
+        r.Register(new FakeFactory("fake-attached", false, PoseType.Instance, "p"));
+        r.RegisterProtocol(new FakeProtocol());
+        return r;
+    }
+
+    [Fact]
+    public void Registry_rejects_duplicates()
+    {
+        var r = Registry();
+        Assert.Throws<ArgumentException>(() => r.Register(new FakeFactory("FAKE", true, PoseType.Instance)));
+        Assert.Throws<ArgumentException>(() => r.RegisterProtocol(new FakeProtocol("P")));
+        Assert.NotNull(r.FindProtocol("P"));
+    }
+
+    [Fact]
+    public void Round_trip_through_json_and_engine()
+    {
+        var cfg = new ProfileConfig
+        {
+            Receivers = [new("rx1", "p", "P :1000", 1000, true)],
+            Transmitters = [new("tx1", "p", "Out", "10.0.0.2", 2000, 30)],
+            Sources = [new("s1", "fake-attached", "In", default, "rx1"), new("s2", "fake", "Plain", default)],
+            Outputs = [new("o1", "fake-attached", "Out", default, "tx1"), new("o2", "fake", "Sched", default)],
+            Routes = [new("o1", "Root", "s1"), new("o1", "Hips", "s2"), new("o2", "Head", "s1")],
+            EntryTimeoutSeconds = 2,
+        };
+        var json = ProfileSerializer.Serialize(cfg);
+        Assert.Contains("\"transceiver\": \"rx1\"", json);
+        Assert.Contains("\"entry\": \"Root\"", json);
+        using var e = ProfileSerializer.Build(ProfileSerializer.Deserialize(json), Registry(), out var warnings);
+        Assert.Empty(warnings);
+        Assert.Equal("rx1", e.ReceiverOf("s1"));
+        Assert.Equal("tx1", e.TransmitterOf("o1"));
+        Assert.Equal(TimeSpan.FromSeconds(2), e.EntryTimeout);
+        Assert.Equal(PoseType.RootIndex, e.Routes.GetRoutesForOutput("o1").Single(r => r.Entry.Name == "Root").Entry.Index);
+
+        var back = ProfileSerializer.Capture(e);
+        Assert.Equal(cfg.Receivers, back.Receivers);
+        Assert.Equal(cfg.Transmitters, back.Transmitters);
+        Assert.Equal(3, back.Routes.Count);
+        Assert.Equal("rx1", back.Sources.Single(s => s.Id == "s1").Transceiver);
+        Assert.Null(back.Sources.Single(s => s.Id == "s2").Transceiver);
+    }
+
+    [Fact]
+    public void Build_skips_bad_parts_with_warnings()
+    {
+        var cfg = new ProfileConfig
+        {
+            Receivers = [new("rx1", "nope", "?", 1)],
+            Sources = [new("s1", "fake-attached", "In", default, "rx1"), new("f", "fake-face", "Face", default), new("u", "unknown", "U", default)],
+            Outputs = [new("o", "fake", "O", default)],
+            Routes = [new("o", "Root", "s1"), new("o", "NotABone", "s1"), new("o", "JawOpen", "f"), new("o", "Root", "gone")],
+        };
+        using var e = ProfileSerializer.Build(cfg, Registry(), out var warnings);
+        Assert.Equal(6, warnings.Count); // protocol, attachment, unknown kind, unknown entry, type mismatch, dangling
+        Assert.NotNull(e.FindSource("s1"));
+        Assert.Null(e.ReceiverOf("s1"));
+        Assert.Equal("s1", e.Routes.GetSource("o", "Root"));
+    }
+
+    [Fact]
+    public void Missing_lists_deserialize_as_empty()
+    {
+        var c = ProfileSerializer.Deserialize("{}");
+        Assert.Empty(c.Sources);
+        Assert.Empty(c.Receivers);
+        Assert.Equal(1.0, c.EntryTimeoutSeconds);
+    }
 }
 
 public class CoordinateConversionTests
@@ -326,403 +633,3 @@ public class CoordinateConversionTests
     }
 }
 
-public class ChannelGroupingTests
-{
-    private static string J(string p) => string.Join("/", ChannelGrouping.GetGroupPath(new ChannelPath(p)));
-
-    [Theory]
-    [InlineData("Root", "Body")]
-    [InlineData("Body/Hips", "Body")]
-    [InlineData("Body/Head", "Body")]
-    [InlineData("Body/LeftHand", "Body/LeftArm")]
-    [InlineData("Body/RightShoulder", "Body/RightArm")]
-    [InlineData("Body/LeftIndexProximal", "Body/LeftArm/Fingers/Index")]
-    [InlineData("Body/RightThumbDistal", "Body/RightArm/Fingers/Thumb")]
-    [InlineData("Body/RightLittleIntermediate", "Body/RightArm/Fingers/Little")]
-    [InlineData("Body/LeftUpperLeg", "Body/LeftLeg")]
-    [InlineData("Body/RightToes", "Body/RightLeg")]
-    [InlineData("Device/LHR-1", "Devices")]
-    [InlineData("Param/X", "Params")]
-    [InlineData("Face/EyeBlinkLeft", "Face/Eyes")]
-    [InlineData("Face/BrowDownLeft", "Face/Brows")]
-    [InlineData("Face/MouthSmileLeft", "Face/Mouth")]
-    [InlineData("Face/JawOpen", "Face/Mouth")]
-    [InlineData("Face/CheekPuff", "Face/Mouth")]
-    [InlineData("Face/TongueOut", "Face/Mouth")]
-    [InlineData("Face/A", "Face/Other")]
-    public void GroupPaths(string path, string expected) => Assert.Equal(expected, J(path));
-
-    [Fact]
-    public void HumanBones_All_HasUniqueBones_AndAllGroup()
-    {
-        Assert.Equal(55, HumanBones.All.Count);
-        Assert.Equal(HumanBones.All.Count, HumanBones.All.Distinct().Count());
-        Assert.Contains("LeftIndexIntermediate", HumanBones.All);
-        Assert.Contains("UpperChest", HumanBones.All);
-        foreach (var b in HumanBones.All) Assert.StartsWith("Body", J("Body/" + b));
-    }
-}
-
-public class EngineTests
-{
-    private static ChannelDescriptor D(string p, ChannelType t) => new(new ChannelPath(p), t);
-
-    private static (Engine e, FakeSource s, FakeOutput o) Setup(params ChannelType[] accepted)
-    {
-        var e = new Engine();
-        var s = new FakeSource("s");
-        var o = new FakeOutput("o", 100, accepted);
-        e.AddSource(s); e.AddOutput(o);
-        return (e, s, o);
-    }
-
-    [Fact]
-    public void BuildFrame_ResolvesRoutedChannelsOnly()
-    {
-        var (e, s, _) = Setup();
-        s.Store.WriteScalar(D("Face/JawOpen", ChannelType.Scalar), 0.7f);
-        s.Store.WriteScalar(D("Face/Other", ChannelType.Scalar), 0.1f);
-        s.Store.WriteBone(D("Body/Hips", ChannelType.BoneLocal), BoneLocal.Identity);
-        s.Store.WritePose(D("Root", ChannelType.TrackedPose), TrackedPose.Identity);
-        e.Routes.Apply("o", "s", [new("Face/JawOpen"), new("Body/Hips"), new("Root"), new("Body/Missing")], ConflictResolution.ReplaceAll);
-
-        var f = e.BuildFrame("o", Stopwatch.GetTimestamp());
-        Assert.Single(f.Scalars);
-        Assert.Equal(0.7f, f.Scalars[0].Value);
-        Assert.Single(f.Bones);
-        Assert.Single(f.Poses);
-    }
-
-    [Fact]
-    public void BuildFrame_UsesRoutedSource()
-    {
-        var e = new Engine();
-        var a = new FakeSource("a"); var b = new FakeSource("b");
-        e.AddSource(a); e.AddSource(b); e.AddOutput(new FakeOutput("o"));
-        a.Store.WriteScalar(D("Face/X", ChannelType.Scalar), 1f);
-        b.Store.WriteScalar(D("Face/X", ChannelType.Scalar), 2f);
-        e.Routes.Apply("o", "b", [new("Face/X")], ConflictResolution.ReplaceAll);
-        var f = e.BuildFrame("o", Stopwatch.GetTimestamp());
-        Assert.Equal(2f, Assert.Single(f.Scalars).Value);
-    }
-
-    [Fact]
-    public void BuildFrame_SkipsTimedOutChannels()
-    {
-        var (e, s, _) = Setup();
-        e.ChannelTimeout = TimeSpan.FromSeconds(1);
-        s.Store.WriteScalar(D("Face/X", ChannelType.Scalar), 1f);
-        e.Routes.Apply("o", "s", [new("Face/X")], ConflictResolution.ReplaceAll);
-        long now = Stopwatch.GetTimestamp();
-        Assert.Single(e.BuildFrame("o", now + Stopwatch.Frequency / 2).Scalars);
-        Assert.Empty(e.BuildFrame("o", now + Stopwatch.Frequency * 2).Scalars);
-    }
-
-    [Fact]
-    public void BuildFrame_SkipsTypesOutputDoesNotAccept()
-    {
-        var (e, s, _) = Setup(ChannelType.Scalar);
-        s.Store.WriteScalar(D("Face/X", ChannelType.Scalar), 1f);
-        s.Store.WriteBone(D("Body/Hips", ChannelType.BoneLocal), BoneLocal.Identity);
-        s.Store.WritePose(D("Root", ChannelType.TrackedPose), TrackedPose.Identity);
-        e.Routes.Apply("o", "s", [new("Face/X"), new("Body/Hips"), new("Root")], ConflictResolution.ReplaceAll);
-        var f = e.BuildFrame("o", Stopwatch.GetTimestamp());
-        Assert.Single(f.Scalars);
-        Assert.Empty(f.Bones);
-        Assert.Empty(f.Poses);
-    }
-
-    [Fact]
-    public void BuildFrame_UnknownOutput_IsEmpty()
-        => Assert.Equal(0, new Engine().BuildFrame("nope", 0).Count);
-
-    [Fact]
-    public void RemoveSource_RemovesRoutes()
-    {
-        var (e, _, _) = Setup();
-        e.Routes.Apply("o", "s", [new("Root")], ConflictResolution.ReplaceAll);
-        e.RemoveSource("s");
-        Assert.Empty(e.Routes.GetRoutesForOutput("o"));
-        Assert.Empty(e.Sources);
-    }
-
-    [Fact]
-    public void DuplicateIds_Rejected()
-    {
-        var (e, _, _) = Setup();
-        Assert.Throws<ArgumentException>(() => e.AddSource(new FakeSource("s")));
-        Assert.Throws<ArgumentException>(() => e.AddOutput(new FakeOutput("o")));
-    }
-
-    [Fact]
-    public void StartStop_SendsAtRoughlyConfiguredRate()
-    {
-        var (e, s, o) = Setup();
-        s.Store.WriteScalar(D("Face/X", ChannelType.Scalar), 1f);
-        e.Routes.Apply("o", "s", [new("Face/X")], ConflictResolution.ReplaceAll);
-        e.Start();
-        Assert.True(s.Started);
-        Assert.True(o.Started);
-        Thread.Sleep(300);
-        e.Stop();
-        int n = o.SendCount;
-        Assert.InRange(n, 15, 45); // nominal ~30
-        Assert.False(o.Started);
-        Assert.NotNull(o.Last);
-        Thread.Sleep(100);
-        Assert.Equal(n, o.SendCount); // really stopped
-        e.Dispose();
-    }
-
-    [Fact]
-    public void SendExceptions_AreReported_AndThreadSurvives()
-    {
-        var (e, _, o) = Setup();
-        o.ThrowOnSend = true;
-        int faults = 0;
-        e.OutputFaulted += (_, _) => Interlocked.Increment(ref faults);
-        e.Start();
-        Thread.Sleep(200);
-        o.ThrowOnSend = false;
-        int before = o.SendCount;
-        Thread.Sleep(150);
-        e.Stop();
-        Assert.True(faults > 3);
-        Assert.True(e.GetRunStats("o") is null); // runners cleared after Stop
-        Assert.True(o.SendCount > before + 3);
-        e.Dispose();
-    }
-
-    [Fact]
-    public void AddAndRemoveOutput_WhileRunning()
-    {
-        var (e, _, o1) = Setup();
-        e.Start();
-        var o2 = new FakeOutput("o2", 100);
-        e.AddOutput(o2);
-        Thread.Sleep(200);
-        Assert.True(o2.Started);
-        Assert.True(o2.SendCount > 5);
-        Assert.NotNull(e.GetRunStats("o2"));
-        e.RemoveOutput("o2");
-        int n = o2.SendCount;
-        Thread.Sleep(100);
-        Assert.Equal(n, o2.SendCount);
-        Assert.False(o2.Started);
-        Assert.True(o1.SendCount > 5);
-        e.Dispose();
-    }
-
-    [Fact]
-    public void AddSource_WhileRunning_StartsIt()
-    {
-        var e = new Engine();
-        e.Start();
-        var s = new FakeSource("late");
-        e.AddSource(s);
-        Assert.True(s.Started);
-        e.Dispose();
-    }
-
-    [Fact]
-    public void HighResolutionTimer_WaitsUntilTarget()
-    {
-        using var t = new HighResolutionTimer();
-        long target = Stopwatch.GetTimestamp() + Stopwatch.Frequency / 50; // 20 ms
-        t.WaitUntil(target);
-        long late = Stopwatch.GetTimestamp() - target;
-        Assert.True(late >= 0);
-        Assert.True(late < Stopwatch.Frequency / 20); // < 50 ms late
-    }
-
-    [Fact]
-    public void HighResolutionTimer_Cancellation_ReturnsPromptly()
-    {
-        // Measured from the moment the token is actually cancelled: the CancellationTokenSource timer runs on the thread pool
-        // and can fire late on a busy CI runner, which says nothing about how quickly WaitUntil notices the cancellation.
-        using var t = new HighResolutionTimer();
-        using var cts = new CancellationTokenSource(30);
-        long cancelledAt = 0;
-        using var reg = cts.Token.Register(() => Interlocked.Exchange(ref cancelledAt, Stopwatch.GetTimestamp()));
-        var sw = Stopwatch.StartNew();
-        t.WaitUntil(Stopwatch.GetTimestamp() + Stopwatch.Frequency * 10, cts.Token);
-        long returnedAt = Stopwatch.GetTimestamp();
-        Assert.True(sw.Elapsed < TimeSpan.FromSeconds(5), "WaitUntil ignored the cancellation");
-        Assert.True(cts.IsCancellationRequested, "WaitUntil returned before the token was cancelled");
-        // the callback runs right after the token flips, possibly just after WaitUntil already returned
-        Assert.True(SpinWait.SpinUntil(() => Interlocked.Read(ref cancelledAt) != 0, TimeSpan.FromSeconds(5)));
-        long cancelled = Interlocked.Read(ref cancelledAt);
-        Assert.True(Stopwatch.GetElapsedTime(cancelled, returnedAt) < TimeSpan.FromMilliseconds(500)); // checks at least every 50 ms
-    }
-}
-
-public class ProfileTests
-{
-    private static AdapterRegistry Registry()
-    {
-        var r = new AdapterRegistry();
-        r.Register(new FakeFactory(true));
-        r.Register(new FakeFactory(false));
-        return r;
-    }
-
-    [Fact]
-    public void Registry_FindsBySide_AndRejectsDuplicates()
-    {
-        var r = Registry();
-        Assert.True(r.Find("fake", true)!.IsSource);
-        Assert.False(r.Find("FAKE", false)!.IsSource);
-        Assert.Null(r.Find("other", true));
-        Assert.Throws<ArgumentException>(() => r.Register(new FakeFactory(true)));
-    }
-
-    [Fact]
-    public void Serialize_Deserialize_RoundTrip()
-    {
-        var settings = System.Text.Json.JsonDocument.Parse("{\"port\":39540}").RootElement.Clone();
-        var cfg = new ProfileConfig(
-            [new("s1", "vmc", "Gloves", settings)],
-            [new("o1", "vmc", "Warudo", settings)],
-            [new("o1", "Body/Hips", "s1")], 2.5);
-        string json = ProfileSerializer.Serialize(cfg);
-        Assert.Contains("\"channelTimeoutSeconds\": 2.5", json);
-        Assert.Contains("\"outputId\"", json);
-        var back = ProfileSerializer.Deserialize(json);
-        Assert.Equal(2.5, back.ChannelTimeoutSeconds);
-        Assert.Equal("s1", back.Sources[0].Id);
-        Assert.Equal(39540, back.Sources[0].Settings.GetProperty("port").GetInt32());
-        Assert.Equal(new RouteConfig("o1", "Body/Hips", "s1"), back.Routes[0]);
-    }
-
-    [Fact]
-    public void Serialize_UndefinedSettings_BecomesEmptyObject()
-    {
-        var cfg = new ProfileConfig([new("s", "fake", "S", default)], [], []);
-        var back = ProfileSerializer.Deserialize(ProfileSerializer.Serialize(cfg));
-        Assert.Equal(System.Text.Json.JsonValueKind.Object, back.Sources[0].Settings.ValueKind);
-    }
-
-    [Fact]
-    public void Build_CreatesEndpointsAndRoutes_AndCaptureRoundTrips()
-    {
-        var cfg = new ProfileConfig(
-            [new("s", "fake", "S", default)], [new("o", "fake", "O", default)],
-            [new("o", "Root", "s"), new("o", "Body/Hips", "s")], 3);
-        using var e = ProfileSerializer.Build(cfg, Registry(), out var warnings);
-        Assert.Empty(warnings);
-        Assert.Single(e.Sources);
-        Assert.Single(e.Outputs);
-        Assert.Equal(TimeSpan.FromSeconds(3), e.ChannelTimeout);
-        Assert.Equal("s", e.Routes.GetSource("o", new("Root")));
-
-        var cap = ProfileSerializer.Capture(e);
-        Assert.Equal(3, cap.ChannelTimeoutSeconds);
-        Assert.Equal(2, cap.Routes.Count);
-        Assert.Equal(1, cap.Sources[0].Settings.GetProperty("port").GetInt32());
-        Assert.Equal("x", cap.Outputs[0].Settings.GetProperty("host").GetString());
-        Assert.Equal("fake", cap.Sources[0].Kind);
-    }
-
-    [Fact]
-    public void Build_UnknownKindsAndDanglingRoutes_ProduceWarnings()
-    {
-        var cfg = new ProfileConfig(
-            [new("s", "fake", "S", default), new("x", "mystery", "X", default)],
-            [new("o", "fake", "O", default)],
-            [new("o", "Root", "x"), new("o", "Body/Hips", "s")]);
-        using var e = ProfileSerializer.Build(cfg, Registry(), out var warnings);
-        Assert.Equal(2, warnings.Count);
-        Assert.Contains(warnings, w => w.Contains("mystery"));
-        Assert.Single(e.Sources);
-        Assert.Single(e.Routes.GetRoutesForOutput("o"));
-    }
-}
-
-public class ReviewFixTests
-{
-    [Fact]
-    public void ChannelsChanged_throwing_handler_is_swallowed_and_others_still_run()
-    {
-        var s = new ChannelStore();
-        int ok = 0;
-        s.ChannelsChanged += () => throw new InvalidOperationException("bad handler");
-        s.ChannelsChanged += () => ok++;
-        s.Declare(new ChannelDescriptor(new("Device/A"), ChannelType.TrackedPose));
-        s.Clear();
-        Assert.Equal(2, ok);
-        Assert.Equal(2, s.HandlerErrorCount);
-    }
-
-    [Fact]
-    public void TryPatchPoseVelocity_keeps_timestamp()
-    {
-        var s = new ChannelStore();
-        var d = new ChannelDescriptor(new("Device/A"), ChannelType.TrackedPose);
-        Assert.False(s.TryPatchPoseVelocity(d.Path, Vector3.One, Vector3.One, 0, 100));
-        s.WritePose(d, TrackedPose.Identity);
-        s.TryReadPose(d.Path, out _, out var ts0);
-        Assert.True(s.TryPatchPoseVelocity(d.Path, Vector3.One, Vector3.UnitX, ts0 + 10, 100));
-        Assert.False(s.TryPatchPoseVelocity(d.Path, Vector3.One, Vector3.UnitX, ts0 + 1000, 100)); // too old
-        s.TryReadPose(d.Path, out var p, out var ts1);
-        Assert.Equal(ts0, ts1);
-        Assert.Equal(Vector3.One, p.Velocity);
-    }
-
-    [Fact]
-    public void BuildFrame_reuse_clears_and_refills()
-    {
-        using var e = new Engine();
-        var src = new FakeSource("s");
-        var o = new FakeOutput("o");
-        e.AddSource(src); e.AddOutput(o);
-        var d = new ChannelDescriptor(new("Device/A"), ChannelType.TrackedPose);
-        src.Store.WritePose(d, TrackedPose.Identity);
-        e.Routes.Apply("o", "s", [d.Path], ConflictResolution.ReplaceAll);
-        var frame = new OutputFrame();
-        long now = Stopwatch.GetTimestamp();
-        Assert.Same(frame, e.BuildFrame("o", now, frame));
-        Assert.Single(frame.Poses);
-        e.BuildFrame("o", now, frame);
-        Assert.Single(frame.Poses);
-        e.BuildFrame("o", now + Stopwatch.Frequency * 10, frame); // stale -> empty
-        Assert.Empty(frame.Poses);
-    }
-
-    [Fact]
-    public void Profile_timeout_is_clamped()
-    {
-        var cfg = new ProfileConfig([], [], [], 0);
-        using var e1 = ProfileSerializer.Build(cfg, new AdapterRegistry());
-        Assert.Equal(0.05, e1.ChannelTimeout.TotalSeconds, 6);
-        using var e2 = ProfileSerializer.Build(cfg with { ChannelTimeoutSeconds = 1e9 }, new AdapterRegistry());
-        Assert.Equal(3600, e2.ChannelTimeout.TotalSeconds, 6);
-    }
-
-    [Fact]
-    public void Engine_start_stop_concurrent_does_not_throw_or_leak_runners()
-    {
-        using var e = new Engine();
-        var o = new FakeOutput("o", 200);
-        e.AddOutput(o);
-        var tasks = Enumerable.Range(0, 4).Select(i => Task.Run(() =>
-        {
-            for (int k = 0; k < 20; k++) { e.Start(); e.Stop(); }
-        })).ToArray();
-        Task.WaitAll(tasks);
-        e.Stop();
-        Assert.False(e.IsRunning);
-        Assert.Null(e.GetRunStats("o"));
-    }
-
-    [Fact]
-    public void HighResolutionTimer_subms_wait_is_accurate_and_does_not_hang()
-    {
-        using var t = new HighResolutionTimer();
-        for (int i = 0; i < 20; i++)
-        {
-            long target = Stopwatch.GetTimestamp() + Stopwatch.Frequency / 2000; // +0.5 ms
-            t.WaitUntil(target);
-            Assert.True(Stopwatch.GetTimestamp() >= target);
-        }
-    }
-}

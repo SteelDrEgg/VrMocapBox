@@ -196,6 +196,20 @@ public readonly struct OscArg
     public static implicit operator OscArg(bool v) => Bool(v);
     public static implicit operator OscArg(byte[] v) => Blob(v);
 
+    /// <summary>The boxed CLR value (same mapping as <see cref="OscMessage.Arguments"/>; Nil = <see cref="OscNil.Value"/>).</summary>
+    public object ToObject() => Tag switch
+    {
+        'i' => (int)Bits,
+        'f' => BitConverter.Int32BitsToSingle((int)Bits),
+        's' => (string)Ref!,
+        'b' => (byte[])Ref!,
+        'h' => Bits,
+        'd' => BitConverter.Int64BitsToDouble(Bits),
+        'T' => true,
+        'F' => false,
+        _ => OscNil.Value,
+    };
+
     internal static OscArg FromObject(object o) => o switch
     {
         int i => Int(i),
