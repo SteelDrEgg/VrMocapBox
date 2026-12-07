@@ -28,6 +28,7 @@ public sealed record EndpointChoice(string Value, string LabelKey);
 /// <see cref="IsPort"/> marks an <see cref="EndpointFieldKind.Int"/> field that holds a UDP port (validated to 1-65535).
 /// <see cref="LabelKey"/>, <see cref="SectionKey"/> and <see cref="HintKey"/> are locale keys (resolve with <c>Loc.T</c> on every read).
 /// A null <see cref="SectionKey"/> means the basic section (<c>core.section.basic</c>); a null <see cref="HintKey"/> means no hint text.
+/// <see cref="AllowEmpty"/> lets a <see cref="EndpointFieldKind.Text"/> field be left empty (it must be non-empty otherwise).
 /// </summary>
 public sealed record EndpointField(
     string Key,
@@ -37,7 +38,8 @@ public sealed record EndpointField(
     IReadOnlyList<EndpointChoice>? Choices = null,
     bool IsPort = false,
     string? SectionKey = null,
-    string? HintKey = null);
+    string? HintKey = null,
+    bool AllowEmpty = false);
 
 /// <summary>
 /// Optional capability of an <see cref="IAdapterFactory"/> whose sources do their own I/O (no <see cref="IAdapterFactory.ProtocolId"/>)

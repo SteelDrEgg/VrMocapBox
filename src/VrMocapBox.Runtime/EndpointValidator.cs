@@ -26,7 +26,7 @@ public static class EndpointValidator
                         return L.F("runtime.validator.rate_range", Loc.T(f.LabelKey));
                     break;
                 case EndpointFieldKind.Text:
-                    if (text.Length == 0) return L.F("runtime.validator.field_empty", Loc.T(f.LabelKey));
+                    if (text.Length == 0 && !f.AllowEmpty) return L.F("runtime.validator.field_empty", Loc.T(f.LabelKey));
                     break;
                 case EndpointFieldKind.IntChoice:
                     if (!int.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out _)) return L.F("runtime.validator.must_be_int", Loc.T(f.LabelKey));

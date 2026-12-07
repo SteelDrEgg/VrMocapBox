@@ -1,0 +1,21 @@
+{
+  "_language": "English",
+  "ifm.kind": "iFacialMocap",
+  "ifm.short": "iFacialMocap",
+  "ifm.default_name.in": "iFacialMocap input",
+  "ifm.default_name.out": "iFacialMocap output",
+  "ifm.field.phone_address": "Phone IP address",
+  "ifm.hint.phone_address": "Shown at the top of the iFacialMocap app. VMB sends it the start message; leave empty to only listen.",
+  "ifm.field.listen_port": "Listen port",
+  "ifm.field.target_address": "Receiver IP address",
+  "ifm.hint.target_address": "The computer running the receiving app (VSeeFace, Warudo, ...); 127.0.0.1 for this computer. In the receiving app, set the iPhone address to this computer.",
+  "ifm.field.target_port": "Receiver port",
+  "ifm.field.rate_hz": "Send rate (Hz)",
+  "ifm.status.starting": "Starting...",
+  "ifm.status.bind_failed": "Cannot listen on UDP port {0}: {1}",
+  "ifm.status.listening": "Listening on port {0}, waiting for data...",
+  "ifm.status.bad_address": "Cannot resolve the address \"{0}\"",
+  "ifm.status.waiting": "Waiting for data from the phone ({0})...",
+  "ifm.status.receiving": "Receiving",
+  "ifm.status.sending_to": "Sending to {0}"
+}

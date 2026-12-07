@@ -19,6 +19,7 @@ public sealed class EndpointUiRegistry
 
     private static readonly Color VmcColor = Color.Parse("#2E9E6B");
     private static readonly Color VmbColor = Color.Parse("#1E88A8");
+    private static readonly Color IfmColor = Color.Parse("#8E5BC9");
 
     /// <summary>The built-in modules. A new adapter with special UI adds one line here.</summary>
     public static EndpointUiRegistry CreateDefault()
@@ -31,6 +32,8 @@ public sealed class EndpointUiRegistry
         foreach (var kind in new[] { "vmb-tracker", "vmb-pose" })
             foreach (bool isSource in new[] { true, false })
                 r.Register(new DefaultEndpointUi(kind, isSource, VmbColor));
+        foreach (bool isSource in new[] { true, false })
+            r.Register(new DefaultEndpointUi("ifacialmocap", isSource, IfmColor));
         r.Register(new VmtUiModule());
         r.Register(new SteamVrUiModule());
         return r;

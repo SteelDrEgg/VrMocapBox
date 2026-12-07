@@ -316,10 +316,15 @@ public class RuntimeTests
     }
 
     [Fact]
-    public void BuiltInAdaptersDoNotClaimPortsTheReceiversDo()
+    public void OnlySelfTransportNetworkSourcesClaimPorts()
     {
+        // Multi-type protocols (VMC, VMB) leave ports to the receivers; only the iFacialMocap input listens itself.
         var reg = RuntimeAdapters.CreateRegistry();
-        Assert.All(reg.Factories, f => Assert.False(f is IUdpPortClaim, f.Kind));
+        foreach (var f in reg.Factories)
+        {
+            bool claims = f is IUdpPortClaim c && c.ListenPort(default) is not null;
+            Assert.Equal(f.Kind == "ifacialmocap" && f.IsSource, claims);
+        }
     }
 
     // ---- validation ----
@@ -366,7 +371,18 @@ public class RuntimeTests
     {
         var reg = RuntimeAdapters.CreateRegistry();
         Assert.DoesNotContain(reg.Find("vmt", false)!.Fields, f => f.IsPort);
-        Assert.All(reg.Factories, f => Assert.DoesNotContain(f.Fields, x => x.IsPort));
+        Assert.All(reg.Factories.Where(f => f.ProtocolId is not null), f => Assert.DoesNotContain(f.Fields, x => x.IsPort));
+        Assert.Contains(reg.Find("ifacialmocap", true)!.Fields, f => f.IsPort);
+    }
+
+    [Fact]
+    public void TextFieldsMayAllowEmpty()
+    {
+        IReadOnlyList<EndpointField> fields = [new("a", "x", EndpointFieldKind.Text, ""), new("b", "x", EndpointFieldKind.Text, "", AllowEmpty: true)];
+        var v = new Dictionary<string, string> { ["a"] = "set", ["b"] = "" };
+        Assert.Null(EndpointValidator.ValidateFields(fields, "n", v));
+        v["a"] = " ";
+        Assert.NotNull(EndpointValidator.ValidateFields(fields, "n", v));
     }
 
     [Fact]
