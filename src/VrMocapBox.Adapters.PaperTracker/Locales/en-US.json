@@ -1,0 +1,13 @@
+{
+  "_language": "English",
+  "pt.kind": "PaperTracker",
+  "pt.short": "PaperTracker",
+  "pt.default_name": "PaperTracker input",
+  "pt.field.listen_port": "Listen port",
+  "pt.hint.listen_port": "In PaperTracker, Output extension: set Host to this computer and Port to this value, and for both face and eye select the parameter JSON vmb_papertracker.json from the VMB folder (PaperTracker's raw parameters; VRCFT v2 parameters are not supported).",
+  "pt.status.starting": "Starting...",
+  "pt.status.bind_failed": "Cannot listen on UDP port {0}: {1}",
+  "pt.status.listening": "Listening on port {0}, waiting for data...",
+  "pt.status.receiving": "Receiving {0} parameters",
+  "pt.status.unknown": "; {0} not recognized: {1}"
+}

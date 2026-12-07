@@ -1,4 +1,5 @@
 using VrMocapBox.Adapters.IFacialMocap;
+using VrMocapBox.Adapters.PaperTracker;
 using VrMocapBox.Adapters.SteamVR;
 using VrMocapBox.Adapters.Vmb;
 using VrMocapBox.Adapters.Vmc;
@@ -20,6 +21,7 @@ public static class RuntimeAdapters
         SteamVrAdapters.Register(registry);
         VmtAdapters.Register(registry, driverProvider);
         IfmAdapters.Register(registry);
+        PtAdapters.Register(registry);
         return registry;
     }
 }

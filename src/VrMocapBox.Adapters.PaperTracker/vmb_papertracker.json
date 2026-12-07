@@ -1,0 +1,568 @@
+{
+  "id": "avtr_00000000-0000-0000-0000-00000000f00d",
+  "name": "VrMocapBox PaperTracker raw",
+  "hash": 0,
+  "parameters": [
+    {
+      "name": "PT/cheekPuffLeft",
+      "input": {
+        "address": "/avatar/parameters/PT/cheekPuffLeft",
+        "type": "Float"
+      },
+      "output": {
+        "address": "/avatar/parameters/PT/cheekPuffLeft",
+        "type": "Float"
+      }
+    },
+    {
+      "name": "PT/cheekPuffRight",
+      "input": {
+        "address": "/avatar/parameters/PT/cheekPuffRight",
+        "type": "Float"
+      },
+      "output": {
+        "address": "/avatar/parameters/PT/cheekPuffRight",
+        "type": "Float"
+      }
+    },
+    {
+      "name": "PT/cheekSuckLeft",
+      "input": {
+        "address": "/avatar/parameters/PT/cheekSuckLeft",
+        "type": "Float"
+      },
+      "output": {
+        "address": "/avatar/parameters/PT/cheekSuckLeft",
+        "type": "Float"
+      }
+    },
+    {
+      "name": "PT/cheekSuckRight",
+      "input": {
+        "address": "/avatar/parameters/PT/cheekSuckRight",
+        "type": "Float"
+      },
+      "output": {
+        "address": "/avatar/parameters/PT/cheekSuckRight",
+        "type": "Float"
+      }
+    },
+    {
+      "name": "PT/jawOpen",
+      "input": {
+        "address": "/avatar/parameters/PT/jawOpen",
+        "type": "Float"
+      },
+      "output": {
+        "address": "/avatar/parameters/PT/jawOpen",
+        "type": "Float"
+      }
+    },
+    {
+      "name": "PT/jawForward",
+      "input": {
+        "address": "/avatar/parameters/PT/jawForward",
+        "type": "Float"
+      },
+      "output": {
+        "address": "/avatar/parameters/PT/jawForward",
+        "type": "Float"
+      }
+    },
+    {
+      "name": "PT/jawLeft",
+      "input": {
+        "address": "/avatar/parameters/PT/jawLeft",
+        "type": "Float"
+      },
+      "output": {
+        "address": "/avatar/parameters/PT/jawLeft",
+        "type": "Float"
+      }
+    },
+    {
+      "name": "PT/jawRight",
+      "input": {
+        "address": "/avatar/parameters/PT/jawRight",
+        "type": "Float"
+      },
+      "output": {
+        "address": "/avatar/parameters/PT/jawRight",
+        "type": "Float"
+      }
+    },
+    {
+      "name": "PT/noseSneerLeft",
+      "input": {
+        "address": "/avatar/parameters/PT/noseSneerLeft",
+        "type": "Float"
+      },
+      "output": {
+        "address": "/avatar/parameters/PT/noseSneerLeft",
+        "type": "Float"
+      }
+    },
+    {
+      "name": "PT/noseSneerRight",
+      "input": {
+        "address": "/avatar/parameters/PT/noseSneerRight",
+        "type": "Float"
+      },
+      "output": {
+        "address": "/avatar/parameters/PT/noseSneerRight",
+        "type": "Float"
+      }
+    },
+    {
+      "name": "PT/mouthFunnel",
+      "input": {
+        "address": "/avatar/parameters/PT/mouthFunnel",
+        "type": "Float"
+      },
+      "output": {
+        "address": "/avatar/parameters/PT/mouthFunnel",
+        "type": "Float"
+      }
+    },
+    {
+      "name": "PT/mouthPucker",
+      "input": {
+        "address": "/avatar/parameters/PT/mouthPucker",
+        "type": "Float"
+      },
+      "output": {
+        "address": "/avatar/parameters/PT/mouthPucker",
+        "type": "Float"
+      }
+    },
+    {
+      "name": "PT/mouthLeft",
+      "input": {
+        "address": "/avatar/parameters/PT/mouthLeft",
+        "type": "Float"
+      },
+      "output": {
+        "address": "/avatar/parameters/PT/mouthLeft",
+        "type": "Float"
+      }
+    },
+    {
+      "name": "PT/mouthRight",
+      "input": {
+        "address": "/avatar/parameters/PT/mouthRight",
+        "type": "Float"
+      },
+      "output": {
+        "address": "/avatar/parameters/PT/mouthRight",
+        "type": "Float"
+      }
+    },
+    {
+      "name": "PT/mouthClose",
+      "input": {
+        "address": "/avatar/parameters/PT/mouthClose",
+        "type": "Float"
+      },
+      "output": {
+        "address": "/avatar/parameters/PT/mouthClose",
+        "type": "Float"
+      }
+    },
+    {
+      "name": "PT/mouthRollUpper",
+      "input": {
+        "address": "/avatar/parameters/PT/mouthRollUpper",
+        "type": "Float"
+      },
+      "output": {
+        "address": "/avatar/parameters/PT/mouthRollUpper",
+        "type": "Float"
+      }
+    },
+    {
+      "name": "PT/mouthRollLower",
+      "input": {
+        "address": "/avatar/parameters/PT/mouthRollLower",
+        "type": "Float"
+      },
+      "output": {
+        "address": "/avatar/parameters/PT/mouthRollLower",
+        "type": "Float"
+      }
+    },
+    {
+      "name": "PT/mouthShrugUpper",
+      "input": {
+        "address": "/avatar/parameters/PT/mouthShrugUpper",
+        "type": "Float"
+      },
+      "output": {
+        "address": "/avatar/parameters/PT/mouthShrugUpper",
+        "type": "Float"
+      }
+    },
+    {
+      "name": "PT/mouthShrugLower",
+      "input": {
+        "address": "/avatar/parameters/PT/mouthShrugLower",
+        "type": "Float"
+      },
+      "output": {
+        "address": "/avatar/parameters/PT/mouthShrugLower",
+        "type": "Float"
+      }
+    },
+    {
+      "name": "PT/mouthSmileLeft",
+      "input": {
+        "address": "/avatar/parameters/PT/mouthSmileLeft",
+        "type": "Float"
+      },
+      "output": {
+        "address": "/avatar/parameters/PT/mouthSmileLeft",
+        "type": "Float"
+      }
+    },
+    {
+      "name": "PT/mouthSmileRight",
+      "input": {
+        "address": "/avatar/parameters/PT/mouthSmileRight",
+        "type": "Float"
+      },
+      "output": {
+        "address": "/avatar/parameters/PT/mouthSmileRight",
+        "type": "Float"
+      }
+    },
+    {
+      "name": "PT/mouthFrownLeft",
+      "input": {
+        "address": "/avatar/parameters/PT/mouthFrownLeft",
+        "type": "Float"
+      },
+      "output": {
+        "address": "/avatar/parameters/PT/mouthFrownLeft",
+        "type": "Float"
+      }
+    },
+    {
+      "name": "PT/mouthFrownRight",
+      "input": {
+        "address": "/avatar/parameters/PT/mouthFrownRight",
+        "type": "Float"
+      },
+      "output": {
+        "address": "/avatar/parameters/PT/mouthFrownRight",
+        "type": "Float"
+      }
+    },
+    {
+      "name": "PT/mouthUpperUpLeft",
+      "input": {
+        "address": "/avatar/parameters/PT/mouthUpperUpLeft",
+        "type": "Float"
+      },
+      "output": {
+        "address": "/avatar/parameters/PT/mouthUpperUpLeft",
+        "type": "Float"
+      }
+    },
+    {
+      "name": "PT/mouthUpperUpRight",
+      "input": {
+        "address": "/avatar/parameters/PT/mouthUpperUpRight",
+        "type": "Float"
+      },
+      "output": {
+        "address": "/avatar/parameters/PT/mouthUpperUpRight",
+        "type": "Float"
+      }
+    },
+    {
+      "name": "PT/mouthLowerDownLeft",
+      "input": {
+        "address": "/avatar/parameters/PT/mouthLowerDownLeft",
+        "type": "Float"
+      },
+      "output": {
+        "address": "/avatar/parameters/PT/mouthLowerDownLeft",
+        "type": "Float"
+      }
+    },
+    {
+      "name": "PT/mouthLowerDownRight",
+      "input": {
+        "address": "/avatar/parameters/PT/mouthLowerDownRight",
+        "type": "Float"
+      },
+      "output": {
+        "address": "/avatar/parameters/PT/mouthLowerDownRight",
+        "type": "Float"
+      }
+    },
+    {
+      "name": "PT/mouthPressLeft",
+      "input": {
+        "address": "/avatar/parameters/PT/mouthPressLeft",
+        "type": "Float"
+      },
+      "output": {
+        "address": "/avatar/parameters/PT/mouthPressLeft",
+        "type": "Float"
+      }
+    },
+    {
+      "name": "PT/mouthPressRight",
+      "input": {
+        "address": "/avatar/parameters/PT/mouthPressRight",
+        "type": "Float"
+      },
+      "output": {
+        "address": "/avatar/parameters/PT/mouthPressRight",
+        "type": "Float"
+      }
+    },
+    {
+      "name": "PT/tongueOut",
+      "input": {
+        "address": "/avatar/parameters/PT/tongueOut",
+        "type": "Float"
+      },
+      "output": {
+        "address": "/avatar/parameters/PT/tongueOut",
+        "type": "Float"
+      }
+    },
+    {
+      "name": "PT/tongueUp",
+      "input": {
+        "address": "/avatar/parameters/PT/tongueUp",
+        "type": "Float"
+      },
+      "output": {
+        "address": "/avatar/parameters/PT/tongueUp",
+        "type": "Float"
+      }
+    },
+    {
+      "name": "PT/tongueDown",
+      "input": {
+        "address": "/avatar/parameters/PT/tongueDown",
+        "type": "Float"
+      },
+      "output": {
+        "address": "/avatar/parameters/PT/tongueDown",
+        "type": "Float"
+      }
+    },
+    {
+      "name": "PT/tongueLeft",
+      "input": {
+        "address": "/avatar/parameters/PT/tongueLeft",
+        "type": "Float"
+      },
+      "output": {
+        "address": "/avatar/parameters/PT/tongueLeft",
+        "type": "Float"
+      }
+    },
+    {
+      "name": "PT/tongueRight",
+      "input": {
+        "address": "/avatar/parameters/PT/tongueRight",
+        "type": "Float"
+      },
+      "output": {
+        "address": "/avatar/parameters/PT/tongueRight",
+        "type": "Float"
+      }
+    },
+    {
+      "name": "PT/tongueRoll",
+      "input": {
+        "address": "/avatar/parameters/PT/tongueRoll",
+        "type": "Float"
+      },
+      "output": {
+        "address": "/avatar/parameters/PT/tongueRoll",
+        "type": "Float"
+      }
+    },
+    {
+      "name": "PT/EyeLidLeft",
+      "input": {
+        "address": "/avatar/parameters/PT/EyeLidLeft",
+        "type": "Float"
+      },
+      "output": {
+        "address": "/avatar/parameters/PT/EyeLidLeft",
+        "type": "Float"
+      }
+    },
+    {
+      "name": "PT/EyeLidRight",
+      "input": {
+        "address": "/avatar/parameters/PT/EyeLidRight",
+        "type": "Float"
+      },
+      "output": {
+        "address": "/avatar/parameters/PT/EyeLidRight",
+        "type": "Float"
+      }
+    },
+    {
+      "name": "PT/EyeLeftX",
+      "input": {
+        "address": "/avatar/parameters/PT/EyeLeftX",
+        "type": "Float"
+      },
+      "output": {
+        "address": "/avatar/parameters/PT/EyeLeftX",
+        "type": "Float"
+      }
+    },
+    {
+      "name": "PT/EyeLeftY",
+      "input": {
+        "address": "/avatar/parameters/PT/EyeLeftY",
+        "type": "Float"
+      },
+      "output": {
+        "address": "/avatar/parameters/PT/EyeLeftY",
+        "type": "Float"
+      }
+    },
+    {
+      "name": "PT/EyeRightX",
+      "input": {
+        "address": "/avatar/parameters/PT/EyeRightX",
+        "type": "Float"
+      },
+      "output": {
+        "address": "/avatar/parameters/PT/EyeRightX",
+        "type": "Float"
+      }
+    },
+    {
+      "name": "PT/EyeRightY",
+      "input": {
+        "address": "/avatar/parameters/PT/EyeRightY",
+        "type": "Float"
+      },
+      "output": {
+        "address": "/avatar/parameters/PT/EyeRightY",
+        "type": "Float"
+      }
+    },
+    {
+      "name": "PT/EyeWideLeft",
+      "input": {
+        "address": "/avatar/parameters/PT/EyeWideLeft",
+        "type": "Float"
+      },
+      "output": {
+        "address": "/avatar/parameters/PT/EyeWideLeft",
+        "type": "Float"
+      }
+    },
+    {
+      "name": "PT/EyeWideRight",
+      "input": {
+        "address": "/avatar/parameters/PT/EyeWideRight",
+        "type": "Float"
+      },
+      "output": {
+        "address": "/avatar/parameters/PT/EyeWideRight",
+        "type": "Float"
+      }
+    },
+    {
+      "name": "PT/EyeSquintLeft",
+      "input": {
+        "address": "/avatar/parameters/PT/EyeSquintLeft",
+        "type": "Float"
+      },
+      "output": {
+        "address": "/avatar/parameters/PT/EyeSquintLeft",
+        "type": "Float"
+      }
+    },
+    {
+      "name": "PT/EyeSquintRight",
+      "input": {
+        "address": "/avatar/parameters/PT/EyeSquintRight",
+        "type": "Float"
+      },
+      "output": {
+        "address": "/avatar/parameters/PT/EyeSquintRight",
+        "type": "Float"
+      }
+    },
+    {
+      "name": "PT/BrowLowererLeft",
+      "input": {
+        "address": "/avatar/parameters/PT/BrowLowererLeft",
+        "type": "Float"
+      },
+      "output": {
+        "address": "/avatar/parameters/PT/BrowLowererLeft",
+        "type": "Float"
+      }
+    },
+    {
+      "name": "PT/BrowLowererRight",
+      "input": {
+        "address": "/avatar/parameters/PT/BrowLowererRight",
+        "type": "Float"
+      },
+      "output": {
+        "address": "/avatar/parameters/PT/BrowLowererRight",
+        "type": "Float"
+      }
+    },
+    {
+      "name": "PT/BrowInnerUpLeft",
+      "input": {
+        "address": "/avatar/parameters/PT/BrowInnerUpLeft",
+        "type": "Float"
+      },
+      "output": {
+        "address": "/avatar/parameters/PT/BrowInnerUpLeft",
+        "type": "Float"
+      }
+    },
+    {
+      "name": "PT/BrowInnerUpRight",
+      "input": {
+        "address": "/avatar/parameters/PT/BrowInnerUpRight",
+        "type": "Float"
+      },
+      "output": {
+        "address": "/avatar/parameters/PT/BrowInnerUpRight",
+        "type": "Float"
+      }
+    },
+    {
+      "name": "PT/BrowOuterUpLeft",
+      "input": {
+        "address": "/avatar/parameters/PT/BrowOuterUpLeft",
+        "type": "Float"
+      },
+      "output": {
+        "address": "/avatar/parameters/PT/BrowOuterUpLeft",
+        "type": "Float"
+      }
+    },
+    {
+      "name": "PT/BrowOuterUpRight",
+      "input": {
+        "address": "/avatar/parameters/PT/BrowOuterUpRight",
+        "type": "Float"
+      },
+      "output": {
+        "address": "/avatar/parameters/PT/BrowOuterUpRight",
+        "type": "Float"
+      }
+    }
+  ]
+}

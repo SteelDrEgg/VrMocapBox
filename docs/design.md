@@ -123,7 +123,7 @@ SteamVR 输入（自带收发）──[追踪器]──► VMB 追踪器输出 �
 
 - **根节点归入姿态类型**：骨骼都是相对父骨骼的局部旋转，只有加上根节点才能确定 avatar 在空间中的位置。不认识的骨骼名丢弃并计数。
 - **VMC（原始）用于 VMC 之间的透传**：它存的是原始 OSC 消息，连不认识的消息（相机等）也会原样转发。`OK`、`T`、`Blend/Apply` 这类每帧控制消息不存，由发射器的 framer 统一发送。
-- 面捕目前只有 iFacialMocap 输入和输出（`Adapters.IFacialMocap`）。
+- 面捕目前有 iFacialMocap 输入和输出（`Adapters.IFacialMocap`）、PaperTracker 输入（`Adapters.PaperTracker`）。
 - 追踪器的设备类别和显示名放在条目里，随条目一起拷贝。
 
 ### 4.3 面捕类型
@@ -362,7 +362,8 @@ docs/
 | M5 | 追踪器 → SteamVR 输出（VMT）；`steamvr.vrsettings` 选项 | 完成 |
 | M6 | 完整 Avalonia UI：输入/输出视图、收发器窗口、冲突对话框、配置方案 | 完成 |
 | M7 | 第一个面捕适配器：iFacialMocap 输入 + 输出 | 完成（眼睛和头部偏航已用真机核对；头部俯仰、翻滚和位置未核对） |
-| 后续 | 面捕输入和输出（PaperTracker、VRCFT、VRM 面捕（VMC）、VMB 面捕）、VRChat OSC、备用源、自定义驱动、多来源空间对齐 | |
+| M8 | PaperTracker 面捕输入（OSC 输出扩展，原始参数 → UE，自带参数 JSON） | 完成（普通和同步模式、原始参数的范围和左右已抓包和真机核对；眉毛未核对） |
+| 后续 | 面捕输入和输出（VRCFT、VRM 面捕（VMC）、VMB 面捕）、VRChat OSC、备用源、自定义驱动、多来源空间对齐 | |
 
 ---
 
@@ -370,7 +371,7 @@ docs/
 
 1. VRM 面捕（VMC）输出默认发 VRM 预设还是 ARKit 名（Warudo 通过 VMC 接收面捕时用哪一种需要确认）。等做第一个面捕适配器时再定。
 2. 各种面捕映射表（UE → ARKit、UE → VRM 预设）的具体内容；参照 VRCFT 的实现，并在 NOTICE 中注明出处。
-3. PaperTracker 的 OSC 格式（需要先抓包）、VRCFT 适配器的具体设计。
+3. VRCFT 适配器的具体设计。
 4. 虚拟追踪器的部位分配是否放进本程序。
 5. 超时后是否提供"保持最后一帧"或备用源。
 6. `steamvr.vrsettings` 中无头显运行与 null 驱动的键名需实机确认（见第 14 节）。
