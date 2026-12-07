@@ -16,12 +16,15 @@ public sealed class SettingsSection(string id, string title, bool isBasic, Setti
     public string Title { get; } = title;
     /// <summary>The basic section also shows the endpoint name (as its first row).</summary>
     public bool IsBasic { get; } = isBasic;
+    /// <summary>The basic section of an endpoint on a multi-type protocol also shows the receiver / transmitter dropdown.</summary>
+    public bool ShowTransceiver => IsBasic && Owner.HasTransceiver;
     public SettingsPage Owner { get; } = owner;
     public ObservableCollection<FieldVm> Fields { get; } = new();
 }
 
 /// <summary>
-/// Settings of an endpoint generated from its field descriptors: name first, then the fields grouped by <c>SectionKey</c>.
+/// Settings of an endpoint generated from its field descriptors: name first (then the receiver / transmitter dropdown for endpoints on a
+/// multi-type protocol, which takes effect immediately), then the fields grouped by <c>SectionKey</c>.
 /// Edits only take effect with <see cref="TryApply"/> (the endpoint is rebuilt through <c>EngineHost.Replace*</c>); unsaved edits are dropped when the page is.
 /// </summary>
 public sealed partial class SettingsPage : DetailPageBase
@@ -36,6 +39,7 @@ public sealed partial class SettingsPage : DetailPageBase
     public SettingsPage(EndpointUiContext ctx)
     {
         _ctx = ctx;
+        if ((ctx.Source?.ProtocolId ?? ctx.Output?.ProtocolId) is { } protocol) Transceiver = new TransceiverPicker(ctx, protocol);
         Load();
     }
 
@@ -43,6 +47,15 @@ public sealed partial class SettingsPage : DetailPageBase
     public override string Title => L.T("app.page.settings");
 
     public ObservableCollection<SettingsSection> Sections { get; } = new();
+
+    /// <summary>The receiver / transmitter dropdown (null for endpoints that do their own I/O).</summary>
+    public TransceiverPicker? Transceiver { get; }
+    public bool HasTransceiver => Transceiver is not null;
+
+    public override void Tick(DetailTick tick)
+    {
+        if (tick.Force || tick.Slow || tick.TopologyChanged) Transceiver?.Refresh();
+    }
 
     [ObservableProperty] private string _name = "";
     [ObservableProperty] [NotifyCanExecuteChangedFor(nameof(ApplyCommand))] [NotifyCanExecuteChangedFor(nameof(RevertCommand))] private bool _isDirty;

@@ -37,8 +37,8 @@ public static class EndpointValidator
     }
 
     /// <summary>
-    /// Full validation of an add/edit request: <see cref="ValidateFields"/>, then (for sources) the UDP port conflict check.
-    /// <paramref name="original"/> are the current settings when editing (default when adding).
+    /// Full validation of an add/edit request: <see cref="ValidateFields"/>, then (for sources that claim a UDP port themselves) the
+    /// port conflict check. <paramref name="original"/> are the current settings when editing (default when adding).
     /// </summary>
     public static string? Validate(AdapterRegistry registry, Engine engine, bool isSource, string? editingId, string kind, string name,
         IReadOnlyDictionary<string, string> values, JsonElement original = default)
@@ -53,26 +53,41 @@ public static class EndpointValidator
     }
 
     /// <summary>
-    /// Port conflict check for sources whose factory implements <see cref="IUdpPortClaim"/>: another source of the engine using the
-    /// same port, or the port being occupied by another process. Returns an error message or null.
+    /// Port conflict check for sources that do their own I/O and whose factory implements <see cref="IUdpPortClaim"/>: another
+    /// receiver or claiming source of the engine using the same port, or the port being occupied by another process.
+    /// Returns an error message or null.
     /// </summary>
     public static string? CheckSourcePort(AdapterRegistry registry, Engine engine, string? editingId, string kind, JsonElement settings)
     {
         if (registry.Find(kind, true) is not IUdpPortClaim claim || claim.ListenPort(settings) is not int port || port <= 0) return null;
         bool loopback = claim.IsLoopbackOnly(settings);
-        foreach (var s in engine.Sources)
-        {
-            if (s.Id == editingId || registry.Find(s.Kind, true) is not IUdpPortClaim other) continue;
-            if (other.ListenPort(s.GetSettings()) == port)
-                return L.F("runtime.validator.port_used_by_source", port, s.Name);
-        }
+        if (FindPortOwner(registry, engine, port, null, editingId) is { } owner) return owner;
         // When editing, the source being edited may currently hold the port itself.
-        bool ownPort = false;
-        if (editingId is not null && engine.FindSource(editingId) is { } cur
-            && registry.Find(cur.Kind, true) is IUdpPortClaim curClaim && curClaim.ListenPort(cur.GetSettings()) == port)
-            ownPort = true;
+        bool ownPort = editingId is not null && engine.FindSource(editingId) is { } cur
+            && registry.Find(cur.Kind, true) is IUdpPortClaim curClaim && curClaim.ListenPort(cur.GetSettings()) == port;
         if (!ownPort && !UdpOscReceiver.IsPortAvailable(port, loopback))
             return L.F("runtime.validator.port_used_by_process", port);
+        return null;
+    }
+
+    /// <summary>
+    /// Error message when <paramref name="port"/> is already used by a receiver of the engine (other than <paramref name="exceptReceiverId"/>) or
+    /// claimed by a source (other than <paramref name="exceptSourceId"/>), else null. Does not look at other processes.
+    /// </summary>
+    public static string? FindPortOwner(AdapterRegistry registry, Engine engine, int port, string? exceptReceiverId = null, string? exceptSourceId = null)
+    {
+        foreach (var r in engine.Receivers)
+            if (r.Id != exceptReceiverId && r.Settings.Port == port)
+                return L.F("runtime.validator.port_used_by_receiver", port, r.Settings.Alias);
+        foreach (var s in engine.Sources)
+        {
+            if (s.Id == exceptSourceId || registry.Find(s.Kind, true) is not IUdpPortClaim other) continue;
+            try
+            {
+                if (other.ListenPort(s.GetSettings()) == port) return L.F("runtime.validator.port_used_by_source", port, s.Name);
+            }
+            catch (Exception) { }
+        }
         return null;
     }
 }

@@ -1,4 +1,8 @@
-# VrMocapBox.Osc public API (namespace `VrMocapBox.Osc`)
+# OSC and protocol reference
+
+Contents: the `VrMocapBox.Osc` library API, the `VrMocapBox.OscTransport` receiver/transmitter API, the VMC notes and the VMB protocol message table.
+
+## VrMocapBox.Osc public API (namespace `VrMocapBox.Osc`)
 
 BCL-only OSC 1.0 library. Argument CLR types: `int` i, `float` f, `string` s, `byte[]` b, `long` h, `double` d, `bool` T/F, `OscNil.Value` N.
 
@@ -89,6 +93,69 @@ sealed class UdpOscSender : IDisposable {
 }
 ```
 
-## VMC 扩展地址（`VrMocapBox.Adapters.Vmc.VmcAddresses`）
-- `/VMB/Tra/Vel  s:serial f:vx f:vy f:vz f:avx f:avy f:avz` — 设备速度（Unity 左手系）。
-- `/VMB/Dev/Info  s:serial i:deviceClass s:displayName` — 设备信息；`deviceClass` 为 Core `DeviceClass` 整数值（0 Unknown、1 Hmd、2 Controller、3 Tracker、4 TrackingReference）。`VmcOutput` 对每个设备首次出现时发送，之后约每秒一次；`VmcSource` 据此更新通道显示名和类别。
+## VrMocapBox.OscTransport public API (namespace `VrMocapBox.OscTransport`)
+
+Generic receiver/transmitter for OSC-over-UDP multi-type protocols (VMC, VMB). It knows no concrete protocol: addresses, encoding and per-frame framing come from the adapters. Details and behaviour contracts: [OscTransport README](../src/VrMocapBox.OscTransport/README.md).
+
+```csharp
+// Implemented by sources (ISource) of an OSC protocol; called on the receiver thread, one packet at a time.
+interface IOscInput {
+  bool HandleMessage(OscMessage message, long nowTicks);   // true = address recognised (even if the message was then ignored or malformed)
+  void EndPacket(long nowTicks);                           // after the last message of a packet; inputs Publish() their frame here
+}
+// Where outputs (and the framer) put messages during one transmitter tick.
+interface IOscSink {
+  long NowTicks { get; }
+  void Add(string address, ReadOnlySpan<OscArg> args);     // allocation-free; conflict key = address + first argument when it is a string
+  void Add(OscMessage message);                            // e.g. raw VMC messages passed through unchanged
+  bool HasSent(string address);                            // added by any output earlier in this tick
+}
+// Implemented by outputs (IOutput) of an OSC protocol; called on the transmitter's scheduler thread with the merged frame.
+interface IOscOutput { void Encode(Frame frame, IOscSink sink); }
+// Per-frame framing of a protocol, called once per tick after all outputs (VMC: Blend/Apply, T, OK; VMB: periodic /VMB/Hello). One instance per transmitter.
+interface IOscFramer { void EndFrame(IOscSink sink); }
+
+sealed class OscProtocol : IProtocol {                      // register with AdapterRegistry.RegisterProtocol
+  OscProtocol(string id, Func<string> label, int defaultReceivePort, int defaultTransmitPort,
+              Func<IOscFramer>? framerFactory = null, IEnumerable<string>? controlAddresses = null, int maxDatagramSize = 1400);
+  IReceiver CreateReceiver(string id, ReceiverSettings settings);          // -> OscReceiver
+  ITransmitter CreateTransmitter(string id, TransmitterSettings settings); // -> OscTransmitter
+  IReadOnlySet<string> ControlAddresses;   // never counted as "unknown" on a receiver
+}
+sealed class OscReceiver : IReceiver {      // one UDP socket, dispatches every message to all attached IOscInput
+  const int MaxUnknownAddresses = 32;
+  int LocalPort; long InputErrorCount; ReceiverStatus Status;   // Status: state, packets/s, unknown message count, unknown addresses
+  void Start();   // never throws: a bind error becomes Status.State = Error
+  void Stop(); void Attach(ISource source); void Detach(ISource source); void Dispose();   // Attach: ArgumentException when the source is not an IOscInput
+}
+sealed class OscTransmitter : ITransmitter { // each tick: every output encodes into one OscBundleBuilder, framer once, then send
+  void Start();   // throws on an unresolvable host
+  void Stop(); void Transmit(ReadOnlySpan<OutputFrame> frames, long nowTicks); void Dispose();
+  IReadOnlyList<byte[]> EncodeToDatagrams(ReadOnlySpan<OutputFrame> frames, long nowTicks);   // test seam: same path as Transmit, no socket
+  TransmitterStatus Status;   // frames/s, errors, EntryConflict list (two outputs sent the same address+first-string-argument in one tick)
+}
+sealed class CollectingOscSink : IOscSink { IReadOnlyList<OscMessage> Messages; void Clear(); }   // tests / diagnostics
+```
+
+A message is "unknown" on a receiver when no attached input returned true for it and its address is not a control address of the protocol (malformed packets count as unknown too, without an address).
+
+## VMC
+
+Only the messages of the [official VMC specification](https://protocol.vmc.info/specification); there are no custom addresses. Which endpoint reads or writes what: [Adapters.Vmc README](../src/VrMocapBox.Adapters.Vmc/README.md). Defaults: receive port 39540, transmit port 39539. The per-frame control messages `/VMC/Ext/Blend/Apply`, `/VMC/Ext/T`, `/VMC/Ext/OK` are produced by the protocol's framer (once per transmitter tick) and never stored or passed through by inputs.
+
+## VMB protocol (version `"1"`)
+
+VrMocapBox's own OSC-over-UDP protocol for VMB-to-VMB links (e.g. across machines). Default receive and transmit port 39590. All positions and rotations are Unity left-handed, meters; a rotation is a quaternion `x y z w`. There is no sender id and no notion of a coordinate space. A frame is one message per present entry, closed by the type's `End` message; receivers publish the frame on `End`, so a frame split over several datagrams still takes effect together. Implementation: [Adapters.Vmb README](../src/VrMocapBox.Adapters.Vmb/README.md) (the table below must match it).
+
+| Address | Arguments | Notes |
+|---|---|---|
+| `/VMB/Hello` | `s:version` | Sent by the transmitter's framer on the first tick and then at least every second. A receiver that gets a different version reports an error and ignores data messages until a matching Hello arrives |
+| `/VMB/Tra/Pos` | `s:serial` `f f f` `f f f f` `i:state` [`f f f:velocity` `f f f:angular velocity`] | `state` = `TrackingState` integer (0 Ok, 1 Lost, 2 Invalid). 9 arguments without velocity, 15 with; other counts are malformed |
+| `/VMB/Tra/Info` | `s:serial` `i:deviceClass` `s:displayName` | `deviceClass` = `DeviceClass` integer (0 Unknown, 1 Hmd, 2 Controller, 3 Tracker, 4 TrackingReference); empty display name = none. Sent as soon as a serial first appears in a frame, then at most once per second per serial |
+| `/VMB/Tra/End` | `i:frame number` | One per tick and output (only when at least one entry was sent); the number increments per output, starting at 0 on `Start()` |
+| `/VMB/Pose/Root` | `f f f` `f f f f` | Position, rotation |
+| `/VMB/Pose/Bone` | `s:bone name` `f f f` `f f f f` | Bone name = `HumanBone` (Unity `HumanBodyBones`) |
+| `/VMB/Pose/End` | `i:frame number` | Same as `Tra/End` |
+| `/VMB/Face/Val`, `/VMB/Face/Head`, `/VMB/Face/End` | | **Reserved**, not implemented yet |
+
+All float arguments must be finite; otherwise the whole message is malformed. VMT (the SteamVR driver) does not take velocity, so velocity only matters on VMB-to-VMB links.

@@ -2,6 +2,7 @@ using System.Diagnostics;
 using VrMocapBox.Adapters.Vmt;
 using VrMocapBox.App.Dialogs;
 using VrMocapBox.App.Services;
+using VrMocapBox.App.Transceivers;
 using VrMocapBox.Core;
 using VrMocapBox.Runtime;
 
@@ -24,14 +25,18 @@ public sealed class AppNavigator : INavigator
     private readonly Func<IReadOnlyList<int>> _ports;
     private readonly Action<string> _report;
     private readonly Action<string> _openUri;
+    private readonly Action<string, bool> _selectEndpoint;
+    private readonly Dictionary<bool, TransceiversVm> _windows = new();
     private int _firewallBusy;
 
+    /// <param name="selectEndpoint">Selects a source (true) / output (false) by id in the main window (users listed in the receivers / transmitters windows).</param>
     /// <param name="ports">The listening UDP ports the firewall check looks at (read on the UI thread).</param>
     /// <param name="report">Shows a one-line result in the title bar status.</param>
     /// <param name="openUri">Opens a URI with the shell (null = <see cref="Process.Start(ProcessStartInfo)"/>; smoke tests record instead).</param>
-    public AppNavigator(IDialogService dialogs, EngineHost host, IEnvironmentState environment, Func<IReadOnlyList<int>> ports, Action<string> report, Action<string>? openUri = null)
+    public AppNavigator(IDialogService dialogs, EngineHost host, IEnvironmentState environment, Func<IReadOnlyList<int>> ports, Action<string> report,
+        Action<string, bool> selectEndpoint, Action<string>? openUri = null)
     {
-        _dialogs = dialogs; _host = host; _environment = environment; _ports = ports; _report = report;
+        _dialogs = dialogs; _host = host; _environment = environment; _ports = ports; _report = report; _selectEndpoint = selectEndpoint;
         _openUri = openUri ?? ShellOpen;
     }
 
@@ -53,6 +58,18 @@ public sealed class AppNavigator : INavigator
             case NavigationTarget.FirewallCheck: await GuardedAsync(FirewallCheckAsync); break;
             case NavigationTarget.FirewallSettings: _openUri(FirewallSettingsUri); break;
         }
+    }
+
+    /// <summary>Opens (or brings forward) the receivers / transmitters window; the view models live as long as the navigator.</summary>
+    public void ShowTransceivers(bool receivers, string? selectId = null)
+    {
+        if (!_windows.TryGetValue(receivers, out var vm))
+        {
+            vm = new TransceiversVm(_host, new TransceiverService(_host), _environment, this, receivers, _selectEndpoint);
+            _windows[receivers] = vm;
+        }
+        if (selectId is not null) vm.Select(selectId); else vm.Refresh();
+        _dialogs.ShowTransceivers(vm);
     }
 
     /// <summary>One firewall flow at a time (a second click while a dialog is open does nothing).</summary>

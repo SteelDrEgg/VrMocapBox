@@ -1,6 +1,6 @@
 {
   "_language": "English",
-  "vmt.kind": "SteamVR output (VMT virtual trackers)",
+  "vmt.kind": "SteamVR output",
   "vmt.short": "SteamVR Out",
   "vmt.default_name": "SteamVR output",
   "vmt.field.rate_hz": "Send rate (Hz)",

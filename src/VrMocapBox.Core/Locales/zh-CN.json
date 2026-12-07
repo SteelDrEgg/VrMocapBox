@@ -5,5 +5,13 @@
   "core.profile.unknown_output_kind": "未知的输出类型“{0}”（id“{1}”），已跳过。",
   "core.profile.create_source_failed": "创建源“{0}”（{1}）失败: {2}",
   "core.profile.create_output_failed": "创建输出“{0}”（{1}）失败: {2}",
-  "core.profile.route_skipped": "路由 {0} -> {1}“{2}”已跳过：端点不存在。"
+  "core.profile.route_skipped": "路由 {0} -> {1}“{2}”已跳过：端点不存在。",
+  "core.type.tracker": "追踪器",
+  "core.type.pose": "姿态",
+  "core.type.face": "面捕",
+  "core.profile.unknown_protocol": "未知的协议“{0}”（id“{1}”），已跳过。",
+  "core.profile.create_transceiver_failed": "创建收发器“{0}”失败: {1}",
+  "core.profile.attachment_skipped": "“{0}”使用的收发器“{1}”不存在或协议不符，已改为未选择。",
+  "core.profile.route_type_mismatch": "路由 {0} -> {1} 已跳过：两端的类型不同。",
+  "core.profile.route_unknown_entry": "条目“{0}”（输出“{1}”）不属于该类型，已跳过。"
 }

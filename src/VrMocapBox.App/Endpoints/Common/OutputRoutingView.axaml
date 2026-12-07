@@ -19,7 +19,7 @@
     <DockPanel DockPanel.Dock="Top" Margin="22,0,0,2">
       <TextBlock DockPanel.Dock="Right" Width="40" />
       <TextBlock DockPanel.Dock="Right" Width="260" Text="{l:Tr app.routing.current_source}" Classes="dim" FontSize="11" />
-      <TextBlock Text="{l:Tr app.routing.routed_channels}" Classes="dim" FontSize="11" />
+      <TextBlock Text="{l:Tr app.routing.routed_entries}" Classes="dim" FontSize="11" />
     </DockPanel>
 
     <TreeView ItemsSource="{Binding Roots}" Padding="0,0,12,0">

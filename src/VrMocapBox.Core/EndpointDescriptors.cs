@@ -39,7 +39,10 @@ public sealed record EndpointField(
     string? SectionKey = null,
     string? HintKey = null);
 
-/// <summary>Optional capability of an <see cref="IAdapterFactory"/>: the sources it creates listen on a UDP port.</summary>
+/// <summary>
+/// Optional capability of an <see cref="IAdapterFactory"/> whose sources do their own I/O (no <see cref="IAdapterFactory.ProtocolId"/>)
+/// and listen on a UDP port themselves. Used for port conflict checks together with the receivers' ports.
+/// </summary>
 public interface IUdpPortClaim
 {
     /// <summary>The UDP port a source created with <paramref name="settings"/> listens on, or null when it claims none.</summary>

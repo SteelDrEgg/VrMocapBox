@@ -1,0 +1,8 @@
+{
+  "_language": "简体中文",
+  "osctransport.receiver.listening": "正在监听 UDP 端口 {0}",
+  "osctransport.receiver.listening_local": "正在监听 UDP 端口 {0}（仅本机）",
+  "osctransport.receiver.bind_failed": "无法监听 UDP 端口 {0}：{1}",
+  "osctransport.transmitter.sending": "正在发送到 {0}:{1}",
+  "osctransport.transmitter.sending_error": "正在发送到 {0}:{1}（最近的错误：{2}）"
+}

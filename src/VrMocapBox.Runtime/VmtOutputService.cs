@@ -3,8 +3,8 @@ using VrMocapBox.Core;
 
 namespace VrMocapBox.Runtime;
 
-/// <summary>Entry of a row's device dropdown: a <c>Device/*</c> channel of a source, or "Unassigned" (null path).</summary>
-public sealed record VmtDeviceOptionInfo(string? SourceId, string? Path, string Text);
+/// <summary>Entry of a row's device dropdown: a tracker (by serial) of a source, or "Unassigned" (null serial).</summary>
+public sealed record VmtDeviceOptionInfo(string? SourceId, string? Serial, string Text);
 
 /// <summary>One tracker row: its state, the chosen device and the dropdown contents.</summary>
 /// <param name="Options">The device list (plus <paramref name="Current"/> when it is not in it, e.g. the source vanished).</param>
@@ -18,38 +18,38 @@ public sealed record VmtOutputSnapshot(IReadOnlyList<VmtRowSnapshot> Rows);
 public sealed class VmtOutputService(EngineHost host)
 {
     /// <summary>
-    /// Row-targeted device assignment: routes the chosen channel to the output from the chosen source (or removes the route
-    /// for "未分配", <paramref name="path"/> = null) and puts it into row <paramref name="index"/>.
+    /// Row-targeted device assignment: routes the chosen tracker to the output from the chosen source (or removes the route
+    /// for "未分配", <paramref name="serial"/> = null) and puts it into row <paramref name="index"/>.
     /// </summary>
-    public void AssignDevice(VmtOutput vmt, int index, string? sourceId, string? path)
+    public void AssignDevice(VmtOutput vmt, int index, string? sourceId, string? serial)
     {
         var routes = host.Engine.Routes;
-        if (path is null)
+        if (serial is null)
         {
             var cur = vmt.Trackers.FirstOrDefault(t => t.Index == index)?.Path;
-            if (cur is not null) routes.Remove(vmt.Id, new ChannelPath(cur)); // the route-removal sync makes the row unassigned
+            if (cur is not null) routes.Remove(vmt.Id, new EntryKey(cur)); // the route-removal sync makes the row unassigned
             vmt.AssignPathToRow(index, null);
         }
         else
         {
-            routes.Apply(vmt.Id, sourceId!, [new ChannelPath(path)], ConflictResolution.ReplaceAll);
-            vmt.AssignPathToRow(index, path);
+            routes.Apply(vmt.Id, sourceId!, [new EntryKey(serial)], ConflictResolution.ReplaceAll);
+            vmt.AssignPathToRow(index, serial);
             host.SyncRoutes();
         }
     }
 
-    /// <summary>The selectable devices: "未分配" first, then every <c>Device/*</c> channel of every source that the output accepts.</summary>
+    /// <summary>The selectable devices: "未分配" first, then every tracker of every tracker-type source (sorted by serial).</summary>
     public IReadOnlyList<VmtDeviceOptionInfo> GetDeviceOptions(IOutput output)
     {
         var list = new List<VmtDeviceOptionInfo> { new(null, null, VmtUiLogic.UnassignedDeviceText) };
         foreach (var s in host.Engine.Sources)
-            foreach (var d in s.Store.Channels.Where(c => c.Path.IsDevice && output.AcceptedTypes.Contains(c.Type)).OrderBy(c => c.Path.Value, StringComparer.Ordinal))
-                list.Add(new VmtDeviceOptionInfo(s.Id, d.Path.Value, VmtUiLogic.DeviceOptionText(DeviceDisplay(d), s.Name)));
+        {
+            if (!ReferenceEquals(s.Frames.Type, output.InputType)) continue;
+            foreach (var e in s.Frames.Entries.OrderBy(e => e.Key.Name, StringComparer.Ordinal))
+                list.Add(new VmtDeviceOptionInfo(s.Id, e.Key.Name, VmtUiLogic.DeviceOptionText(e.Label, s.Name)));
+        }
         return list;
     }
-
-    private static string DeviceDisplay(ChannelDescriptor d)
-        => !string.IsNullOrEmpty(d.Metadata.DisplayName) ? d.Metadata.DisplayName! : d.Path.Leaf;
 
     /// <summary>Reads the current rows (cheap; called from the UI refresh).</summary>
     public VmtOutputSnapshot GetSnapshot(VmtOutput vmt)
@@ -62,10 +62,10 @@ public sealed class VmtOutputService(EngineHost host)
             IReadOnlyList<VmtDeviceOptionInfo> opts = devices;
             if (t.Path is not null)
             {
-                var src = host.Engine.Routes.GetSource(vmt.Id, new ChannelPath(t.Path));
-                current = devices.FirstOrDefault(d => d.Path == t.Path && d.SourceId == src)
-                    ?? new VmtDeviceOptionInfo(src, t.Path, VmtUiLogic.DeviceOptionText(new ChannelPath(t.Path).Leaf, src is null ? VmtUiLogic.NoRouteText : host.Engine.FindSource(src)?.Name ?? src));
-                if (!devices.Any(d => d.SourceId == current.SourceId && d.Path == current.Path)) opts = [.. devices, current];
+                var src = host.Engine.Routes.GetSource(vmt.Id, new EntryKey(t.Path));
+                current = devices.FirstOrDefault(d => d.Serial == t.Path && d.SourceId == src)
+                    ?? new VmtDeviceOptionInfo(src, t.Path, VmtUiLogic.DeviceOptionText(t.Path, src is null ? VmtUiLogic.NoRouteText : host.Engine.FindSource(src)?.Name ?? src));
+                if (!devices.Any(d => d.SourceId == current.SourceId && d.Serial == current.Serial)) opts = [.. devices, current];
             }
             rows.Add(new VmtRowSnapshot(t, current, opts, vmt.AvailableIndices(t.Index).ToArray()));
         }

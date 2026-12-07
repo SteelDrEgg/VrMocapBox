@@ -12,22 +12,22 @@ public sealed record SourceChoice(string Id, string Name)
     public override string ToString() => Name;
 }
 
-/// <summary>Row of the output tree: a group, or a routed channel with its current source.</summary>
+/// <summary>Row of the output tree: a group, or a routed entry with its current source.</summary>
 public sealed partial class OutputNodeVm : ObservableObject
 {
     private readonly OutputRoutingPage _owner;
     private bool _loading;
 
-    public OutputNodeVm(OutputRoutingPage owner, string name, OutputNodeVm? parent, ChannelPath? path = null)
+    public OutputNodeVm(OutputRoutingPage owner, string name, OutputNodeVm? parent, EntryKey? entry = null)
     {
-        _owner = owner; Name = name; Parent = parent; Path = path;
+        _owner = owner; Name = name; Parent = parent; Entry = entry;
         _isExpanded = parent is null;
     }
 
     public string Name { get; }
     public OutputNodeVm? Parent { get; }
-    public ChannelPath? Path { get; }
-    public bool IsLeaf => Path is not null;
+    public EntryKey? Entry { get; }
+    public bool IsLeaf => Entry is not null;
     public ObservableCollection<OutputNodeVm> Children { get; } = new();
 
     [ObservableProperty] private bool _isExpanded;
@@ -54,23 +54,24 @@ public sealed partial class OutputNodeVm : ObservableObject
 
     partial void OnSelectedChoiceChanged(SourceChoice? value)
     {
-        if (_loading || value is null || Path is null) return;
-        _owner.ChangeSource(Path.Value, value.Id);
+        if (_loading || value is null || Entry is null) return;
+        _owner.ChangeSource(Entry.Value, value.Id);
     }
 
     [RelayCommand]
     private void Remove()
     {
-        foreach (var l in Leaves().ToList()) _owner.RemoveRoute(l.Path!.Value);
+        foreach (var l in Leaves().ToList()) _owner.RemoveRoute(l.Entry!.Value);
     }
 }
 
-/// <summary>Routing page of an output: tree of the routed channels with their current source (changeable) and the routing warnings.</summary>
+/// <summary>Routing page of an output: tree of the routed entries with their current source (changeable) and the routing warnings.</summary>
 public sealed partial class OutputRoutingPage : DetailPageBase
 {
     private readonly EngineHost _host;
     private readonly RoutingService _routing;
-    private readonly HashSet<string> _expandedGroups = new() { "g/Body", "g/Face", "g/Devices", "g/Params" };
+    private readonly HashSet<string> _expandedGroups = new();
+    private readonly HashSet<string> _knownGroups = new();
 
     public OutputRoutingPage(EndpointUiContext ctx)
     {
@@ -87,13 +88,13 @@ public sealed partial class OutputRoutingPage : DetailPageBase
     public bool HasWarnings => Warnings.Count > 0;
     [ObservableProperty] private string _summary = "";
 
-    public void ChangeSource(ChannelPath path, string sourceId) => _routing.ChangeSource(Output.Id, path, sourceId);
+    public void ChangeSource(EntryKey entry, string sourceId) => _routing.ChangeSource(Output.Id, entry, sourceId);
 
-    public void RemoveRoute(ChannelPath path) => _routing.Remove(Output.Id, path);
+    public void RemoveRoute(EntryKey entry) => _routing.Remove(Output.Id, entry);
 
     public override void Tick(DetailTick t)
     {
-        if (t.Force || t.RoutesChanged || t.ChannelsChanged) Refresh();
+        if (t.Force || t.RoutesChanged || t.EntriesChanged) Refresh();
     }
 
     /// <summary>Rebuilds the tree from the routing table (expansion state is kept).</summary>
@@ -114,18 +115,20 @@ public sealed partial class OutputRoutingPage : DetailPageBase
                 key += "/" + g;
                 if (!groups.TryGetValue(key, out var node))
                 {
-                    node = new OutputNodeVm(this, g, parent) { IsExpanded = _expandedGroups.Contains(key) };
+                    // groups seen for the first time start expanded when top-level; later rebuilds keep what the user chose
+                    node = new OutputNodeVm(this, g, parent) { IsExpanded = _knownGroups.Contains(key) ? _expandedGroups.Contains(key) : parent is null };
+                    _knownGroups.Add(key);
                     groups[key] = node;
                     (parent?.Children ?? Roots).Add(node);
                 }
                 parent = node;
             }
-            var leaf = new OutputNodeVm(this, r.Label, parent, r.Path);
+            var leaf = new OutputNodeVm(this, r.Label, parent, r.Entry);
             var choices = r.Choices.Select(c => new SourceChoice(c.Id, c.Name)).ToList();
             leaf.Load(choices, choices.First(c => c.Id == r.Current.Id), r.Missing);
             (parent?.Children ?? Roots).Add(leaf);
         }
-        foreach (var g in groups.Values) { int n = g.Leaves().Count(); g.Summary = L.N("app.routing.channels_count", n, n); }
+        foreach (var g in groups.Values) { int n = g.Leaves().Count(); g.Summary = L.N("app.routing.entries_count", n, n); }
         Summary = L.N("app.routing.routed_count", routes.Count, routes.Count);
 
         Warnings.Clear();

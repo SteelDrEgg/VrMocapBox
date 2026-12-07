@@ -46,7 +46,7 @@ public sealed record SteamVrSettings(double RateHz = 60, bool ExcludeVirtual = t
     }
 }
 
-/// <summary>Reads device poses from a running SteamVR (OpenVR background application) into "Device/&lt;serial&gt;" channels.</summary>
+/// <summary>Reads device poses from a running SteamVR (OpenVR background application) as trackers (one entry per device serial).</summary>
 public sealed class SteamVrSource : ISource
 {
     private sealed class DeviceInfo
@@ -55,7 +55,8 @@ public sealed class SteamVrSource : ISource
         public string TrackingSystem = "";
         public VrDeviceClass Class;
         public bool Filtered;
-        public ChannelDescriptor? Descriptor;
+        public string DisplayName = "";
+        public DeviceClass DeviceClass;
         public long LastSerialCheck;
         public TrackedPose LastPose = TrackedPose.Identity;
         public bool HasPose;
@@ -74,6 +75,7 @@ public sealed class SteamVrSource : ISource
     private readonly object _gate = new();
     private readonly DeviceInfo?[] _devices;
     private readonly bool _ownsRuntime;
+    private readonly FrameStore<TrackerFrame> _frames = new(TrackerType.Instance);
     private CancellationTokenSource? _cts;
     private Thread? _thread;
     private volatile SourceStatus _status = SourceStatus.Stopped;
@@ -91,7 +93,7 @@ public sealed class SteamVrSource : ISource
     public string Id { get; }
     public string Name { get; }
     public string Kind => SteamVrAdapterFactory.KindName;
-    public ChannelStore Store { get; } = new();
+    public FrameStore Frames => _frames;
     /// <summary>The rate counts pose polls, i.e. frames read from SteamVR (not network packets).</summary>
     public SourceStatus Status => _status with { RateUnit = SourceRateUnit.Frames };
     public SteamVrSettings Settings => _settings;
@@ -329,11 +331,10 @@ public sealed class SteamVrSource : ISource
             Class = cls,
             Filtered = filtered,
             LastSerialCheck = now,
-            Descriptor = filtered ? null : new ChannelDescriptor(
-                ChannelPath.Device(serial),
-                ChannelType.TrackedPose,
-                new ChannelMetadata(string.IsNullOrWhiteSpace(model) ? serial : model, serial, SteamVrMath.MapDeviceClass(cls))),
+            DisplayName = string.IsNullOrWhiteSpace(model) ? serial : model,
+            DeviceClass = SteamVrMath.MapDeviceClass(cls),
         };
+        if (!filtered) _frames.Working.SetInfo(serial, info.DeviceClass, info.DisplayName);
         _devices[index] = info;
         return info;
     }
@@ -351,7 +352,7 @@ public sealed class SteamVrSource : ISource
                 continue;
             }
             var info = GetInfo(i, raw, now);
-            if (info == null || info.Filtered || info.Descriptor == null) continue;
+            if (info == null || info.Filtered) continue;
 
             TrackedPose pose;
             if (raw.PoseIsValid)
@@ -366,9 +367,9 @@ public sealed class SteamVrSource : ISource
                 pose = info.LastPose;
                 pose.State = TrackingState.Lost;
             }
-            Store.WritePose(info.Descriptor, pose);
-            written++;
+            if (_frames.Working.SetPose(info.Serial, pose, now)) written++;
         }
+        _frames.Publish();
         return written;
     }
 }

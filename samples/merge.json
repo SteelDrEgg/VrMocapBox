@@ -1,315 +1,336 @@
 {
-  "sources": [
+  "receivers": [
     {
-      "id": "body",
-      "kind": "vmc",
-      "name": "\u8EAB\u4F53 (VMC 39540)",
-      "settings": {
-        "port": 39540
-      }
+      "id": "vmc-rx-1",
+      "protocol": "vmc",
+      "alias": "\u8EAB\u4F53 VMC :39540",
+      "port": 39540,
+      "loopbackOnly": false
     },
     {
-      "id": "gloves",
-      "kind": "vmc",
+      "id": "vmc-rx-2",
+      "protocol": "vmc",
+      "alias": "\u624B\u5957 VMC :39541",
+      "port": 39541,
+      "loopbackOnly": false
+    }
+  ],
+  "transmitters": [
+    {
+      "id": "vmc-tx-1",
+      "protocol": "vmc",
+      "alias": "VMC \u2192 127.0.0.1:39539",
+      "host": "127.0.0.1",
+      "port": 39539,
+      "rateHz": 60
+    }
+  ],
+  "sources": [
+    {
+      "id": "vmc-pose-in-1",
+      "kind": "vmc-pose",
+      "name": "\u8EAB\u4F53 (VMC 39540)",
+      "settings": {},
+      "transceiver": "vmc-rx-1"
+    },
+    {
+      "id": "vmc-pose-in-2",
+      "kind": "vmc-pose",
       "name": "\u624B\u5957 (VMC 39541)",
-      "settings": {
-        "port": 39541
-      }
+      "settings": {},
+      "transceiver": "vmc-rx-2"
     }
   ],
   "outputs": [
     {
-      "id": "out",
-      "kind": "vmc",
+      "id": "vmc-pose-out-1",
+      "kind": "vmc-pose",
       "name": "\u5408\u5E76\u8F93\u51FA",
-      "settings": {
-        "host": "127.0.0.1",
-        "port": 39539,
-        "rateHz": 60
-      }
+      "settings": {},
+      "transceiver": "vmc-tx-1"
     }
   ],
   "routes": [
     {
-      "outputId": "out",
-      "path": "Root",
-      "sourceId": "body"
+      "outputId": "vmc-pose-out-1",
+      "entry": "Hips",
+      "sourceId": "vmc-pose-in-1"
     },
     {
-      "outputId": "out",
-      "path": "Body/Hips",
-      "sourceId": "body"
+      "outputId": "vmc-pose-out-1",
+      "entry": "LeftUpperLeg",
+      "sourceId": "vmc-pose-in-1"
     },
     {
-      "outputId": "out",
-      "path": "Body/Spine",
-      "sourceId": "body"
+      "outputId": "vmc-pose-out-1",
+      "entry": "RightUpperLeg",
+      "sourceId": "vmc-pose-in-1"
     },
     {
-      "outputId": "out",
-      "path": "Body/Chest",
-      "sourceId": "body"
+      "outputId": "vmc-pose-out-1",
+      "entry": "LeftLowerLeg",
+      "sourceId": "vmc-pose-in-1"
     },
     {
-      "outputId": "out",
-      "path": "Body/UpperChest",
-      "sourceId": "body"
+      "outputId": "vmc-pose-out-1",
+      "entry": "RightLowerLeg",
+      "sourceId": "vmc-pose-in-1"
     },
     {
-      "outputId": "out",
-      "path": "Body/Neck",
-      "sourceId": "body"
+      "outputId": "vmc-pose-out-1",
+      "entry": "LeftFoot",
+      "sourceId": "vmc-pose-in-1"
     },
     {
-      "outputId": "out",
-      "path": "Body/Head",
-      "sourceId": "body"
+      "outputId": "vmc-pose-out-1",
+      "entry": "RightFoot",
+      "sourceId": "vmc-pose-in-1"
     },
     {
-      "outputId": "out",
-      "path": "Body/LeftEye",
-      "sourceId": "body"
+      "outputId": "vmc-pose-out-1",
+      "entry": "Spine",
+      "sourceId": "vmc-pose-in-1"
     },
     {
-      "outputId": "out",
-      "path": "Body/RightEye",
-      "sourceId": "body"
+      "outputId": "vmc-pose-out-1",
+      "entry": "Chest",
+      "sourceId": "vmc-pose-in-1"
     },
     {
-      "outputId": "out",
-      "path": "Body/Jaw",
-      "sourceId": "body"
+      "outputId": "vmc-pose-out-1",
+      "entry": "Neck",
+      "sourceId": "vmc-pose-in-1"
     },
     {
-      "outputId": "out",
-      "path": "Body/LeftShoulder",
-      "sourceId": "body"
+      "outputId": "vmc-pose-out-1",
+      "entry": "Head",
+      "sourceId": "vmc-pose-in-1"
     },
     {
-      "outputId": "out",
-      "path": "Body/LeftUpperArm",
-      "sourceId": "body"
+      "outputId": "vmc-pose-out-1",
+      "entry": "LeftShoulder",
+      "sourceId": "vmc-pose-in-1"
     },
     {
-      "outputId": "out",
-      "path": "Body/LeftLowerArm",
-      "sourceId": "body"
+      "outputId": "vmc-pose-out-1",
+      "entry": "RightShoulder",
+      "sourceId": "vmc-pose-in-1"
     },
     {
-      "outputId": "out",
-      "path": "Body/LeftHand",
-      "sourceId": "body"
+      "outputId": "vmc-pose-out-1",
+      "entry": "LeftUpperArm",
+      "sourceId": "vmc-pose-in-1"
     },
     {
-      "outputId": "out",
-      "path": "Body/LeftThumbProximal",
-      "sourceId": "gloves"
+      "outputId": "vmc-pose-out-1",
+      "entry": "RightUpperArm",
+      "sourceId": "vmc-pose-in-1"
     },
     {
-      "outputId": "out",
-      "path": "Body/LeftThumbIntermediate",
-      "sourceId": "gloves"
+      "outputId": "vmc-pose-out-1",
+      "entry": "LeftLowerArm",
+      "sourceId": "vmc-pose-in-1"
     },
     {
-      "outputId": "out",
-      "path": "Body/LeftThumbDistal",
-      "sourceId": "gloves"
+      "outputId": "vmc-pose-out-1",
+      "entry": "RightLowerArm",
+      "sourceId": "vmc-pose-in-1"
     },
     {
-      "outputId": "out",
-      "path": "Body/LeftIndexProximal",
-      "sourceId": "gloves"
+      "outputId": "vmc-pose-out-1",
+      "entry": "LeftHand",
+      "sourceId": "vmc-pose-in-1"
     },
     {
-      "outputId": "out",
-      "path": "Body/LeftIndexIntermediate",
-      "sourceId": "gloves"
+      "outputId": "vmc-pose-out-1",
+      "entry": "RightHand",
+      "sourceId": "vmc-pose-in-1"
     },
     {
-      "outputId": "out",
-      "path": "Body/LeftIndexDistal",
-      "sourceId": "gloves"
+      "outputId": "vmc-pose-out-1",
+      "entry": "LeftToes",
+      "sourceId": "vmc-pose-in-1"
     },
     {
-      "outputId": "out",
-      "path": "Body/LeftMiddleProximal",
-      "sourceId": "gloves"
+      "outputId": "vmc-pose-out-1",
+      "entry": "RightToes",
+      "sourceId": "vmc-pose-in-1"
     },
     {
-      "outputId": "out",
-      "path": "Body/LeftMiddleIntermediate",
-      "sourceId": "gloves"
+      "outputId": "vmc-pose-out-1",
+      "entry": "LeftEye",
+      "sourceId": "vmc-pose-in-1"
     },
     {
-      "outputId": "out",
-      "path": "Body/LeftMiddleDistal",
-      "sourceId": "gloves"
+      "outputId": "vmc-pose-out-1",
+      "entry": "RightEye",
+      "sourceId": "vmc-pose-in-1"
     },
     {
-      "outputId": "out",
-      "path": "Body/LeftRingProximal",
-      "sourceId": "gloves"
+      "outputId": "vmc-pose-out-1",
+      "entry": "Jaw",
+      "sourceId": "vmc-pose-in-1"
     },
     {
-      "outputId": "out",
-      "path": "Body/LeftRingIntermediate",
-      "sourceId": "gloves"
+      "outputId": "vmc-pose-out-1",
+      "entry": "LeftThumbProximal",
+      "sourceId": "vmc-pose-in-2"
     },
     {
-      "outputId": "out",
-      "path": "Body/LeftRingDistal",
-      "sourceId": "gloves"
+      "outputId": "vmc-pose-out-1",
+      "entry": "LeftThumbIntermediate",
+      "sourceId": "vmc-pose-in-2"
     },
     {
-      "outputId": "out",
-      "path": "Body/LeftLittleProximal",
-      "sourceId": "gloves"
+      "outputId": "vmc-pose-out-1",
+      "entry": "LeftThumbDistal",
+      "sourceId": "vmc-pose-in-2"
     },
     {
-      "outputId": "out",
-      "path": "Body/LeftLittleIntermediate",
-      "sourceId": "gloves"
+      "outputId": "vmc-pose-out-1",
+      "entry": "LeftIndexProximal",
+      "sourceId": "vmc-pose-in-2"
     },
     {
-      "outputId": "out",
-      "path": "Body/LeftLittleDistal",
-      "sourceId": "gloves"
+      "outputId": "vmc-pose-out-1",
+      "entry": "LeftIndexIntermediate",
+      "sourceId": "vmc-pose-in-2"
     },
     {
-      "outputId": "out",
-      "path": "Body/LeftUpperLeg",
-      "sourceId": "body"
+      "outputId": "vmc-pose-out-1",
+      "entry": "LeftIndexDistal",
+      "sourceId": "vmc-pose-in-2"
     },
     {
-      "outputId": "out",
-      "path": "Body/LeftLowerLeg",
-      "sourceId": "body"
+      "outputId": "vmc-pose-out-1",
+      "entry": "LeftMiddleProximal",
+      "sourceId": "vmc-pose-in-2"
     },
     {
-      "outputId": "out",
-      "path": "Body/LeftFoot",
-      "sourceId": "body"
+      "outputId": "vmc-pose-out-1",
+      "entry": "LeftMiddleIntermediate",
+      "sourceId": "vmc-pose-in-2"
     },
     {
-      "outputId": "out",
-      "path": "Body/LeftToes",
-      "sourceId": "body"
+      "outputId": "vmc-pose-out-1",
+      "entry": "LeftMiddleDistal",
+      "sourceId": "vmc-pose-in-2"
     },
     {
-      "outputId": "out",
-      "path": "Body/RightShoulder",
-      "sourceId": "body"
+      "outputId": "vmc-pose-out-1",
+      "entry": "LeftRingProximal",
+      "sourceId": "vmc-pose-in-2"
     },
     {
-      "outputId": "out",
-      "path": "Body/RightUpperArm",
-      "sourceId": "body"
+      "outputId": "vmc-pose-out-1",
+      "entry": "LeftRingIntermediate",
+      "sourceId": "vmc-pose-in-2"
     },
     {
-      "outputId": "out",
-      "path": "Body/RightLowerArm",
-      "sourceId": "body"
+      "outputId": "vmc-pose-out-1",
+      "entry": "LeftRingDistal",
+      "sourceId": "vmc-pose-in-2"
     },
     {
-      "outputId": "out",
-      "path": "Body/RightHand",
-      "sourceId": "body"
+      "outputId": "vmc-pose-out-1",
+      "entry": "LeftLittleProximal",
+      "sourceId": "vmc-pose-in-2"
     },
     {
-      "outputId": "out",
-      "path": "Body/RightThumbProximal",
-      "sourceId": "gloves"
+      "outputId": "vmc-pose-out-1",
+      "entry": "LeftLittleIntermediate",
+      "sourceId": "vmc-pose-in-2"
     },
     {
-      "outputId": "out",
-      "path": "Body/RightThumbIntermediate",
-      "sourceId": "gloves"
+      "outputId": "vmc-pose-out-1",
+      "entry": "LeftLittleDistal",
+      "sourceId": "vmc-pose-in-2"
     },
     {
-      "outputId": "out",
-      "path": "Body/RightThumbDistal",
-      "sourceId": "gloves"
+      "outputId": "vmc-pose-out-1",
+      "entry": "RightThumbProximal",
+      "sourceId": "vmc-pose-in-2"
     },
     {
-      "outputId": "out",
-      "path": "Body/RightIndexProximal",
-      "sourceId": "gloves"
+      "outputId": "vmc-pose-out-1",
+      "entry": "RightThumbIntermediate",
+      "sourceId": "vmc-pose-in-2"
     },
     {
-      "outputId": "out",
-      "path": "Body/RightIndexIntermediate",
-      "sourceId": "gloves"
+      "outputId": "vmc-pose-out-1",
+      "entry": "RightThumbDistal",
+      "sourceId": "vmc-pose-in-2"
     },
     {
-      "outputId": "out",
-      "path": "Body/RightIndexDistal",
-      "sourceId": "gloves"
+      "outputId": "vmc-pose-out-1",
+      "entry": "RightIndexProximal",
+      "sourceId": "vmc-pose-in-2"
     },
     {
-      "outputId": "out",
-      "path": "Body/RightMiddleProximal",
-      "sourceId": "gloves"
+      "outputId": "vmc-pose-out-1",
+      "entry": "RightIndexIntermediate",
+      "sourceId": "vmc-pose-in-2"
     },
     {
-      "outputId": "out",
-      "path": "Body/RightMiddleIntermediate",
-      "sourceId": "gloves"
+      "outputId": "vmc-pose-out-1",
+      "entry": "RightIndexDistal",
+      "sourceId": "vmc-pose-in-2"
     },
     {
-      "outputId": "out",
-      "path": "Body/RightMiddleDistal",
-      "sourceId": "gloves"
+      "outputId": "vmc-pose-out-1",
+      "entry": "RightMiddleProximal",
+      "sourceId": "vmc-pose-in-2"
     },
     {
-      "outputId": "out",
-      "path": "Body/RightRingProximal",
-      "sourceId": "gloves"
+      "outputId": "vmc-pose-out-1",
+      "entry": "RightMiddleIntermediate",
+      "sourceId": "vmc-pose-in-2"
     },
     {
-      "outputId": "out",
-      "path": "Body/RightRingIntermediate",
-      "sourceId": "gloves"
+      "outputId": "vmc-pose-out-1",
+      "entry": "RightMiddleDistal",
+      "sourceId": "vmc-pose-in-2"
     },
     {
-      "outputId": "out",
-      "path": "Body/RightRingDistal",
-      "sourceId": "gloves"
+      "outputId": "vmc-pose-out-1",
+      "entry": "RightRingProximal",
+      "sourceId": "vmc-pose-in-2"
     },
     {
-      "outputId": "out",
-      "path": "Body/RightLittleProximal",
-      "sourceId": "gloves"
+      "outputId": "vmc-pose-out-1",
+      "entry": "RightRingIntermediate",
+      "sourceId": "vmc-pose-in-2"
     },
     {
-      "outputId": "out",
-      "path": "Body/RightLittleIntermediate",
-      "sourceId": "gloves"
+      "outputId": "vmc-pose-out-1",
+      "entry": "RightRingDistal",
+      "sourceId": "vmc-pose-in-2"
     },
     {
-      "outputId": "out",
-      "path": "Body/RightLittleDistal",
-      "sourceId": "gloves"
+      "outputId": "vmc-pose-out-1",
+      "entry": "RightLittleProximal",
+      "sourceId": "vmc-pose-in-2"
     },
     {
-      "outputId": "out",
-      "path": "Body/RightUpperLeg",
-      "sourceId": "body"
+      "outputId": "vmc-pose-out-1",
+      "entry": "RightLittleIntermediate",
+      "sourceId": "vmc-pose-in-2"
     },
     {
-      "outputId": "out",
-      "path": "Body/RightLowerLeg",
-      "sourceId": "body"
+      "outputId": "vmc-pose-out-1",
+      "entry": "RightLittleDistal",
+      "sourceId": "vmc-pose-in-2"
     },
     {
-      "outputId": "out",
-      "path": "Body/RightFoot",
-      "sourceId": "body"
+      "outputId": "vmc-pose-out-1",
+      "entry": "UpperChest",
+      "sourceId": "vmc-pose-in-1"
     },
     {
-      "outputId": "out",
-      "path": "Body/RightToes",
-      "sourceId": "body"
+      "outputId": "vmc-pose-out-1",
+      "entry": "Root",
+      "sourceId": "vmc-pose-in-1"
     }
   ],
-  "channelTimeoutSeconds": 1
+  "entryTimeoutSeconds": 1
 }

@@ -61,7 +61,7 @@ public class ArchitectureTests
     public void Expected_projects_are_found()
     {
         // Sanity check that discovery works (a broken root lookup would make the other tests vacuous).
-        foreach (var name in new[] { "Core", "Osc", "Adapters.Vmc", "Adapters.SteamVR", "Adapters.Vmt", "Runtime", "App", "Cli" })
+        foreach (var name in new[] { "Core", "Osc", "OscTransport", "Adapters.Vmc", "Adapters.Vmb", "Adapters.SteamVR", "Adapters.Vmt", "Runtime", "App", "Cli" })
             Assert.Contains(Projects, p => p.Name == "VrMocapBox." + name);
     }
 
@@ -85,6 +85,27 @@ public class ArchitectureTests
             var p = Get(name);
             violations.AddRange(p.ProjectRefs.Select(r => $"{name} must not reference project {r}"));
             violations.AddRange(p.Packages.Select(pkg => $"{name} must not reference package {pkg}"));
+        }
+        AssertNoViolations(violations);
+    }
+
+    [Fact]
+    public void OscTransport_only_references_Core_and_Osc()
+    {
+        var p = Get("VrMocapBox.OscTransport");
+        var violations = p.ProjectRefs.Where(r => r is not ("VrMocapBox.Core" or "VrMocapBox.Osc")).Select(r => $"{p.Name} must not reference {r}").ToList();
+        violations.AddRange(p.Packages.Select(pkg => $"{p.Name} must not reference package {pkg}"));
+        AssertNoViolations(violations);
+    }
+
+    [Fact]
+    public void Osc_adapters_only_reference_Core_Osc_and_OscTransport()
+    {
+        var violations = new List<string>();
+        foreach (var name in new[] { "VrMocapBox.Adapters.Vmc", "VrMocapBox.Adapters.Vmb" })
+        {
+            var p = Get(name);
+            violations.AddRange(p.ProjectRefs.Where(r => r is not ("VrMocapBox.Core" or "VrMocapBox.Osc" or "VrMocapBox.OscTransport")).Select(r => $"{name} must not reference {r}"));
         }
         AssertNoViolations(violations);
     }

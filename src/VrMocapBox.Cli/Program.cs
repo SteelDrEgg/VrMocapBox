@@ -105,7 +105,7 @@ public static class Program
         foreach (var w in host.LoadWarnings) Console.Error.WriteLine(L.F("cli.warning.prefix", w));
         var engine = host.Engine;
 
-        engine.OutputFaulted += (id, ex) => Console.Error.WriteLine(L.F("cli.run.output_fault", id, ex.Message));
+        engine.Faulted += (id, ex) => Console.Error.WriteLine(L.F("cli.run.fault", id, ex.Message));
         if (routeAll) new AutoRouter(engine).Attach();
 
         using var cts = new CancellationTokenSource();
@@ -113,7 +113,7 @@ public static class Program
         if (duration > 0) cts.CancelAfter(TimeSpan.FromSeconds(duration));
 
         host.Start();
-        Console.WriteLine(L.F("cli.run.started", L.N("cli.count.source", engine.Sources.Count), L.N("cli.count.output", engine.Outputs.Count)));
+        Console.WriteLine(L.F("cli.run.started", L.N("cli.count.source", engine.Sources.Count), L.N("cli.count.output", engine.Outputs.Count), L.N("cli.count.receiver", engine.Receivers.Count), L.N("cli.count.transmitter", engine.Transmitters.Count)));
         try
         {
             while (!cts.IsCancellationRequested)
@@ -134,17 +134,42 @@ public static class Program
     {
         var sb = new StringBuilder();
         sb.AppendLine(string.Create(CultureInfo.InvariantCulture, $"---- {DateTime.Now:HH:mm:ss}  ") + L.F("cli.table.routes", engine.Routes.GetAllRoutes().Count) + " ----");
+        if (engine.Receivers.Count > 0)
+        {
+            sb.AppendLine($"{L.T("cli.table.receiver"),-10} {L.T("cli.table.alias"),-18} {L.T("cli.table.state"),-9} {L.T("cli.table.rate"),8}  {L.T("cli.table.message")}");
+            foreach (var r in engine.Receivers)
+            {
+                var st = r.Status;
+                var users = engine.SourcesOf(r.Id);
+                string unknown = st.UnknownMessageCount > 0 ? "  " + L.F("cli.table.unknown", st.UnknownMessageCount, string.Join(", ", (st.UnknownAddresses ?? []).Take(5))) : "";
+                sb.AppendLine($"{r.ProtocolId,-10} {Trunc(r.Settings.Alias, 18),-18} {st.State,-9} {st.PacketsPerSecond.ToString("F0", CultureInfo.InvariantCulture) + " pps",8}  {st.Message}  {L.F("cli.table.users", users.Count)}{unknown}");
+            }
+        }
         sb.AppendLine($"{L.T("cli.table.source"),-10} {L.T("cli.table.name"),-18} {L.T("cli.table.state"),-9} {L.T("cli.table.rate"),8}  {L.T("cli.table.message")}");
         foreach (var s in engine.Sources)
         {
             var st = s.Status;
-            sb.AppendLine($"{s.Kind,-10} {Trunc(s.Name, 18),-18} {st.State,-9} {st.RatePerSecond.ToString("F0", CultureInfo.InvariantCulture) + " " + st.RateSuffix,8}  {st.Message}  {L.F("cli.table.channels", s.Store.Channels.Count)}");
+            string via = engine.ReceiverOf(s.Id) is { } rid ? "  " + L.F("cli.table.via", engine.FindReceiver(rid)?.Settings.Alias ?? rid) : "";
+            sb.AppendLine($"{s.Kind,-10} {Trunc(s.Name, 18),-18} {st.State,-9} {st.RatePerSecond.ToString("F0", CultureInfo.InvariantCulture) + " " + st.RateSuffix,8}  {st.Message}  {L.F("cli.table.entries", s.Frames.Entries.Count)}{via}");
         }
-        sb.AppendLine($"{L.T("cli.table.output"),-10} {L.T("cli.table.name"),-18} {L.T("cli.table.state"),-9} {"fps",8}  {L.T("cli.table.channel_count")}  {L.T("cli.table.message")}");
+        if (engine.Transmitters.Count > 0)
+        {
+            sb.AppendLine($"{L.T("cli.table.transmitter"),-10} {L.T("cli.table.alias"),-18} {L.T("cli.table.state"),-9} {"fps",8}  {L.T("cli.table.message")}");
+            foreach (var t in engine.Transmitters)
+            {
+                var st = t.Status;
+                var users = engine.OutputsOf(t.Id);
+                sb.AppendLine($"{t.ProtocolId,-10} {Trunc(t.Settings.Alias, 18),-18} {st.State,-9} {st.FramesPerSecond,8:F1}  {st.Message}  {L.F("cli.table.users", users.Count)}");
+                foreach (var c in st.Conflicts ?? [])
+                    sb.AppendLine("  " + L.F("cli.table.conflict", engine.FindOutput(c.FirstOutputId)?.Name ?? c.FirstOutputId, engine.FindOutput(c.SecondOutputId)?.Name ?? c.SecondOutputId, c.Key));
+            }
+        }
+        sb.AppendLine($"{L.T("cli.table.output"),-10} {L.T("cli.table.name"),-18} {L.T("cli.table.state"),-9} {"fps",8}  {L.T("cli.table.entry_count")}  {L.T("cli.table.message")}");
         foreach (var o in engine.Outputs)
         {
             var st = o.Status;
-            sb.AppendLine($"{o.Kind,-10} {Trunc(o.Name, 18),-18} {st.State,-9} {st.FramesPerSecond,8:F1}  {st.ChannelCount,6}  {st.Message}");
+            string via = engine.TransmitterOf(o.Id) is { } tid ? "  " + L.F("cli.table.via", engine.FindTransmitter(tid)?.Settings.Alias ?? tid) : "";
+            sb.AppendLine($"{o.Kind,-10} {Trunc(o.Name, 18),-18} {st.State,-9} {st.FramesPerSecond,8:F1}  {st.EntryCount,6}  {st.Message}{via}");
         }
         Console.Write(sb.ToString());
     }
@@ -283,7 +308,10 @@ public static class Program
     };
 }
 
-/// <summary>Auto-routes every declared channel to every output that accepts its type and has no route for it yet.</summary>
+/// <summary>
+/// Auto-routes every entry a source has produced to every output of the same type that has no route for it yet
+/// (entries appearing later, e.g. a new tracker, are routed as they show up).
+/// </summary>
 public sealed class AutoRouter(Engine engine)
 {
     private readonly object _gate = new();
@@ -299,7 +327,7 @@ public sealed class AutoRouter(Engine engine)
     {
         lock (_gate)
             foreach (var s in engine.Sources)
-                if (_hooked.Add(s)) s.Store.ChannelsChanged += Sync;
+                if (_hooked.Add(s)) s.Frames.EntriesChanged += Sync;
         Sync();
     }
 
@@ -310,10 +338,11 @@ public sealed class AutoRouter(Engine engine)
             foreach (var s in engine.Sources)
                 foreach (var o in engine.Outputs)
                 {
-                    var paths = s.Store.Channels
-                        .Where(c => o.AcceptedTypes.Contains(c.Type) && engine.Routes.GetSource(o.Id, c.Path) is null)
-                        .Select(c => c.Path).ToList();
-                    if (paths.Count > 0) engine.Routes.Apply(o.Id, s.Id, paths, ConflictResolution.SkipAll);
+                    if (!engine.CanRoute(s.Id, o.Id)) continue;
+                    var keys = s.Frames.Entries
+                        .Where(e => engine.Routes.GetSource(o.Id, e.Key) is null)
+                        .Select(e => e.Key).ToList();
+                    if (keys.Count > 0) engine.Routes.Apply(o.Id, s.Id, keys, ConflictResolution.SkipAll);
                 }
         }
     }

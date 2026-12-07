@@ -1,4 +1,3 @@
-using System.Text.Json;
 using VrMocapBox.Core;
 using VrMocapBox.Runtime;
 
@@ -8,28 +7,27 @@ public sealed class RoutingServiceTests : IDisposable
 {
     private readonly EngineHost _host = new(new RuntimeServices(), ownsServices: true);
     private readonly RoutingService _routing;
-    private readonly ISource _a, _b;
+    private readonly FakeSource<PoseFrame> _a, _b;
+    private readonly FakeSource<TrackerFrame> _trackers;
     private readonly IOutput _out;
-
-    private static JsonElement J(string json) => JsonDocument.Parse(json).RootElement.Clone();
 
     public RoutingServiceTests()
     {
         _routing = new RoutingService(_host);
-        _a = _host.AddSource("vmc", "Quest", J("""{"port":0}"""));
-        _b = _host.AddSource("vmc", "Glove", J("""{"port":0}"""));
-        _out = _host.AddOutput("vmc", "Warudo", J("""{"host":"127.0.0.1","port":39539}"""));
-        foreach (var s in new[] { _a, _b })
-        {
-            s.Store.Declare(new ChannelDescriptor(ChannelPath.Root, ChannelType.TrackedPose));
-            foreach (var bone in new[] { "Hips", "Spine", "Chest" })
-                s.Store.Declare(new ChannelDescriptor(ChannelPath.Body(bone), ChannelType.BoneLocal));
-        }
+        _a = Fakes.Pose("pose-a", "Quest", "Root", "Hips", "Spine", "Chest");
+        _b = Fakes.Pose("pose-b", "Glove", "Root", "Hips", "Spine", "Chest");
+        _trackers = Fakes.Tracker("trk", "Trackers", "TRK-A");
+        _host.Engine.AddSource(_a);
+        _host.Engine.AddSource(_b);
+        _host.Engine.AddSource(_trackers);
+        _out = _host.AddOutput("vmc-pose", "Warudo", Fakes.J("{}"));
     }
 
     public void Dispose() => _host.Dispose();
 
-    private static ChannelPath[] Bones(params string[] names) => names.Select(ChannelPath.Body).ToArray();
+    private static EntryKey[] Bones(params string[] names) => Fakes.Poses(names);
+
+    private static EntryKey Key(string name) => Fakes.Key(name);
 
     [Fact]
     public void ApplyWithoutConflictRoutesImmediately()
@@ -37,7 +35,7 @@ public sealed class RoutingServiceTests : IDisposable
         var r = _routing.Apply(_a.Id, _out.Id, Bones("Hips", "Spine"));
         Assert.True(r.Applied);
         Assert.Empty(r.Conflicts);
-        Assert.Equal(_a.Id, _routing.GetRoutedSource(_out.Id, ChannelPath.Body("Hips")));
+        Assert.Equal(_a.Id, _routing.GetRoutedSource(_out.Id, Key("Hips")));
         Assert.Equal(2, _host.Engine.Routes.GetRoutesForOutput(_out.Id).Count);
         // re-applying the same source is not a conflict
         Assert.True(_routing.Apply(_a.Id, _out.Id, Bones("Hips")).Applied);
@@ -50,42 +48,41 @@ public sealed class RoutingServiceTests : IDisposable
         var r = _routing.Apply(_b.Id, _out.Id, Bones("Spine", "Chest"));
         Assert.False(r.Applied);
         var c = Assert.Single(r.Conflicts);
-        Assert.Equal(ChannelPath.Body("Spine"), c.Path);
+        Assert.Equal(Key("Spine"), c.Entry);
         Assert.Equal(_a.Id, c.ExistingSourceId);
         Assert.Equal(_b.Id, c.NewSourceId);
-        Assert.Null(_routing.GetRoutedSource(_out.Id, ChannelPath.Body("Chest")));
-        Assert.Equal(_a.Id, _routing.GetRoutedSource(_out.Id, ChannelPath.Body("Spine")));
+        Assert.Null(_routing.GetRoutedSource(_out.Id, Key("Chest")));
+        Assert.Equal(_a.Id, _routing.GetRoutedSource(_out.Id, Key("Spine")));
     }
 
     [Fact]
     public void ResolveReplaceAllTakesOverConflictsAndAddsTheRest()
     {
         _routing.Apply(_a.Id, _out.Id, Bones("Hips", "Spine"));
-        var paths = Bones("Spine", "Chest");
-        _routing.Resolve(_b.Id, _out.Id, paths, ConflictResolution.ReplaceAll);
-        Assert.Equal(_a.Id, _routing.GetRoutedSource(_out.Id, ChannelPath.Body("Hips")));
-        Assert.Equal(_b.Id, _routing.GetRoutedSource(_out.Id, ChannelPath.Body("Spine")));
-        Assert.Equal(_b.Id, _routing.GetRoutedSource(_out.Id, ChannelPath.Body("Chest")));
+        _routing.Resolve(_b.Id, _out.Id, Bones("Spine", "Chest"), ConflictResolution.ReplaceAll);
+        Assert.Equal(_a.Id, _routing.GetRoutedSource(_out.Id, Key("Hips")));
+        Assert.Equal(_b.Id, _routing.GetRoutedSource(_out.Id, Key("Spine")));
+        Assert.Equal(_b.Id, _routing.GetRoutedSource(_out.Id, Key("Chest")));
     }
 
     [Fact]
-    public void ResolveSkipAllKeepsExistingButAddsFreeChannels()
+    public void ResolveSkipAllKeepsExistingButAddsFreeEntries()
     {
         _routing.Apply(_a.Id, _out.Id, Bones("Hips", "Spine"));
         _routing.Resolve(_b.Id, _out.Id, Bones("Spine", "Chest"), ConflictResolution.SkipAll);
-        Assert.Equal(_a.Id, _routing.GetRoutedSource(_out.Id, ChannelPath.Body("Spine")));
-        Assert.Equal(_b.Id, _routing.GetRoutedSource(_out.Id, ChannelPath.Body("Chest")));
+        Assert.Equal(_a.Id, _routing.GetRoutedSource(_out.Id, Key("Spine")));
+        Assert.Equal(_b.Id, _routing.GetRoutedSource(_out.Id, Key("Chest")));
     }
 
     [Fact]
-    public void ResolveManualReplacesOnlyTheChosenChannels()
+    public void ResolveManualReplacesOnlyTheChosenEntries()
     {
         _routing.Apply(_a.Id, _out.Id, Bones("Hips", "Spine"));
-        var replace = new HashSet<ChannelPath> { ChannelPath.Body("Spine") };
+        var replace = new HashSet<string> { "Spine" };
         _routing.Resolve(_b.Id, _out.Id, Bones("Hips", "Spine", "Chest"), ConflictResolution.Manual, replace);
-        Assert.Equal(_a.Id, _routing.GetRoutedSource(_out.Id, ChannelPath.Body("Hips")));
-        Assert.Equal(_b.Id, _routing.GetRoutedSource(_out.Id, ChannelPath.Body("Spine")));
-        Assert.Equal(_b.Id, _routing.GetRoutedSource(_out.Id, ChannelPath.Body("Chest")));
+        Assert.Equal(_a.Id, _routing.GetRoutedSource(_out.Id, Key("Hips")));
+        Assert.Equal(_b.Id, _routing.GetRoutedSource(_out.Id, Key("Spine")));
+        Assert.Equal(_b.Id, _routing.GetRoutedSource(_out.Id, Key("Chest")));
     }
 
     [Fact]
@@ -94,9 +91,9 @@ public sealed class RoutingServiceTests : IDisposable
         _routing.Apply(_a.Id, _out.Id, Bones("Hips"));
         _routing.Apply(_b.Id, _out.Id, Bones("Spine"));
         _routing.RemoveFromSource(_a.Id, _out.Id, Bones("Hips", "Spine"));
-        Assert.Null(_routing.GetRoutedSource(_out.Id, ChannelPath.Body("Hips")));
-        Assert.Equal(_b.Id, _routing.GetRoutedSource(_out.Id, ChannelPath.Body("Spine")));
-        _routing.Remove(_out.Id, ChannelPath.Body("Spine"));
+        Assert.Null(_routing.GetRoutedSource(_out.Id, Key("Hips")));
+        Assert.Equal(_b.Id, _routing.GetRoutedSource(_out.Id, Key("Spine")));
+        _routing.Remove(_out.Id, Key("Spine"));
         Assert.Empty(_host.Engine.Routes.GetRoutesForOutput(_out.Id));
     }
 
@@ -104,76 +101,134 @@ public sealed class RoutingServiceTests : IDisposable
     public void ChangeSourceReplacesWithoutAsking()
     {
         _routing.Apply(_a.Id, _out.Id, Bones("Hips"));
-        _routing.ChangeSource(_out.Id, ChannelPath.Body("Hips"), _b.Id);
-        Assert.Equal(_b.Id, _routing.GetRoutedSource(_out.Id, ChannelPath.Body("Hips")));
+        _routing.ChangeSource(_out.Id, Key("Hips"), _b.Id);
+        Assert.Equal(_b.Id, _routing.GetRoutedSource(_out.Id, Key("Hips")));
     }
 
+    // ---- types ----
+
     [Fact]
-    public void FilterAcceptedDropsTypesTheOutputDoesNotTake()
+    public void RoutesBetweenDifferentTypesAreRefused()
     {
-        _a.Store.Declare(new ChannelDescriptor(ChannelPath.Device("X"), ChannelType.TrackedPose, new ChannelMetadata("Tracker", "X", DeviceClass.Tracker)));
-        var vmt = _host.AddOutput("vmt", "vmt", J("""{}"""));
-        var all = _a.Store.Channels;
-        Assert.Equal(all.Count, _routing.FilterAccepted(_out, all).Count); // VMC takes everything
-        var accepted = _routing.FilterAccepted(vmt, all); // VMT takes tracked poses only: no bones
-        Assert.Equal([ChannelPath.Root, ChannelPath.Device("X")], accepted);
+        Assert.True(_routing.CanRoute(_a.Id, _out.Id));
+        Assert.False(_routing.CanRoute(_trackers.Id, _out.Id));
+        var ex = Assert.Throws<ArgumentException>(() => _routing.Apply(_trackers.Id, _out.Id, [new EntryKey("TRK-A")]));
+        Assert.Contains("Trackers", ex.Message);
+        Assert.Throws<ArgumentException>(() => _routing.ChangeSource(_out.Id, Key("Hips"), _trackers.Id));
+        Assert.Throws<ArgumentException>(() => _routing.Resolve(_trackers.Id, _out.Id, [new EntryKey("TRK-A")], ConflictResolution.ReplaceAll));
+        Assert.Empty(_host.Engine.Routes.GetRoutesForOutput(_out.Id));
     }
 
     [Fact]
-    public void CellInfoCountsRoutedAndForeignChannels()
+    public void RoutableOutputsAndSourcesAreOfTheSameType()
+    {
+        var trackerOut = _host.AddOutput("vmc-tracker", "Trackers out", Fakes.J("{}"));
+        Assert.Equal([_out.Id], _routing.RoutableOutputs(_a).Select(o => o.Id));
+        Assert.Equal([trackerOut.Id], _routing.RoutableOutputs(_trackers).Select(o => o.Id));
+        Assert.Equal([_a.Id, _b.Id], _routing.RoutableSources(_out).Select(s => s.Id));
+        Assert.Equal([_trackers.Id], _routing.RoutableSources(trackerOut).Select(s => s.Id));
+    }
+
+    [Fact]
+    public void CellInfoCountsRoutedAndForeignEntries()
     {
         _routing.Apply(_a.Id, _out.Id, Bones("Hips"));
         _routing.Apply(_b.Id, _out.Id, Bones("Spine"));
-        var chans = _a.Store.Channels.Where(c => c.Path.IsBody).ToList(); // Hips, Spine, Chest
-        var cell = _routing.GetCell(_a.Id, _out, chans);
+        var entries = Bones("Hips", "Spine", "Chest");
+        var cell = _routing.GetCell(_a.Id, _out, entries);
         Assert.Equal(3, cell.Total);
         Assert.Equal(1, cell.Routed);
         Assert.Equal(1, cell.OtherCount);
         Assert.Equal("Glove", cell.OtherSourceName);
         Assert.Null(cell.State);
         Assert.True(cell.Enabled);
-        var none = _routing.GetCell(_a.Id, _out, chans.Where(c => c.Path.Leaf == "Chest"));
-        Assert.False(none.State);
-        var all = _routing.GetCell(_a.Id, _out, chans.Where(c => c.Path.Leaf == "Hips"));
-        Assert.True(all.State);
+        Assert.False(_routing.GetCell(_a.Id, _out, Bones("Chest")).State);
+        Assert.True(_routing.GetCell(_a.Id, _out, Bones("Hips")).State);
+    }
+
+    [Fact]
+    public void CellInfoIsDisabledForOutputsOfAnotherType()
+    {
+        var cell = _routing.GetCell(_trackers.Id, _out, [new EntryKey("TRK-A")]);
+        Assert.False(cell.Enabled);
+        Assert.False(cell.State);
+        Assert.Equal(0, cell.Total);
     }
 
     [Fact]
     public void OutputRoutesAreOrderedAndOfferChoices()
     {
-        _routing.Apply(_a.Id, _out.Id, [ChannelPath.Body("Chest"), ChannelPath.Root, ChannelPath.Body("Hips")]);
+        _routing.Apply(_a.Id, _out.Id, Bones("Chest", "Root", "Hips"));
         var routes = _routing.GetOutputRoutes(_out.Id);
         Assert.Equal(["Root", "Hips", "Chest"], routes.Select(r => r.Label));
         var hips = routes[1];
-        Assert.Equal(["Body"], hips.GroupPath);
+        Assert.Empty(hips.GroupPath);
         Assert.Equal(["Quest", "Glove"], hips.Choices.Select(c => c.Name));
         Assert.Equal(_a.Id, hips.Current.Id);
         Assert.False(hips.Missing);
     }
 
     [Fact]
-    public void MissingSourceOrChannelIsShownAsSuch()
+    public void ChoicesOnlyListSourcesThatHaveTheEntry()
+    {
+        Fakes.SetPose(_a, "Neck");
+        _routing.Apply(_a.Id, _out.Id, Bones("Neck"));
+        var neck = Assert.Single(_routing.GetOutputRoutes(_out.Id));
+        Assert.Equal(["Quest"], neck.Choices.Select(c => c.Name)); // Glove has no Neck
+    }
+
+    [Fact]
+    public void TrackerRoutesAreLabelledWithTheDeviceInfo()
+    {
+        var trackerOut = _host.AddOutput("vmc-tracker", "Trackers out", Fakes.J("{}"));
+        Fakes.SetTracker(_trackers, "TRK-B", DeviceClass.Controller, "Left hand");
+        _routing.Apply(_trackers.Id, trackerOut.Id, [new EntryKey("TRK-B")]);
+        var r = Assert.Single(_routing.GetOutputRoutes(trackerOut.Id));
+        Assert.Equal("TRK-B - Left hand [Controller]", r.Label);
+    }
+
+    [Fact]
+    public void MissingSourceOrEntryIsShownAsSuch()
     {
         _routing.Apply(_a.Id, _out.Id, Bones("Hips"));
         _routing.Apply(_b.Id, _out.Id, Bones("Spine"));
         _host.RemoveSource(_b.Id); // drops its routes
         Assert.Single(_routing.GetOutputRoutes(_out.Id));
-        // a routed channel that the source does not declare (any more): Missing with a Chinese hint
-        _host.Engine.Routes.Apply(_out.Id, _a.Id, [ChannelPath.Body("Neck")], ConflictResolution.ReplaceAll);
-        var neck = _routing.GetOutputRoutes(_out.Id).Single(r => r.Path == ChannelPath.Body("Neck"));
+        // a routed entry that the source does not have (yet)
+        _host.Engine.Routes.Apply(_out.Id, _a.Id, Bones("Neck"), ConflictResolution.ReplaceAll);
+        var neck = _routing.GetOutputRoutes(_out.Id).Single(r => r.Entry == Key("Neck"));
         Assert.True(neck.Missing);
-        Assert.Equal("Quest（尚无此通道）", neck.Current.Name);
+        Assert.Equal(L("runtime.routing.choice_no_entry", "Quest"), neck.Current.Name);
         Assert.Equal(neck.Current, neck.Choices[0]);
     }
 
     [Fact]
-    public void RootHipsMismatchGetsTheChineseWarning()
+    public void RootHipsMismatchGetsTheWarningOnPoseOutputsOnly()
     {
-        _routing.Apply(_a.Id, _out.Id, [ChannelPath.Root]);
+        _routing.Apply(_a.Id, _out.Id, Bones("Root"));
         _routing.Apply(_b.Id, _out.Id, Bones("Hips"));
         var w = Assert.Single(_routing.GetWarnings(_out.Id));
-        Assert.Contains("Root 来自「Quest」，但 Body/Hips 来自「Glove」", w);
+        Assert.Contains("Quest", w);
+        Assert.Contains("Glove", w);
         Assert.Equal("Quest", _routing.SourceName(_a.Id));
         Assert.Equal("gone", _routing.SourceName("gone"));
+        _routing.Resolve(_b.Id, _out.Id, Bones("Root"), ConflictResolution.ReplaceAll);
+        Assert.Empty(_routing.GetWarnings(_out.Id));
+        var trackerOut = _host.AddOutput("vmc-tracker", "Trackers out", Fakes.J("{}"));
+        Assert.Empty(_routing.GetWarnings(trackerOut.Id));
     }
+
+    [Fact]
+    public void CountOutputsFedByCountsDistinctOutputs()
+    {
+        var o2 = _host.AddOutput("vmc-pose", "second", Fakes.J("{}"));
+        Assert.Equal(0, _routing.CountOutputsFedBy(_a.Id));
+        _routing.Apply(_a.Id, _out.Id, Bones("Hips", "Spine"));
+        Assert.Equal(1, _routing.CountOutputsFedBy(_a.Id));
+        _routing.Apply(_a.Id, o2.Id, Bones("Hips"));
+        Assert.Equal(2, _routing.CountOutputsFedBy(_a.Id));
+        Assert.Equal(0, _routing.CountOutputsFedBy(_b.Id));
+    }
+
+    private static string L(string key, params object[] args) => Loc.F(key, args);
 }

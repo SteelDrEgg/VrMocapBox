@@ -83,6 +83,20 @@ internal sealed class FakeRuntime : IOpenVrRuntime
 
 public class SteamVrSourceTests
 {
+    private static bool TryPose(SteamVrSource src, string serial, out TrackedPose pose)
+    {
+        bool ok = TryEntry(src, serial, out var e);
+        pose = e.Pose;
+        return ok;
+    }
+
+    private static bool TryEntry(SteamVrSource src, string serial, out TrackerFrame.Entry entry)
+    {
+        var f = new TrackerFrame();
+        src.Frames.Snapshot(f);
+        return f.TryGet(serial, out entry);
+    }
+
     private static JsonElement Settings(string json = "{\"rateHz\":500,\"retryIntervalSeconds\":0.02}") => JsonDocument.Parse(json).RootElement.Clone();
 
     private static RawDevicePose PoseAt(float x, float y, float z, bool valid = true, bool ok = true) => new()
@@ -111,29 +125,27 @@ public class SteamVrSourceTests
         rt.Devices[2] = new FakeRuntime.Dev { Class = VrDeviceClass.TrackingReference, Serial = "BASE-1", Pose = PoseAt(0, 0, 0) };
         using var src = new SteamVrSource("sv", "SteamVR", Settings(), rt);
         src.Start();
-        Assert.True(WaitFor(() => src.Store.TryReadPose(ChannelPath.Device("LHR-AA"), out _, out _)
-                                  && src.Store.TryReadPose(ChannelPath.Device("HMD-1"), out _, out _)));
+        Assert.True(WaitFor(() => TryPose(src, "LHR-AA", out _)
+                                  && TryPose(src, "HMD-1", out _)));
 
-        Assert.True(src.Store.TryReadPose(ChannelPath.Device("HMD-1"), out var hmd, out _));
+        Assert.True(TryPose(src, "HMD-1", out var hmd));
         Assert.Equal(new Vector3(1, 2, -3), hmd.Position);
         Assert.Equal(new Vector3(1, 2, -3), hmd.Velocity);
         Assert.Equal(new Vector3(-4, -5, 6), hmd.AngularVelocity);
         Assert.Equal(TrackingState.Ok, hmd.State);
         Assert.InRange(MathF.Abs(hmd.Rotation.W), 0.9999f, 1.0001f);
 
-        Assert.True(src.Store.TryGetDescriptor(ChannelPath.Device("HMD-1"), out var d));
-        Assert.Equal(ChannelType.TrackedPose, d.Type);
-        Assert.Equal("VRLINKHMDQUEST3", d.Metadata.DisplayName);
-        Assert.Equal("HMD-1", d.Metadata.Serial);
-        Assert.Equal(DeviceClass.Hmd, d.Metadata.DeviceClass);
+        Assert.True(TryEntry(src, "HMD-1", out var d));
+        Assert.Equal("VRLINKHMDQUEST3", d.DisplayName);
+        Assert.Equal(DeviceClass.Hmd, d.Class);
 
-        Assert.True(src.Store.TryReadPose(ChannelPath.Device("LHR-AA"), out var tr, out _));
+        Assert.True(TryPose(src, "LHR-AA", out var tr));
         Assert.Equal(TrackingState.Lost, tr.State);
-        Assert.True(src.Store.TryGetDescriptor(ChannelPath.Device("LHR-AA"), out var dt));
-        Assert.Equal("LHR-AA", dt.Metadata.DisplayName); // falls back to serial
-        Assert.Equal(DeviceClass.Tracker, dt.Metadata.DeviceClass);
+        Assert.True(TryEntry(src, "LHR-AA", out var dt));
+        Assert.Equal("LHR-AA", dt.DisplayName); // falls back to serial
+        Assert.Equal(DeviceClass.Tracker, dt.Class);
 
-        Assert.False(src.Store.TryGetDescriptor(ChannelPath.Device("BASE-1"), out _)); // base station excluded
+        Assert.False(TryEntry(src, "BASE-1", out _)); // base station excluded
         Assert.True(WaitFor(() => src.Status.State == EndpointState.Running));
         Assert.Equal(Loc.N("steamvr.status.connected", 2), src.Status.Message);
         Assert.True(WaitFor(() => src.Status.RatePerSecond > 0, 3000));
@@ -147,7 +159,7 @@ public class SteamVrSourceTests
         rt.Devices[3] = new FakeRuntime.Dev { Class = VrDeviceClass.TrackingReference, Serial = "BASE-1", Pose = PoseAt(0, 0, 0) };
         using var src = new SteamVrSource("sv", "SteamVR", Settings("{\"rateHz\":500,\"includeTrackingReferences\":true}"), rt);
         src.Start();
-        Assert.True(WaitFor(() => src.Store.TryGetDescriptor(ChannelPath.Device("BASE-1"), out var d) && d.Metadata.DeviceClass == DeviceClass.TrackingReference));
+        Assert.True(WaitFor(() => TryEntry(src, "BASE-1", out var d) && d.Class == DeviceClass.TrackingReference));
     }
 
     [Fact]
@@ -157,10 +169,10 @@ public class SteamVrSourceTests
         rt.Devices[0] = new FakeRuntime.Dev { Serial = "H", Pose = PoseAt(1, 1, 1) };
         using var src = new SteamVrSource("sv", "SteamVR", Settings(), rt);
         src.Start();
-        Assert.True(WaitFor(() => src.Store.TryReadPose(ChannelPath.Device("H"), out _, out _)));
+        Assert.True(WaitFor(() => TryPose(src, "H", out _)));
         rt.Edit(() => rt.Devices[0]!.Pose = new RawDevicePose { DeviceIsConnected = true, PoseIsValid = false });
-        Assert.True(WaitFor(() => src.Store.TryReadPose(ChannelPath.Device("H"), out var p, out _) && p.State == TrackingState.Lost));
-        src.Store.TryReadPose(ChannelPath.Device("H"), out var q, out _);
+        Assert.True(WaitFor(() => TryPose(src, "H", out var p) && p.State == TrackingState.Lost));
+        TryPose(src, "H", out var q);
         Assert.Equal(new Vector3(1, 1, -1), q.Position);
     }
 
@@ -173,16 +185,16 @@ public class SteamVrSourceTests
         rt.Devices[2] = new FakeRuntime.Dev { Class = VrDeviceClass.GenericTracker, Serial = "REAL", Pose = PoseAt(0, 0, 0) };
         using var src = new SteamVrSource("sv", "SteamVR", Settings(), rt);
         src.Start();
-        Assert.True(WaitFor(() => src.Store.TryReadPose(ChannelPath.Device("REAL"), out _, out _)));
+        Assert.True(WaitFor(() => TryPose(src, "REAL", out _)));
         Thread.Sleep(50);
-        Assert.Single(src.Store.Channels);
+        Assert.Single(src.Frames.Entries);
 
         // With excludeVirtual=false they appear.
         var rt2 = new FakeRuntime();
         rt2.Devices[0] = rt.Devices[0];
         using var src2 = new SteamVrSource("sv2", "SteamVR", Settings("{\"rateHz\":500,\"excludeVirtual\":false}"), rt2);
         src2.Start();
-        Assert.True(WaitFor(() => src2.Store.TryReadPose(ChannelPath.Device("VMT_0"), out _, out _)));
+        Assert.True(WaitFor(() => TryPose(src2, "VMT_0", out _)));
     }
 
     [Fact]
@@ -194,7 +206,7 @@ public class SteamVrSourceTests
         src.Start();
         Assert.True(WaitFor(() => src.Status.State == EndpointState.Starting && src.Status.Message == Loc.T("steamvr.status.waiting")));
         Assert.True(WaitFor(() => rt.InitAttempts >= 4));
-        Assert.True(WaitFor(() => src.Store.TryReadPose(ChannelPath.Device("H"), out _, out _)));
+        Assert.True(WaitFor(() => TryPose(src, "H", out _)));
         Assert.Equal(EndpointState.Running, WaitFor(() => src.Status.State == EndpointState.Running) ? EndpointState.Running : src.Status.State);
     }
 
@@ -247,10 +259,10 @@ public class SteamVrSourceTests
         rt.Devices[0] = new FakeRuntime.Dev { Class = VrDeviceClass.Controller, Serial = "OLD", Pose = PoseAt(0, 0, 0) };
         using var src = new SteamVrSource("sv", "SteamVR", Settings(), rt);
         src.Start();
-        Assert.True(WaitFor(() => src.Store.TryReadPose(ChannelPath.Device("OLD"), out _, out _)));
+        Assert.True(WaitFor(() => TryPose(src, "OLD", out _)));
         rt.Edit(() => rt.Devices[0]!.Serial = "NEW");
         rt.Enqueue(new RuntimeEvent(RuntimeEventKind.DeviceActivated, 0));
-        Assert.True(WaitFor(() => src.Store.TryReadPose(ChannelPath.Device("NEW"), out _, out _)));
+        Assert.True(WaitFor(() => TryPose(src, "NEW", out _)));
     }
 
     [Fact]

@@ -5,5 +5,13 @@
   "core.profile.unknown_output_kind": "Unknown output kind '{0}' (id '{1}'); skipped.",
   "core.profile.create_source_failed": "Failed to create source '{0}' ({1}): {2}",
   "core.profile.create_output_failed": "Failed to create output '{0}' ({1}): {2}",
-  "core.profile.route_skipped": "Route {0} -> {1} '{2}' skipped: endpoint missing."
+  "core.profile.route_skipped": "Route {0} -> {1} '{2}' skipped: endpoint missing.",
+  "core.type.tracker": "Trackers",
+  "core.type.pose": "Pose",
+  "core.type.face": "Face",
+  "core.profile.unknown_protocol": "Unknown protocol '{0}' (id '{1}'), skipped.",
+  "core.profile.create_transceiver_failed": "Could not create transceiver '{0}': {1}",
+  "core.profile.attachment_skipped": "'{0}' uses transceiver '{1}', which does not exist or has another protocol; none is selected now.",
+  "core.profile.route_type_mismatch": "Route {0} -> {1} skipped: the two ends have different types.",
+  "core.profile.route_unknown_entry": "Entry '{0}' (output '{1}') does not belong to the type, skipped."
 }

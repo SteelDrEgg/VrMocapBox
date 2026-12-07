@@ -37,13 +37,12 @@ public sealed class VmtOutputTests : IDisposable
         return o;
     }
 
-    private static OutputFrame Frame(long ticks, params (string path, TrackingState st)[] devs)
+    private static TickFrame Frame(long ticks, params (string path, TrackingState st)[] devs)
     {
-        var f = new OutputFrame { TimestampTicks = ticks };
+        var f = new TrackerFrame();
         foreach (var (p, st) in devs)
-            f.Poses.Add((new ChannelDescriptor(new ChannelPath(p), ChannelType.TrackedPose, new ChannelMetadata()),
-                new TrackedPose(new Vector3(1, 2, 3), new Quaternion(0.1f, 0.2f, 0.3f, 0.9f), state: st)));
-        return f;
+            f.SetPose(p, new TrackedPose(new Vector3(1, 2, 3), new Quaternion(0.1f, 0.2f, 0.3f, 0.9f), state: st), Math.Max(1, ticks));
+        return new TickFrame(f, ticks);
     }
 
     private static int Idx(VmtOutput o, string path) => o.Trackers.Single(x => x.Path == path).Index;
@@ -162,7 +161,7 @@ public sealed class VmtOutputTests : IDisposable
         o.Send(Frame(Sec(2.5), ("Device/A", TrackingState.Ok), ("Device/B", TrackingState.Ok)));
         var back = Drain(2);
         Assert.Contains(back, m => m.GetInt(0) == Idx(o, "Device/B") && m.GetInt(1) == 1);
-        Assert.Equal(2, o.Status.ChannelCount);
+        Assert.Equal(2, o.Status.EntryCount);
     }
 
     [Fact]
@@ -213,7 +212,7 @@ public sealed class VmtOutputTests : IDisposable
         Assert.NotNull(f);
         Assert.Null(reg.Find("vmt", true));
         using var o = f!.CreateOutput("a", "b", JsonDocument.Parse("{}").RootElement);
-        Assert.Equal(60, o.RateHz);
+        Assert.Equal(60, ((IScheduledOutput)o).RateHz);
         Assert.False(o.GetSettings().TryGetProperty("port", out _));
         Assert.True(o.GetSettings().TryGetProperty("trackers", out _));
         Assert.False(o.GetSettings().TryGetProperty("assignments", out _));

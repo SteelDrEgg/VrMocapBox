@@ -1,53 +1,49 @@
 # VrMocapBox.Adapters.Vmc
 
-VMC 协议（OSC over UDP）的源与输出，以及我们的 `/VMB/*` 扩展消息（速度、设备信息）。Kind 均为 `vmc`。也是最小、最完整的适配器样例，写新适配器时可对照它。
+VMC 协议（OSC over UDP，只按[官方规范](https://protocol.vmc.info/specification)，没有任何自定义消息）的输入和输出。协议名 `vmc`：收发由 `OscTransport` 的接收器（默认端口 39540）和发射器（默认端口 39539）负责，本项目只负责"消息 ↔ 类型帧"的编解码。
+
+## 端点种类
+
+| kind | 类型 | 输入读什么 | 输出写什么 |
+|---|---|---|---|
+| `vmc-pose` | 姿态 | `Root/Pos` → `Root`；`Bone/Pos` → 骨骼（不认识的骨骼名丢弃并计数） | `Root/Pos`（名字 `root`）、每根存在的骨骼一条 `Bone/Pos` |
+| `vmc-tracker` | 追踪器 | `Hmd/Pos`、`Con/Pos`、`Tra/Pos` → 追踪器（类别 Hmd/Controller/Tracker，序列号 = 第一个参数）；`…/Local` 变体识别但忽略 | 只发 `State == Ok` 的追踪器，按类别选 `Hmd/Con/Tra Pos`；不发速度 |
+| `vmc` | VMC（原始，类型 `vmc-raw`） | 所有非控制消息，按"地址\|首个字符串参数"存最新一条（最多 2048 个键） | 原样转发每条存在的消息 |
+
+三种输入、三种输出都没有设置（`GetSettings()` 是 `{}`，`Fields` 为空），端口和主机属于接收器/发射器。
 
 ## 职责 / 不负责
 
 | 职责 | 不负责 |
 |---|---|
-| `VmcSource`：接收 VMC，解码为 `Root`、`Body/*`、`Face/*`、`Device/*` 通道 | OSC 字节编解码、UDP 收发、bundle 拆分——用 `VrMocapBox.Osc` |
-| `VmcOutput`：把 `OutputFrame` 编码成 VMC bundle 发送 | 调度、路由、缓存最新值——`Core.Engine`/`ChannelStore` |
-| 设置解析（容错）与字段描述符（`VmcAdapterFactory`） | 端口冲突校验、设置编解码——`Runtime`（通过 `IUdpPortClaim` 取得端口） |
-| `/VMB/Tra/Vel`、`/VMB/Dev/Info` 扩展的收发 | 表情名映射（目前原样透传） |
+| 三种输入（`ISource` + `IOscInput`）、三种输出（`IOutput` + `IOscOutput`） | UDP 收发、bundle 拆分/合并、未知消息统计、冲突检测——`OscTransport` |
+| `VmcRawType`/`VmcRawFrame`（原始类型） | 路由、调度、合并帧——`Core` |
+| `VmcFramer`：每帧末尾的 `Blend/Apply`、`T`、`OK` | 表情（VRM 面捕）——本次不做 |
+| `VmcAddresses`（含控制消息集合 `Control`） | 端口冲突校验——`Runtime` 根据收发器设置检查 |
 
 ## 依赖 / 禁止依赖
 
-- 依赖：`Core`、`Osc`。
-- **禁止**引用 `Runtime`、`App`、`Cli`（适配器不能反向依赖应用层）。适配器之间尽量互不引用（唯一例外：`Adapters.Vmt` 复用 `Adapters.SteamVR` 的 OpenVR 连接）。违反会被 `tests/VrMocapBox.Runtime.Tests/ArchitectureTests.cs` 拦截。
+- 依赖：`Core`、`Osc`、`OscTransport`。
+- **禁止**引用 `Runtime`、`App`、`Cli`，适配器之间尽量互不引用。违反会被 `tests/VrMocapBox.Runtime.Tests/ArchitectureTests.cs` 拦截。
 
 ## 要改什么 → 看哪里
 
 | 想改的事 | 文件 / 类型 |
 |---|---|
-| 新增/修改接收到的 VMC 地址如何变成通道 | `VmcSource.cs` 的 `Decode(OscMessage)`；地址常量在 `VmcAddresses.cs` |
-| 输出每帧的消息内容与顺序 | `VmcOutput.cs` 的 `Send` / `EncodeToDatagrams` |
-| 速度扩展 `/VMB/Tra/Vel`（100 ms 时效、补写姿态） | 源：`VmcSource`（`TryPatchPoseVelocity`）；输出：`VmcOutput`；协议说明 `docs/design.md` 10.1、`docs/osc-api.md` |
-| 设备信息 `/VMB/Dev/Info` | 源：`VmcSource`（`ChannelStore.UpdateMetadata`）；输出：`VmcOutput`（首次立即，之后约 1 秒一次） |
-| 设置项、默认值、取值范围 | `VmcSettings.cs`（`VmcSourceSettings`、`VmcOutputSettings`）；界面字段 `VmcAdapterFactory.SourceFields/OutputFields`（标签是 locale key，文字在 `Locales/*.json` 的 `vmc.field.*`） |
-| 设备消息类型选择（`Hmd`/`Con`/`Tra`） | `VmcOutput.cs`（按 `metadata.DeviceClass`，`Unknown`/`TrackingReference` 走 `Tra`） |
-| 端口冲突声明 | `VmcAdapterFactory` 的 `IUdpPortClaim` 实现 |
-| 注册 | `VmcAdapterFactory.cs` 的 `VmcAdapters.Register`（注册源、输出两个工厂） |
+| 某种输入如何解码 | `VmcInputs.cs`：`VmcPoseInput`、`VmcTrackerInput`、`VmcRawInput` 的 `Handle`；公共的参数解析在 `VmcCodec.TryPose` |
+| 输出每帧的消息 | `VmcOutputs.cs`：各输出的 `EncodeEntries` |
+| 每帧末尾的消息 | `VmcFramer.cs` |
+| 原始类型的键、分组、标签、上限 | `VmcRawType.cs` |
+| 地址常量、控制消息集合 | `VmcAddresses.cs` |
+| 界面名称、状态文字 | `Locales/zh-CN.json`、`Locales/en-US.json`（key 前缀 `vmc.`，两个文件 key 一致） |
+| 注册（协议 + 6 个工厂） | `VmcAdapterFactory.cs` 的 `VmcAdapters.Register` |
 
 ## 对外接口 / 约定
 
-**注册**：`VmcAdapters.Register(registry)`，注册两个 `VmcAdapterFactory`（`IsSource` 分别为 true/false；调用错误的 `Create*` 抛 `NotSupportedException`）；由 `Runtime` 的 `RuntimeAdapters.CreateRegistry` 调用。
+- **注册**：`VmcAdapters.Register(registry)`：`OscProtocol("vmc", …, 39540, 39539, () => new VmcFramer(), VmcAddresses.Control)` + 6 个 `VmcAdapterFactory`（每个 kind 输入、输出各一个；调用错误的 `Create*` 抛 `NotSupportedException`）。所有端点 `ProtocolId == "vmc"`。
+- **输入**：`HandleMessage` 只在本输入认识这个地址时返回 true；参数不对（畸形，含非有限数字）也返回 true，计入 `MalformedCount`。控制消息（`OK`、`T`、`Blend/Apply`）任何输入都不存。工作帧有改动时在 `EndPacket` 里 `Publish()` 一次。`Status`：Start 后 Running；`RatePerSecond` = 每秒"本输入至少处理了一条消息"的包数；有畸形消息、丢弃的骨骼名、超限的追踪器/键时状态消息里说明。`Stop` 不清空帧。
+- **输出**：`Encode` 在发射器线程上调用，每个输出自带一个复用的参数数组（一个输出只会被一个线程调用）。`Status.EntryCount` = 上一拍发出的条目数，`FramesPerSecond` = 每秒 `Encode` 次数；`Start/Stop` 只改状态。
+- **键一致**：姿态输出发的消息，与原始输入存下的键相同（`/VMC/Ext/Bone/Pos|Hips`、`/VMC/Ext/Root/Pos|root`），所以姿态输出和原始输出挂在同一个发射器上发了同一根骨骼时，发射器能报冲突。
+- **原始类型**：条目名 = 地址 + `|` + 首个字符串参数（首参数不是字符串时只有地址）；分组 = 地址去掉 `/VMC/Ext/` 前缀；标签 = 首个字符串参数（没有就用地址）。
 
-**源设置**（JSON）`{ "port": 39540, "loopbackOnly": false }`
-- 绑定失败 → `Status.State=Error` 且带消息，`Start()` 不抛异常；释放端口后可再次 `Start`。
-- 解码：`Root/Pos` → `Root`（TrackedPose）；`Bone/Pos` → `Body/<name>`（BoneLocal）；`Blend/Val` → `Face/<name>`（Scalar，名称原样）；`Hmd|Con|Tra/Pos` → `Device/<serial>`（TrackedPose；元数据 DeviceClass 为 Hmd/Controller/Tracker，Serial=DisplayName=serial）。`OK`/`T`/`Blend/Apply` 不产生通道。
-- 以 `/Local` 结尾的 `/VMC/Ext/...` 视为已知但忽略；其余未知地址计入 `UnknownAddressCount`（畸形的已知地址也计入）；`UnknownAddresses` 至多保留 32 个不同地址供界面诊断。
-- 速度扩展：按序列号保存最近一次速度；写 Pose 时若速度在 100 ms 内则带上；Vel 晚于 Pos 到达时，若最新 Pose 也在 100 ms 内则补写（`TryPatchPoseVelocity`，保留姿态原时间戳）。单独的 Vel 不创建通道。
-- 设备信息 `/VMB/Dev/Info`：元数据先记入 `_devInfo`（早于位姿到达时，创建通道即带正确元数据）；通道已存在且元数据不同则 `ChannelStore.UpdateMetadata`（位置不变，仅真正变化时触发 `ChannelsChanged`），所以输出会立刻看到新显示名。
-- 每个源至多 2048 个不同通道（`MaxChannels`，超出丢弃并计入 `DroppedChannelCount`）。
-- `RatePerSecond`（单位为包）来自接收器包计数在 0.5 s 定时器上的差分（约 0.5 s 延迟）。`Stop()` 不清空 Store。
-- `Decode(OscMessage)` 与 `LocalPort`（`port=0` 时为临时端口）为 public，便于测试。
-- **线程**：`Decode` 与 `Store` 写入在 `UdpOscReceiver` 的接收线程；状态/速率由 0.5 s `Timer` 线程更新。
-
-**输出设置** `{ "host": "127.0.0.1", "port": 39539, "rateHz": 60, "maxDatagramSize": 1400, "sendVelocity": true }`（非法值回退默认；`rateHz` 上限 1000，`maxDatagramSize` 夹在 128–65000；界面只暴露 host/port/rateHz/sendVelocity）。
-- 每帧顺序：`Root/Pos`、`Bone/Pos`…、`Hmd/Con/Tra Pos`、`/VMB/Tra/Vel`（仅 `sendVelocity` 且姿态带速度）、`/VMB/Dev/Info`（`State==Ok` 的 `Device/*`，首次立即，之后约 1 秒一次，`Start()` 时清空）、`Blend/Val`…、`Blend/Apply`（仅发送过 Blend 时）、`/VMC/Ext/T`（自 Start 起的秒数）、`/VMC/Ext/OK i:1`。只发送 `State==Ok` 的姿态；设备序列号 = `metadata.Serial ?? 路径后缀`。
-- 顺序由 `OscBundleBuilder` 保证（跨数据报也保持）。
-- `Start()` 在主机解析失败时设 Error 状态并**抛出**，让 `Engine` 报 `OutputFaulted` 且不启动调度线程。`Send` 在 `Core.Engine` 的输出调度线程上调用，帧只在调用期间有效。
-- `EncodeToDatagrams(frame)` 是测试辅助（public）。
-
-**新增适配器的步骤**见 [Core README](../VrMocapBox.Core/README.md#如何添加新的源输出完整步骤)。测试：`tests/VrMocapBox.Adapters.Vmc.Tests/VmcTests.cs`。
+测试：`tests/VrMocapBox.Adapters.Vmc.Tests/VmcTests.cs`（直接调用 `HandleMessage`/`EndPacket`，输出和 framer 用 `CollectingOscSink`）。新增适配器的步骤见 [Core README](../VrMocapBox.Core/README.md)。

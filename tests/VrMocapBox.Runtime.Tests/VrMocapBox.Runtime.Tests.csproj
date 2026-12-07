@@ -22,7 +22,9 @@
     <ProjectReference Include="..\..\src\VrMocapBox.Runtime\VrMocapBox.Runtime.csproj" />
     <ProjectReference Include="..\..\src\VrMocapBox.Core\VrMocapBox.Core.csproj" />
     <ProjectReference Include="..\..\src\VrMocapBox.Osc\VrMocapBox.Osc.csproj" />
+    <ProjectReference Include="..\..\src\VrMocapBox.OscTransport\VrMocapBox.OscTransport.csproj" />
     <ProjectReference Include="..\..\src\VrMocapBox.Adapters.Vmc\VrMocapBox.Adapters.Vmc.csproj" />
+    <ProjectReference Include="..\..\src\VrMocapBox.Adapters.Vmb\VrMocapBox.Adapters.Vmb.csproj" />
     <ProjectReference Include="..\..\src\VrMocapBox.Adapters.Vmt\VrMocapBox.Adapters.Vmt.csproj" />
   </ItemGroup>
 

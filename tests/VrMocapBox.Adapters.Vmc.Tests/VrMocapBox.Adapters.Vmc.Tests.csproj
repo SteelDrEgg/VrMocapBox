@@ -22,6 +22,7 @@
     <ProjectReference Include="..\..\src\VrMocapBox.Adapters.Vmc\VrMocapBox.Adapters.Vmc.csproj" />
     <ProjectReference Include="..\..\src\VrMocapBox.Core\VrMocapBox.Core.csproj" />
     <ProjectReference Include="..\..\src\VrMocapBox.Osc\VrMocapBox.Osc.csproj" />
+    <ProjectReference Include="..\..\src\VrMocapBox.OscTransport\VrMocapBox.OscTransport.csproj" />
   </ItemGroup>
 
 </Project>

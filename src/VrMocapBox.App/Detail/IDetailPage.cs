@@ -6,7 +6,7 @@ namespace VrMocapBox.App.Detail;
 /// <summary>What changed since the last tick of the detail area (the host fills it from the engine host's version counters).</summary>
 /// <param name="Force">Refresh everything (page activated, selection changed).</param>
 /// <param name="Slow">The ~2 Hz tick (every 15th 30 Hz tick): refresh state texts and other cheap-but-not-per-frame data.</param>
-public readonly record struct DetailTick(bool Force, bool Slow, bool TopologyChanged, bool RoutesChanged, bool ChannelsChanged)
+public readonly record struct DetailTick(bool Force, bool Slow, bool TopologyChanged, bool RoutesChanged, bool EntriesChanged)
 {
     public static DetailTick ForceAll => new(true, true, true, true, true);
 }

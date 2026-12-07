@@ -1,307 +1,322 @@
 {
+  "receivers": [
+    {
+      "id": "vmc-rx-1",
+      "protocol": "vmc",
+      "alias": "VMC :39540",
+      "port": 39540,
+      "loopbackOnly": false
+    }
+  ],
+  "transmitters": [
+    {
+      "id": "vmc-tx-1",
+      "protocol": "vmc",
+      "alias": "VMC \u2192 127.0.0.1:39539",
+      "host": "127.0.0.1",
+      "port": 39539,
+      "rateHz": 60
+    }
+  ],
   "sources": [
     {
-      "id": "in",
+      "id": "vmc-in-1",
       "kind": "vmc",
       "name": "VMC \u8F93\u5165",
-      "settings": {
-        "port": 39540
-      }
+      "settings": {},
+      "transceiver": "vmc-rx-1"
     }
   ],
   "outputs": [
     {
-      "id": "out",
+      "id": "vmc-out-1",
       "kind": "vmc",
       "name": "VMC \u8F93\u51FA",
-      "settings": {
-        "host": "127.0.0.1",
-        "port": 39539,
-        "rateHz": 60
-      }
+      "settings": {},
+      "transceiver": "vmc-tx-1"
     }
   ],
   "routes": [
     {
-      "outputId": "out",
-      "path": "Root",
-      "sourceId": "in"
+      "outputId": "vmc-out-1",
+      "entry": "/VMC/Ext/Root/Pos|root",
+      "sourceId": "vmc-in-1"
     },
     {
-      "outputId": "out",
-      "path": "Body/Hips",
-      "sourceId": "in"
+      "outputId": "vmc-out-1",
+      "entry": "/VMC/Ext/Bone/Pos|Hips",
+      "sourceId": "vmc-in-1"
     },
     {
-      "outputId": "out",
-      "path": "Body/Spine",
-      "sourceId": "in"
+      "outputId": "vmc-out-1",
+      "entry": "/VMC/Ext/Bone/Pos|LeftUpperLeg",
+      "sourceId": "vmc-in-1"
     },
     {
-      "outputId": "out",
-      "path": "Body/Chest",
-      "sourceId": "in"
+      "outputId": "vmc-out-1",
+      "entry": "/VMC/Ext/Bone/Pos|RightUpperLeg",
+      "sourceId": "vmc-in-1"
     },
     {
-      "outputId": "out",
-      "path": "Body/UpperChest",
-      "sourceId": "in"
+      "outputId": "vmc-out-1",
+      "entry": "/VMC/Ext/Bone/Pos|LeftLowerLeg",
+      "sourceId": "vmc-in-1"
     },
     {
-      "outputId": "out",
-      "path": "Body/Neck",
-      "sourceId": "in"
+      "outputId": "vmc-out-1",
+      "entry": "/VMC/Ext/Bone/Pos|RightLowerLeg",
+      "sourceId": "vmc-in-1"
     },
     {
-      "outputId": "out",
-      "path": "Body/Head",
-      "sourceId": "in"
+      "outputId": "vmc-out-1",
+      "entry": "/VMC/Ext/Bone/Pos|LeftFoot",
+      "sourceId": "vmc-in-1"
     },
     {
-      "outputId": "out",
-      "path": "Body/LeftEye",
-      "sourceId": "in"
+      "outputId": "vmc-out-1",
+      "entry": "/VMC/Ext/Bone/Pos|RightFoot",
+      "sourceId": "vmc-in-1"
     },
     {
-      "outputId": "out",
-      "path": "Body/RightEye",
-      "sourceId": "in"
+      "outputId": "vmc-out-1",
+      "entry": "/VMC/Ext/Bone/Pos|Spine",
+      "sourceId": "vmc-in-1"
     },
     {
-      "outputId": "out",
-      "path": "Body/Jaw",
-      "sourceId": "in"
+      "outputId": "vmc-out-1",
+      "entry": "/VMC/Ext/Bone/Pos|Chest",
+      "sourceId": "vmc-in-1"
     },
     {
-      "outputId": "out",
-      "path": "Body/LeftShoulder",
-      "sourceId": "in"
+      "outputId": "vmc-out-1",
+      "entry": "/VMC/Ext/Bone/Pos|Neck",
+      "sourceId": "vmc-in-1"
     },
     {
-      "outputId": "out",
-      "path": "Body/LeftUpperArm",
-      "sourceId": "in"
+      "outputId": "vmc-out-1",
+      "entry": "/VMC/Ext/Bone/Pos|Head",
+      "sourceId": "vmc-in-1"
     },
     {
-      "outputId": "out",
-      "path": "Body/LeftLowerArm",
-      "sourceId": "in"
+      "outputId": "vmc-out-1",
+      "entry": "/VMC/Ext/Bone/Pos|LeftShoulder",
+      "sourceId": "vmc-in-1"
     },
     {
-      "outputId": "out",
-      "path": "Body/LeftHand",
-      "sourceId": "in"
+      "outputId": "vmc-out-1",
+      "entry": "/VMC/Ext/Bone/Pos|RightShoulder",
+      "sourceId": "vmc-in-1"
     },
     {
-      "outputId": "out",
-      "path": "Body/LeftThumbProximal",
-      "sourceId": "in"
+      "outputId": "vmc-out-1",
+      "entry": "/VMC/Ext/Bone/Pos|LeftUpperArm",
+      "sourceId": "vmc-in-1"
     },
     {
-      "outputId": "out",
-      "path": "Body/LeftThumbIntermediate",
-      "sourceId": "in"
+      "outputId": "vmc-out-1",
+      "entry": "/VMC/Ext/Bone/Pos|RightUpperArm",
+      "sourceId": "vmc-in-1"
     },
     {
-      "outputId": "out",
-      "path": "Body/LeftThumbDistal",
-      "sourceId": "in"
+      "outputId": "vmc-out-1",
+      "entry": "/VMC/Ext/Bone/Pos|LeftLowerArm",
+      "sourceId": "vmc-in-1"
     },
     {
-      "outputId": "out",
-      "path": "Body/LeftIndexProximal",
-      "sourceId": "in"
+      "outputId": "vmc-out-1",
+      "entry": "/VMC/Ext/Bone/Pos|RightLowerArm",
+      "sourceId": "vmc-in-1"
     },
     {
-      "outputId": "out",
-      "path": "Body/LeftIndexIntermediate",
-      "sourceId": "in"
+      "outputId": "vmc-out-1",
+      "entry": "/VMC/Ext/Bone/Pos|LeftHand",
+      "sourceId": "vmc-in-1"
     },
     {
-      "outputId": "out",
-      "path": "Body/LeftIndexDistal",
-      "sourceId": "in"
+      "outputId": "vmc-out-1",
+      "entry": "/VMC/Ext/Bone/Pos|RightHand",
+      "sourceId": "vmc-in-1"
     },
     {
-      "outputId": "out",
-      "path": "Body/LeftMiddleProximal",
-      "sourceId": "in"
+      "outputId": "vmc-out-1",
+      "entry": "/VMC/Ext/Bone/Pos|LeftToes",
+      "sourceId": "vmc-in-1"
     },
     {
-      "outputId": "out",
-      "path": "Body/LeftMiddleIntermediate",
-      "sourceId": "in"
+      "outputId": "vmc-out-1",
+      "entry": "/VMC/Ext/Bone/Pos|RightToes",
+      "sourceId": "vmc-in-1"
     },
     {
-      "outputId": "out",
-      "path": "Body/LeftMiddleDistal",
-      "sourceId": "in"
+      "outputId": "vmc-out-1",
+      "entry": "/VMC/Ext/Bone/Pos|LeftEye",
+      "sourceId": "vmc-in-1"
     },
     {
-      "outputId": "out",
-      "path": "Body/LeftRingProximal",
-      "sourceId": "in"
+      "outputId": "vmc-out-1",
+      "entry": "/VMC/Ext/Bone/Pos|RightEye",
+      "sourceId": "vmc-in-1"
     },
     {
-      "outputId": "out",
-      "path": "Body/LeftRingIntermediate",
-      "sourceId": "in"
+      "outputId": "vmc-out-1",
+      "entry": "/VMC/Ext/Bone/Pos|Jaw",
+      "sourceId": "vmc-in-1"
     },
     {
-      "outputId": "out",
-      "path": "Body/LeftRingDistal",
-      "sourceId": "in"
+      "outputId": "vmc-out-1",
+      "entry": "/VMC/Ext/Bone/Pos|LeftThumbProximal",
+      "sourceId": "vmc-in-1"
     },
     {
-      "outputId": "out",
-      "path": "Body/LeftLittleProximal",
-      "sourceId": "in"
+      "outputId": "vmc-out-1",
+      "entry": "/VMC/Ext/Bone/Pos|LeftThumbIntermediate",
+      "sourceId": "vmc-in-1"
     },
     {
-      "outputId": "out",
-      "path": "Body/LeftLittleIntermediate",
-      "sourceId": "in"
+      "outputId": "vmc-out-1",
+      "entry": "/VMC/Ext/Bone/Pos|LeftThumbDistal",
+      "sourceId": "vmc-in-1"
     },
     {
-      "outputId": "out",
-      "path": "Body/LeftLittleDistal",
-      "sourceId": "in"
+      "outputId": "vmc-out-1",
+      "entry": "/VMC/Ext/Bone/Pos|LeftIndexProximal",
+      "sourceId": "vmc-in-1"
     },
     {
-      "outputId": "out",
-      "path": "Body/LeftUpperLeg",
-      "sourceId": "in"
+      "outputId": "vmc-out-1",
+      "entry": "/VMC/Ext/Bone/Pos|LeftIndexIntermediate",
+      "sourceId": "vmc-in-1"
     },
     {
-      "outputId": "out",
-      "path": "Body/LeftLowerLeg",
-      "sourceId": "in"
+      "outputId": "vmc-out-1",
+      "entry": "/VMC/Ext/Bone/Pos|LeftIndexDistal",
+      "sourceId": "vmc-in-1"
     },
     {
-      "outputId": "out",
-      "path": "Body/LeftFoot",
-      "sourceId": "in"
+      "outputId": "vmc-out-1",
+      "entry": "/VMC/Ext/Bone/Pos|LeftMiddleProximal",
+      "sourceId": "vmc-in-1"
     },
     {
-      "outputId": "out",
-      "path": "Body/LeftToes",
-      "sourceId": "in"
+      "outputId": "vmc-out-1",
+      "entry": "/VMC/Ext/Bone/Pos|LeftMiddleIntermediate",
+      "sourceId": "vmc-in-1"
     },
     {
-      "outputId": "out",
-      "path": "Body/RightShoulder",
-      "sourceId": "in"
+      "outputId": "vmc-out-1",
+      "entry": "/VMC/Ext/Bone/Pos|LeftMiddleDistal",
+      "sourceId": "vmc-in-1"
     },
     {
-      "outputId": "out",
-      "path": "Body/RightUpperArm",
-      "sourceId": "in"
+      "outputId": "vmc-out-1",
+      "entry": "/VMC/Ext/Bone/Pos|LeftRingProximal",
+      "sourceId": "vmc-in-1"
     },
     {
-      "outputId": "out",
-      "path": "Body/RightLowerArm",
-      "sourceId": "in"
+      "outputId": "vmc-out-1",
+      "entry": "/VMC/Ext/Bone/Pos|LeftRingIntermediate",
+      "sourceId": "vmc-in-1"
     },
     {
-      "outputId": "out",
-      "path": "Body/RightHand",
-      "sourceId": "in"
+      "outputId": "vmc-out-1",
+      "entry": "/VMC/Ext/Bone/Pos|LeftRingDistal",
+      "sourceId": "vmc-in-1"
     },
     {
-      "outputId": "out",
-      "path": "Body/RightThumbProximal",
-      "sourceId": "in"
+      "outputId": "vmc-out-1",
+      "entry": "/VMC/Ext/Bone/Pos|LeftLittleProximal",
+      "sourceId": "vmc-in-1"
     },
     {
-      "outputId": "out",
-      "path": "Body/RightThumbIntermediate",
-      "sourceId": "in"
+      "outputId": "vmc-out-1",
+      "entry": "/VMC/Ext/Bone/Pos|LeftLittleIntermediate",
+      "sourceId": "vmc-in-1"
     },
     {
-      "outputId": "out",
-      "path": "Body/RightThumbDistal",
-      "sourceId": "in"
+      "outputId": "vmc-out-1",
+      "entry": "/VMC/Ext/Bone/Pos|LeftLittleDistal",
+      "sourceId": "vmc-in-1"
     },
     {
-      "outputId": "out",
-      "path": "Body/RightIndexProximal",
-      "sourceId": "in"
+      "outputId": "vmc-out-1",
+      "entry": "/VMC/Ext/Bone/Pos|RightThumbProximal",
+      "sourceId": "vmc-in-1"
     },
     {
-      "outputId": "out",
-      "path": "Body/RightIndexIntermediate",
-      "sourceId": "in"
+      "outputId": "vmc-out-1",
+      "entry": "/VMC/Ext/Bone/Pos|RightThumbIntermediate",
+      "sourceId": "vmc-in-1"
     },
     {
-      "outputId": "out",
-      "path": "Body/RightIndexDistal",
-      "sourceId": "in"
+      "outputId": "vmc-out-1",
+      "entry": "/VMC/Ext/Bone/Pos|RightThumbDistal",
+      "sourceId": "vmc-in-1"
     },
     {
-      "outputId": "out",
-      "path": "Body/RightMiddleProximal",
-      "sourceId": "in"
+      "outputId": "vmc-out-1",
+      "entry": "/VMC/Ext/Bone/Pos|RightIndexProximal",
+      "sourceId": "vmc-in-1"
     },
     {
-      "outputId": "out",
-      "path": "Body/RightMiddleIntermediate",
-      "sourceId": "in"
+      "outputId": "vmc-out-1",
+      "entry": "/VMC/Ext/Bone/Pos|RightIndexIntermediate",
+      "sourceId": "vmc-in-1"
     },
     {
-      "outputId": "out",
-      "path": "Body/RightMiddleDistal",
-      "sourceId": "in"
+      "outputId": "vmc-out-1",
+      "entry": "/VMC/Ext/Bone/Pos|RightIndexDistal",
+      "sourceId": "vmc-in-1"
     },
     {
-      "outputId": "out",
-      "path": "Body/RightRingProximal",
-      "sourceId": "in"
+      "outputId": "vmc-out-1",
+      "entry": "/VMC/Ext/Bone/Pos|RightMiddleProximal",
+      "sourceId": "vmc-in-1"
     },
     {
-      "outputId": "out",
-      "path": "Body/RightRingIntermediate",
-      "sourceId": "in"
+      "outputId": "vmc-out-1",
+      "entry": "/VMC/Ext/Bone/Pos|RightMiddleIntermediate",
+      "sourceId": "vmc-in-1"
     },
     {
-      "outputId": "out",
-      "path": "Body/RightRingDistal",
-      "sourceId": "in"
+      "outputId": "vmc-out-1",
+      "entry": "/VMC/Ext/Bone/Pos|RightMiddleDistal",
+      "sourceId": "vmc-in-1"
     },
     {
-      "outputId": "out",
-      "path": "Body/RightLittleProximal",
-      "sourceId": "in"
+      "outputId": "vmc-out-1",
+      "entry": "/VMC/Ext/Bone/Pos|RightRingProximal",
+      "sourceId": "vmc-in-1"
     },
     {
-      "outputId": "out",
-      "path": "Body/RightLittleIntermediate",
-      "sourceId": "in"
+      "outputId": "vmc-out-1",
+      "entry": "/VMC/Ext/Bone/Pos|RightRingIntermediate",
+      "sourceId": "vmc-in-1"
     },
     {
-      "outputId": "out",
-      "path": "Body/RightLittleDistal",
-      "sourceId": "in"
+      "outputId": "vmc-out-1",
+      "entry": "/VMC/Ext/Bone/Pos|RightRingDistal",
+      "sourceId": "vmc-in-1"
     },
     {
-      "outputId": "out",
-      "path": "Body/RightUpperLeg",
-      "sourceId": "in"
+      "outputId": "vmc-out-1",
+      "entry": "/VMC/Ext/Bone/Pos|RightLittleProximal",
+      "sourceId": "vmc-in-1"
     },
     {
-      "outputId": "out",
-      "path": "Body/RightLowerLeg",
-      "sourceId": "in"
+      "outputId": "vmc-out-1",
+      "entry": "/VMC/Ext/Bone/Pos|RightLittleIntermediate",
+      "sourceId": "vmc-in-1"
     },
     {
-      "outputId": "out",
-      "path": "Body/RightFoot",
-      "sourceId": "in"
+      "outputId": "vmc-out-1",
+      "entry": "/VMC/Ext/Bone/Pos|RightLittleDistal",
+      "sourceId": "vmc-in-1"
     },
     {
-      "outputId": "out",
-      "path": "Body/RightToes",
-      "sourceId": "in"
+      "outputId": "vmc-out-1",
+      "entry": "/VMC/Ext/Bone/Pos|UpperChest",
+      "sourceId": "vmc-in-1"
     }
   ],
-  "channelTimeoutSeconds": 1
+  "entryTimeoutSeconds": 1
 }

@@ -1,20 +1,24 @@
 <Solution>
   <Folder Name="/src/">
     <Project Path="src/VrMocapBox.Adapters.SteamVR/VrMocapBox.Adapters.SteamVR.csproj" />
+    <Project Path="src/VrMocapBox.Adapters.Vmb/VrMocapBox.Adapters.Vmb.csproj" />
     <Project Path="src/VrMocapBox.Adapters.Vmc/VrMocapBox.Adapters.Vmc.csproj" />
     <Project Path="src/VrMocapBox.Adapters.Vmt/VrMocapBox.Adapters.Vmt.csproj" />
     <Project Path="src/VrMocapBox.App/VrMocapBox.App.csproj" />
     <Project Path="src/VrMocapBox.Cli/VrMocapBox.Cli.csproj" />
     <Project Path="src/VrMocapBox.Core/VrMocapBox.Core.csproj" />
     <Project Path="src/VrMocapBox.Osc/VrMocapBox.Osc.csproj" />
+    <Project Path="src/VrMocapBox.OscTransport/VrMocapBox.OscTransport.csproj" />
     <Project Path="src/VrMocapBox.Runtime/VrMocapBox.Runtime.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/VrMocapBox.Adapters.SteamVR.Tests/VrMocapBox.Adapters.SteamVR.Tests.csproj" />
+    <Project Path="tests/VrMocapBox.Adapters.Vmb.Tests/VrMocapBox.Adapters.Vmb.Tests.csproj" />
     <Project Path="tests/VrMocapBox.Adapters.Vmc.Tests/VrMocapBox.Adapters.Vmc.Tests.csproj" />
     <Project Path="tests/VrMocapBox.Adapters.Vmt.Tests/VrMocapBox.Adapters.Vmt.Tests.csproj" />
     <Project Path="tests/VrMocapBox.Core.Tests/VrMocapBox.Core.Tests.csproj" />
     <Project Path="tests/VrMocapBox.Osc.Tests/VrMocapBox.Osc.Tests.csproj" />
+    <Project Path="tests/VrMocapBox.OscTransport.Tests/VrMocapBox.OscTransport.Tests.csproj" />
     <Project Path="tests/VrMocapBox.Runtime.Tests/VrMocapBox.Runtime.Tests.csproj" />
   </Folder>
 </Solution>
