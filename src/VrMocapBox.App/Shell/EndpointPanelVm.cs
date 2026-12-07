@@ -37,12 +37,14 @@ public sealed partial class EndpointPanelVm : ObservableObject
     private readonly RoutingService _routing;
     private readonly IDialogService _dialogs;
     private readonly EndpointUiRegistry _ui;
+    private readonly IEnvironmentState _environment;
+    private readonly INavigator _navigator;
     private readonly IShellActions _shell;
 
-    public EndpointPanelVm(bool isSource, EngineHost host, RoutingService routing, IDialogService dialogs, EndpointUiRegistry ui, IShellActions shell)
+    public EndpointPanelVm(bool isSource, EngineHost host, RoutingService routing, IDialogService dialogs, IEnvironmentState environment, INavigator navigator, EndpointUiRegistry ui, IShellActions shell)
     {
         IsSource = isSource;
-        _host = host; _routing = routing; _dialogs = dialogs; _ui = ui; _shell = shell;
+        _host = host; _routing = routing; _dialogs = dialogs; _ui = ui; _environment = environment; _navigator = navigator; _shell = shell;
         AddKinds = host.Registry.Factories.Where(f => f.IsSource == isSource).Select(f => new AddKindVm(f)).ToList();
         Relabel();
     }
@@ -76,7 +78,7 @@ public sealed partial class EndpointPanelVm : ObservableObject
         Cards.Clear();
         foreach (var e in endpoints)
             Cards.Add(old.TryGetValue(e, out var card) ? card
-                : e is ISource s ? new EndpointCardVm(_host, _routing, _dialogs, _ui, s) : new EndpointCardVm(_host, _routing, _dialogs, _ui, (IOutput)e));
+                : e is ISource s ? new EndpointCardVm(_host, _routing, _dialogs, _environment, _navigator, _ui, s) : new EndpointCardVm(_host, _routing, _dialogs, _environment, _navigator, _ui, (IOutput)e));
         if (selected is not null) SelectedCard = Cards.FirstOrDefault(c => c.Id == selected);
         return true;
     }

@@ -9,10 +9,8 @@ namespace VrMocapBox.Runtime;
 public sealed record LayoutPreferences(double? DetailHeight = null, double? SourcesWidthRatio = null);
 
 /// <summary>
-/// Per-user application preferences (<c>settings.json</c>). <see cref="Language"/> null means "follow the system language".
-/// <see cref="FirewallNoticeDismissed"/>: the user chose "don't show again" on the Windows Firewall notice.
-/// </summary>
-public sealed record AppPreferences(string? Language = null, LayoutPreferences? Layout = null, bool FirewallNoticeDismissed = false)
+/// Per-user application preferences (<c>settings.json</c>). <see cref="Language"/> null means "follow the system language"./// </summary>
+public sealed record AppPreferences(string? Language = null, LayoutPreferences? Layout = null)
 {
     public LayoutPreferences LayoutOrDefault => Layout ?? new LayoutPreferences();
 

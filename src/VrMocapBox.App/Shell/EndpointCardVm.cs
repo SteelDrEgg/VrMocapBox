@@ -20,11 +20,11 @@ public sealed partial class EndpointCardVm : ObservableObject
     private readonly EngineHost _host;
     private readonly IEndpointUiModule _module;
 
-    public EndpointCardVm(EngineHost host, RoutingService routing, IDialogService dialogs, EndpointUiRegistry ui, ISource source)
-        : this(host, ui, EndpointUiContext.ForSource(host, routing, dialogs, source)) { }
+    public EndpointCardVm(EngineHost host, RoutingService routing, IDialogService dialogs, IEnvironmentState environment, INavigator navigator, EndpointUiRegistry ui, ISource source)
+        : this(host, ui, EndpointUiContext.ForSource(host, routing, dialogs, environment, navigator, source)) { }
 
-    public EndpointCardVm(EngineHost host, RoutingService routing, IDialogService dialogs, EndpointUiRegistry ui, IOutput output)
-        : this(host, ui, EndpointUiContext.ForOutput(host, routing, dialogs, output)) { }
+    public EndpointCardVm(EngineHost host, RoutingService routing, IDialogService dialogs, IEnvironmentState environment, INavigator navigator, EndpointUiRegistry ui, IOutput output)
+        : this(host, ui, EndpointUiContext.ForOutput(host, routing, dialogs, environment, navigator, output)) { }
 
     private EndpointCardVm(EngineHost host, EndpointUiRegistry ui, EndpointUiContext context)
     {

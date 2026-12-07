@@ -19,7 +19,7 @@ public sealed record FirewallFixOutcome(FirewallFixResult Result, int ExitCode =
 
 /// <summary>
 /// What a front end needs for the firewall: a read-only check (blocking, call it off the UI thread), the one-click fix (an elevated
-/// helper process behind a UAC prompt) and the Windows network settings. Implemented by <see cref="WindowsFirewallAccess"/>; tests and
+/// helper process behind a UAC prompt). Implemented by <see cref="WindowsFirewallAccess"/>; tests and
 /// smoke runs substitute their own.
 /// </summary>
 public interface IFirewallAccess
@@ -35,9 +35,6 @@ public interface IFirewallAccess
 
     /// <summary>Runs the fix elevated (UAC prompt) and waits for it. Never throws.</summary>
     Task<FirewallFixOutcome> AllowAsync(CancellationToken cancellationToken = default);
-
-    /// <summary>Opens the Windows network settings (where a network is switched between public and private).</summary>
-    void OpenNetworkSettings();
 }
 
 /// <summary>The real Windows Firewall, through <see cref="WindowsFirewallStore"/> (read) and <see cref="FirewallHelper"/> (elevated fix).</summary>
@@ -87,13 +84,6 @@ public sealed class WindowsFirewallAccess : IFirewallAccess
             try { return FirewallHelper.OutcomeFromExitCode(process.ExitCode); }
             catch (Exception ex) { return new(FirewallFixResult.Failed, Error: ex.Message); }
         }
-    }
-
-    public void OpenNetworkSettings()
-    {
-        if (!IsSupported) return;
-        try { Process.Start(new ProcessStartInfo("ms-settings:network-status") { UseShellExecute = true })?.Dispose(); }
-        catch (Exception) { }
     }
 }
 
@@ -163,40 +153,47 @@ public static class FirewallTexts
             _ => L.T("runtime.firewall.profile.public"),
         }));
 
-    private static string Listening(FirewallStatus s)
-        => s.Ports.Count == 0 ? "" : L.F("runtime.firewall.listening", string.Join(", ", s.Ports));
-
-    /// <summary>One-paragraph notice for a status that <see cref="FirewallStatus.NeedsAttention"/> ("" otherwise).</summary>
-    public static string Notice(FirewallStatus s) => s.Verdict switch
+    /// <summary>
+    /// The status in short lines: whether remote data gets through, the current network type, whether the program is allowed; when the
+    /// data is blocked on a network that is not private, a line to edit the rules by hand (the one-click fix only covers private networks).
+    /// </summary>
+    public static IReadOnlyList<string> StatusLines(FirewallStatus s)
     {
-        FirewallVerdict.NotAllowed when s.InboundRestricted => L.T("runtime.firewall.notice.restricted") + Listening(s),
-        FirewallVerdict.NotAllowed when s.HasProgramBlockRules => L.T("runtime.firewall.notice.blocked") + Listening(s),
-        FirewallVerdict.NotAllowed => L.T("runtime.firewall.notice.not_allowed") + Listening(s),
-        FirewallVerdict.NonPrivateNetwork => L.T("runtime.firewall.notice.non_private") + Listening(s),
-        _ => "",
-    };
-
-    /// <summary>Full description of a status (the Tools menu check): verdict, caveats, current network type and the program.</summary>
-    public static string Summary(FirewallStatus s, string? programPath)
-    {
-        var lines = new List<string>();
         switch (s.Verdict)
         {
-            case FirewallVerdict.NotSupported: return L.T("runtime.firewall.summary.not_supported");
-            case FirewallVerdict.Unknown: return L.F("runtime.firewall.summary.unknown", s.Error ?? "");
-            case FirewallVerdict.FirewallOff: lines.Add(L.T("runtime.firewall.summary.off")); break;
-            case FirewallVerdict.Allowed:
-                lines.Add(L.T("runtime.firewall.summary.allowed") + Listening(s));
-                if (s.BlockedProfiles != FirewallProfiles.None) lines.Add(L.F("runtime.firewall.summary.also_blocked", ProfileNames(s.BlockedProfiles)));
-                break;
-            default:
-                lines.Add(Notice(s));
-                break;
+            case FirewallVerdict.NotSupported: return [L.T("runtime.firewall.summary.not_supported")];
+            case FirewallVerdict.Unknown: return [L.F("runtime.firewall.summary.unknown", s.Error ?? "")];
         }
+        var lines = new List<string>
+        {
+            L.T(s.Verdict switch
+            {
+                FirewallVerdict.Allowed or FirewallVerdict.FirewallOff => "runtime.firewall.status.allowed",
+                _ => "runtime.firewall.status.blocked",
+            }),
+            L.F("runtime.firewall.status.network", s.CurrentProfiles == FirewallProfiles.None ? L.T("runtime.firewall.status.unknown") : ProfileNames(s.CurrentProfiles)),
+        };
+        if (s.Verdict != FirewallVerdict.FirewallOff) lines.Add(L.F("runtime.firewall.status.program", AllowedValue(s)));
+        if (s.NeedsAttention && s.CurrentProfiles != FirewallProfiles.None && (s.CurrentProfiles & FirewallEvaluator.TargetProfile) == 0)
+            lines.Add(L.F("runtime.firewall.status.edit_manually", ProfileNames(s.CurrentProfiles)));
+        return lines;
+    }
+
+    private static string AllowedValue(FirewallStatus s) => s.Verdict switch
+    {
+        FirewallVerdict.NonPrivateNetwork => L.F("runtime.firewall.status.only", ProfileNames(FirewallEvaluator.TargetProfile)),
+        FirewallVerdict.Allowed when s.BlockedProfiles != FirewallProfiles.None && (FirewallProfiles.All & ~s.BlockedProfiles) != FirewallProfiles.None
+            => L.F("runtime.firewall.status.only", ProfileNames(FirewallProfiles.All & ~s.BlockedProfiles)),
+        FirewallVerdict.Allowed => L.T("runtime.firewall.status.yes"),
+        _ => L.T("runtime.firewall.status.no"),
+    };
+
+    /// <summary>The full status (the Tools menu check): <see cref="StatusLines"/> and the rules for all programs that block it too.</summary>
+    public static string Summary(FirewallStatus s)
+    {
+        var lines = StatusLines(s).ToList();
         if (s.Verdict == FirewallVerdict.NotAllowed && s.OtherBlockingRuleNames.Count > 0)
             lines.Add(L.F("runtime.firewall.summary.other_rules", string.Join(L.T("runtime.firewall.separator"), s.OtherBlockingRuleNames)));
-        if (s.CurrentProfiles != FirewallProfiles.None) lines.Add(L.F("runtime.firewall.summary.current_networks", ProfileNames(s.CurrentProfiles)));
-        if (!string.IsNullOrEmpty(programPath)) lines.Add(L.F("runtime.firewall.summary.program", programPath));
         return string.Join(Environment.NewLine, lines);
     }
 

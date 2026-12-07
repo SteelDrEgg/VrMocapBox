@@ -1,5 +1,6 @@
 using Avalonia.Media;
 using VrMocapBox.App.Detail;
+using VrMocapBox.App.Endpoints.SteamVr;
 using VrMocapBox.App.Endpoints.Vmc;
 using VrMocapBox.App.Endpoints.Vmt;
 
@@ -24,8 +25,7 @@ public sealed class EndpointUiRegistry
         r.Register(new VmcUiModule());
         r.Register(new DefaultEndpointUi("vmc", false, Color.Parse("#2E9E6B")));
         r.Register(new VmtUiModule());
-        // SteamVR needs no dedicated pages, only a badge color.
-        r.Register(new DefaultEndpointUi("steamvr", true, Color.Parse("#C98A1B")));
+        r.Register(new SteamVrUiModule());
         return r;
     }
 

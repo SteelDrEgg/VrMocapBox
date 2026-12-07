@@ -64,18 +64,6 @@ public sealed class AppPreferencesTests : IDisposable
     }
 
     [Fact]
-    public void FirewallNoticeDismissalRoundTripsAndDefaultsToFalse()
-    {
-        Assert.False(Store.Load().FirewallNoticeDismissed);
-        Assert.True(Store.Save(new AppPreferences("zh-CN", FirewallNoticeDismissed: true), out var err), err);
-        Assert.Contains("\"firewallNoticeDismissed\": true", File.ReadAllText(Path.Combine(_dir, "settings.json")));
-        Assert.True(Store.Load().FirewallNoticeDismissed);
-        // older files without the key
-        File.WriteAllText(Path.Combine(_dir, "settings.json"), """{"language":"en-US"}""");
-        Assert.False(Store.Load().FirewallNoticeDismissed);
-    }
-
-    [Fact]
     public void NonPositiveLayoutValuesAreDropped()
     {
         Directory.CreateDirectory(_dir);

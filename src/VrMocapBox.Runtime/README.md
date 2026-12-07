@@ -14,7 +14,7 @@
 | `EndpointSettingsCodec`/`EndpointValidator`：按 `EndpointField` 描述符做设置读写与校验，源端口冲突检查 | 字段描述符的定义——在各适配器工厂（类型在 `Core`） |
 | `AppPreferencesStore`/`AppPreferences`：`settings.json`（语言、窗口布局）读写与语言解析；`EndpointDefaults`：新端点的默认名称/设置 | |
 | `RuntimeServices`：注册表 + 按需创建的 `VmbDriverService`；`RuntimePaths`：数据目录；`EndpointInfo`：状态/目标/诊断文本 | |
-| Windows 防火墙：读取规则（COM，只读不需管理员）、判断本程序能否收到其他电脑的 UDP、一键修复的最小改动与提权辅助进程、相关文案 | 提示条、确认框、UAC 之外的任何界面——在 `App`（`Shell/FirewallVm`） |
+| Windows 防火墙：读取规则（COM，只读不需管理员）、判断本程序能否收到其他电脑的 UDP、一键修复的最小改动与提权辅助进程、相关文案 | 提示条、确认框、UAC 之外的任何界面——在 `App`（`Shell/AppNavigator`） |
 
 ## 依赖 / 禁止依赖
 
@@ -48,10 +48,10 @@
 - **`EngineHost(RuntimeServices, ownsServices = false)`**：`Engine` 事件在后台线程触发，这里只改计数器/脏标记，界面在自己的定时器里轮询 `TopologyVersion`/`RoutesVersion`/`ChannelsVersion`、`IsDirty`、`Faults`。`SyncRoutes()` 依次调用 `Registry.RouteObservers`：路由表 `Changed` 时自动调用，`Load`/`ReplaceSource`/`ReplaceOutput` 期间挂起、结束时只调用一次；界面在路由表之外需要强制同步时（把设备拖入某行）也调它。`ReplaceSource/Output` 重建同 id 端点并还原路由；`RemoveOutput` 同时清掉故障记录。
 - **`ProfileSession(host, paths = null, autosave = true)`**：纯数据，没有自己的定时器；界面定时调 `Tick()`（测试用 `Tick(long nowTicks)`），脏且距最后一次修改超过 `AutosaveDelayMs`（1500）才写 `last.json`；未命名配置随后变干净，已命名文件保持脏直到显式保存。`Initialize(initial?)` 加载 initial 或 `last.json` 并启动引擎，返回要显示的状态文本（失败为“加载上次的配置失败: …”，有警告为“加载警告: …”，否则 null）。`Open/Save/SaveAs` 返回 `ProfileResult(Ok, Message)`；`NeedsDiscardConfirmation` 仅在“已命名文件且有未保存更改”时为 true。
 - **`RoutingService(host)`**：`CountOutputsFedBy(sourceId)`（有路由的输出个数，卡片用）；`Apply` 无冲突直接应用，有冲突什么也不改并返回 `RouteConflict` 列表；`Resolve(…, ConflictResolution, replaceSet?)`；`GetCell` → `RouteCellInfo`；`GetOutputRoutes` 已按 Root→骨骼解剖顺序→字母序排好；`GetWarnings` 为 Root/Hips 来源不一致的中文提示，否则取库的校验信息。冲突对话框 VM 在 `App`，只消费这些结果。
-- **`VmtOutputService(host)`**：`AssignDevice(output, index, sourceId, path)`（path=null → 删路由并清空行；否则 ReplaceAll 路由 + `AssignPathToRow` + `SyncRoutes`）、`GetDeviceOptions`、`GetDriverHints()`（驱动未运行 / 已过时）、`GetSnapshot` → `VmtOutputSnapshot(ShowDriverHint, ShowOutdatedHint, Rows)`；驱动提示由 `host.Driver.Status`（`!DriverAlive` / `DriverAlive && DriverOutdated`）得出。
+- **`VmtOutputService(host)`**：`AssignDevice(output, index, sourceId, path)`（path=null → 删路由并清空行；否则 ReplaceAll 路由 + `AssignPathToRow` + `SyncRoutes`）、`GetDeviceOptions`、`GetSnapshot` → `VmtOutputSnapshot(Rows)`；驱动提示不在这里，见 `IEnvironmentState` 与 `VmbDriverDiagnosis`。
 - **设置编解码与校验**：值一律是字符串（Bool 为 `"true"`/`"false"`，选项为选项值）；`BuildSettings(fields, values, original)` 在原设置上覆盖字段，保留未知键，按字段类型写 JSON 类型（`IntChoice` 写数字）。校验：名称非空；Int 必须整数，`IsPort` 字段 1–65535；Double 为 0–1000 的正数；Text 非空。端口冲突通过工厂的 `IUdpPortClaim`：先查引擎里其他声明同端口的源，再用 `UdpOscReceiver.IsPortAvailable` 查是否被其他程序占用（编辑时源自己的端口不算）。
 - **数据目录**：`RuntimePaths.Default` = `%APPDATA%\VrMocapBox`，`LastProfile` = `last.json`，`Settings` = `settings.json`；测试注入临时目录。
-- **偏好设置**：`settings.json` 的键为 `language`、`layout`、`firewallNoticeDismissed`（防火墙提示条"不再提示"）。`AppPreferencesStore(paths).Load()` 永不抛异常（文件缺失/损坏/非法布局值 → 默认值）；`Save(prefs, out error)` 先写临时文件再替换，失败返回 false 并给出消息。`AppPreferences.ResolveLanguage(preferred, uiCulture, available)`：偏好语言可用就用它，否则系统语言以 zh 开头用 zh-CN，其余 en-US。
+- **偏好设置**：`settings.json` 的键为 `language`、`layout`。`AppPreferencesStore(paths).Load()` 永不抛异常（文件缺失/损坏/非法布局值 → 默认值）；`Save(prefs, out error)` 先写临时文件再替换，失败返回 false 并给出消息。`AppPreferences.ResolveLanguage(preferred, uiCulture, available)`：偏好语言可用就用它，否则系统语言以 zh 开头用 zh-CN，其余 en-US。
 - **新端点默认值**：`EndpointDefaults.SuggestName` 同一侧重名时追加 " 2"、" 3"…；`SuggestSettings` 按字段默认值生成设置，源的 `IsPort` 字段在 `CheckSourcePort` 报冲突时整体加 1（最多 100 次，之后返回最后一次的结果）。
 - **线程**：Runtime 不创建线程也不持有 UI 同步上下文；所有类型假定由“界面线程 + 引擎后台线程”访问，需要线程安全的部分（`EngineHost` 计数器、`Faults`）已处理。回调（观察者、`OutputFaulted`）可能来自后台线程。
 - **Windows 防火墙**（只在 Windows 上；其他系统 `IsSupported=false`）：

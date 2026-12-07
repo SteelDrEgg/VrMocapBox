@@ -5,7 +5,7 @@ using VrMocapBox.Runtime;
 
 namespace VrMocapBox.App.Endpoints.Vmt;
 
-/// <summary>SteamVR (VMT) output: the common status and settings pages (the status page gets the driver hints) and the virtual tracker list as the routing page.</summary>
+/// <summary>SteamVR (VMT) output: the common status and settings pages (the status page gets the driver hint) and the virtual tracker list as the routing page.</summary>
 public sealed class VmtUiModule : IEndpointUiModule
 {
     public string Kind => "vmt";
@@ -15,13 +15,12 @@ public sealed class VmtUiModule : IEndpointUiModule
     public IReadOnlyList<IDetailPage> CreatePages(EndpointUiContext ctx)
     {
         var status = new StatusPage(ctx);
-        status.Extras.Add(new VmtDriverHintVm(new VmtOutputService(ctx.Host)));
+        status.Extras.Add(VmtHints.Create(ctx));
         return [status, new SettingsPage(ctx), new VmtTrackersPage(ctx)];
     }
 
     public void RegisterViews(PageViewRegistry views)
     {
         views.Register<VmtTrackersPage>(() => new VmtTrackersView());
-        views.Register<VmtDriverHintVm>(() => new VmtDriverHintView());
     }
 }

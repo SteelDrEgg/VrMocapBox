@@ -164,15 +164,31 @@ internal sealed partial class WindowsFirewallStore : IDisposable
         finally { Release(rule); }
     }
 
-    private static FirewallRule ToModel(INetFwRule rule, int protocol) => new(
-        rule.get_Name() ?? "",
-        GetBool(rule.get_Enabled),
-        GetInt(rule.get_Action) == (int)FirewallRuleAction.Allow ? FirewallRuleAction.Allow : FirewallRuleAction.Block,
-        protocol,
-        (FirewallProfiles)(GetInt(rule.get_Profiles) & (int)FirewallProfiles.All),
-        rule.get_ApplicationName(),
-        rule.get_ServiceName(),
-        protocol == FirewallRule.ProtocolUdp ? rule.get_LocalPorts() : null);
+    private static FirewallRule ToModel(INetFwRule rule, int protocol)
+    {
+        string? package = null;
+        bool conditional = false;
+        // INetFwRule3 (Windows 8+): Store-app rules carry an AppContainer SID and no program path; they do not apply to desktop programs
+        if ((object)rule is INetFwRule3 r3)
+        {
+            package = r3.get_LocalAppPackageId();
+            conditional = !string.IsNullOrWhiteSpace(r3.get_LocalUserAuthorizedList())
+                          || !string.IsNullOrWhiteSpace(r3.get_RemoteUserAuthorizedList())
+                          || !string.IsNullOrWhiteSpace(r3.get_RemoteMachineAuthorizedList())
+                          || GetInt(r3.get_SecureFlags) != 0;
+        }
+        return new(
+            rule.get_Name() ?? "",
+            GetBool(rule.get_Enabled),
+            GetInt(rule.get_Action) == (int)FirewallRuleAction.Allow ? FirewallRuleAction.Allow : FirewallRuleAction.Block,
+            protocol,
+            (FirewallProfiles)(GetInt(rule.get_Profiles) & (int)FirewallProfiles.All),
+            rule.get_ApplicationName(),
+            rule.get_ServiceName(),
+            protocol == FirewallRule.ProtocolUdp ? rule.get_LocalPorts() : null,
+            string.IsNullOrWhiteSpace(package) ? null : package,
+            conditional);
+    }
 
     // Numeric getters take a zero-initialized ref: FirewallAPI ORs profile bits into the caller's out value instead of assigning it
     // (IDispatch callers pass a zeroed VARIANT; the generated stubs would pass an uninitialized local).
@@ -330,5 +346,31 @@ internal sealed partial class WindowsFirewallStore : IDisposable
         [PreserveSig] int put_EdgeTraversal();    // 40 (stub)
         void get_Action(ref int action);          // 41
         void put_Action(int action);              // 42
+    }
+
+    [GeneratedComInterface(StringMarshalling = StringMarshalling.Custom, StringMarshallingCustomType = typeof(BStrStringMarshaller))]
+    [Guid("9C27C8DA-189B-4DDE-89F7-8B39A316782C")]
+    internal partial interface INetFwRule2 : INetFwRule
+    {
+        [PreserveSig] int get_EdgeTraversalOptions(); // 43 (stub)
+        [PreserveSig] int put_EdgeTraversalOptions(); // 44 (stub)
+    }
+
+    [GeneratedComInterface(StringMarshalling = StringMarshalling.Custom, StringMarshallingCustomType = typeof(BStrStringMarshaller))]
+    [Guid("B21563FF-D696-4222-AB46-4E89B73AB34A")]
+    internal partial interface INetFwRule3 : INetFwRule2
+    {
+        string? get_LocalAppPackageId();              // 45
+        [PreserveSig] int put_LocalAppPackageId();    // 46 (stub)
+        [PreserveSig] int get_LocalUserOwner();       // 47 (stub)
+        [PreserveSig] int put_LocalUserOwner();       // 48 (stub)
+        string? get_LocalUserAuthorizedList();        // 49
+        [PreserveSig] int put_LocalUserAuthorizedList(); // 50 (stub)
+        string? get_RemoteUserAuthorizedList();       // 51
+        [PreserveSig] int put_RemoteUserAuthorizedList(); // 52 (stub)
+        string? get_RemoteMachineAuthorizedList();    // 53
+        [PreserveSig] int put_RemoteMachineAuthorizedList(); // 54 (stub)
+        void get_SecureFlags(ref int flags);          // 55
+        [PreserveSig] int put_SecureFlags();          // 56 (stub)
     }
 }

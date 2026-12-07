@@ -1,0 +1,30 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:VrMocapBox.App.Endpoints.Common"
+             x:Class="VrMocapBox.App.Endpoints.Common.HintsView"
+             x:DataType="c:HintsVm">
+  <ItemsControl ItemsSource="{Binding Items}">
+    <ItemsControl.ItemsPanel>
+      <ItemsPanelTemplate><StackPanel Spacing="6" /></ItemsPanelTemplate>
+    </ItemsControl.ItemsPanel>
+    <ItemsControl.ItemTemplate>
+      <DataTemplate x:DataType="c:HintItemVm">
+        <Border Background="{DynamicResource AppWarnBackgroundBrush}" BorderBrush="{DynamicResource AppWarnBorderBrush}" BorderThickness="1" CornerRadius="4" Padding="8,6">
+          <StackPanel Spacing="6">
+            <TextBlock Text="{Binding Text}" TextWrapping="Wrap" />
+            <ItemsControl ItemsSource="{Binding Buttons}" IsVisible="{Binding HasButtons}">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="6" /></ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="c:HintButtonVm">
+                  <Button Classes="small" Classes.accent="{Binding IsPrimary}" Content="{Binding Label}" Command="{Binding Command}" />
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+        </Border>
+      </DataTemplate>
+    </ItemsControl.ItemTemplate>
+  </ItemsControl>
+</UserControl>

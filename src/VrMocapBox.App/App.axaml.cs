@@ -36,28 +36,33 @@ public partial class App : Application
             Loc.AddOverrideDirectory(Path.Combine(AppContext.BaseDirectory, "locales"));
             Loc.Language = smoke ? "zh-CN" : AppPreferences.ResolveLanguage(prefs.Language, CultureInfo.CurrentUICulture, Loc.AvailableLanguages);
 
-            var host = new EngineHost(new RuntimeServices(startDriver: true), ownsServices: true);
+            var services = new RuntimeServices(startDriver: true);
+            var host = new EngineHost(services, ownsServices: true);
             var window = new MainWindow();
             IDialogService dialogs = smoke ? new AutoDialogService() : new DialogService(() => window);
-            // smoke tests never read or change the real firewall
+            // smoke tests never read or change the real firewall and never launch Steam / Windows Security
             IFirewallAccess firewall = smoke ? new SmokeFirewallAccess() : new WindowsFirewallAccess();
-            var vm = new MainViewModel(host, dialogs, new ProfileSession(host, autosave: !smoke), store, prefs, firewall);
+            var environment = EnvironmentState.CreateDefault(services, firewall);
+            var openedUris = new List<string>();
+            var vm = new MainViewModel(host, dialogs, new ProfileSession(host, autosave: !smoke), store, prefs, environment, smoke ? openedUris.Add : null);
             window.DataContext = vm;
             window.Attach(vm);
             desktop.MainWindow = window;
-            desktop.Exit += (_, _) => { vm.Dispose(); host.Dispose(); };
+            desktop.Exit += (_, _) => { vm.Dispose(); environment.Dispose(); host.Dispose(); };
             vm.Initialize(smoke ? SmokeProfile() : null);
-            if (smoke) RunSmoke(desktop, vm, host, (AutoDialogService)dialogs, (SmokeFirewallAccess)firewall);
+            if (smoke) RunSmoke(desktop, vm, host, environment, (AutoDialogService)dialogs, (SmokeFirewallAccess)firewall, openedUris);
         }
         base.OnFrameworkInitializationCompleted();
     }
 
     private static readonly List<Avalonia.Controls.Window> _smokeDialogs = new();
+    private const int SmokeSourcePort = 39540;
 
     // The smoke profile deliberately uses Chinese names (CJK paths through the UI); see the allowlist in the App localization test.
     private static ProfileConfig SmokeProfile()
     {
-        var empty = System.Text.Json.JsonSerializer.SerializeToElement(new { port = 0 });
+        // a real network port: the firewall hint needs one (the smoke firewall reports it as blocked until the fix ran)
+        var empty = System.Text.Json.JsonSerializer.SerializeToElement(new { port = SmokeSourcePort });
         var outS = System.Text.Json.JsonSerializer.SerializeToElement(new { host = "127.0.0.1", port = 39539, rateHz = 30 });
         return new ProfileConfig(
             [new("smoke-in", "vmc", "Smoke 输入", empty)],
@@ -73,16 +78,28 @@ public partial class App : Application
         if (!condition) throw new Exception("smoke: " + what);
     }
 
-    /// <summary>Exercises the shell (panels, selection, add / settings / routing / delete, language, firewall notice) for ~3 s, then exits with code 0.</summary>
-    private static void RunSmoke(IClassicDesktopStyleApplicationLifetime desktop, MainViewModel vm, EngineHost host, AutoDialogService dialogs, SmokeFirewallAccess firewall)
+    /// <summary>Exercises the shell (panels, selection, add / settings / routing / delete, language, firewall hint and navigator) for ~3 s, then exits with code 0.</summary>
+    private static void RunSmoke(IClassicDesktopStyleApplicationLifetime desktop, MainViewModel vm, EngineHost host, IEnvironmentState environment, AutoDialogService dialogs,
+        SmokeFirewallAccess firewall, List<string> openedUris)
     {
-        int step = 0;
+        int step = 0, waited = 0;
+        Func<bool>? waitFor = null; // the background environment checks need a moment: the script pauses until the condition holds
+        HintsVm? Hints() => (vm.Detail?.SelectedPage as StatusPage)?.Extras.OfType<HintsVm>().FirstOrDefault();
         string? addedSource = null, addedSource2 = null, addedOutput = null;
         var timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(100) };
         timer.Tick += (_, _) =>
         {
             try
             {
+                if (waitFor is not null)
+                {
+                    if (!waitFor())
+                    {
+                        if (++waited > 50) throw new Exception($"timed out waiting (before step {step + 1})");
+                        return;
+                    }
+                    waitFor = null; waited = 0;
+                }
                 step++;
                 if (step == 2)
                 {
@@ -93,22 +110,34 @@ public partial class App : Application
                     src.Store.WriteScalar(new ChannelDescriptor(ChannelPath.Face("JawOpen"), ChannelType.Scalar), 0.5f);
                     vm.Sources.SelectedCard = vm.Sources.Cards.First(c => c.Id == "smoke-in");
                     Require(vm.Detail is not null && vm.SelectedCard?.Id == "smoke-in", "selecting a source builds its detail");
+                    // the status page of the source asks the environment about its port; wait for the (fake) blocked firewall to show up as a hint
+                    Require(Hints() is not null, "the source status page has a hints extra");
+                    environment.RefreshNow();
+                    waitFor = () => { vm.Tick(true); return Hints()?.Items is [var item] && HasText(desktop, item.Text); }; // shown and rendered
                 }
                 if (step == 3)
                 {
-                    // the startup check found "not allowed": the notice is shown with its fix button
-                    Require(vm.Firewall.IsSupported && vm.Firewall.ShowNotice && vm.Firewall.CanFix, "firewall notice shown at startup");
-                    Require(HasText(desktop, vm.Firewall.NoticeText) && vm.Firewall.NoticeText.Contains("39540"), "firewall notice text rendered");
-                    vm.Firewall.FixCommand.Execute(null); // confirmation (auto-accepted) -> fake elevated fix -> re-check
+                    // the structured firewall hint offers the fix through the navigator
+                    var hint = Hints()!.Items.Single();
+                    Require(hint.Text.StartsWith(L.T("runtime.firewall.status.blocked")) && hint.Buttons.Count == 1 && hint.Buttons[0].IsPrimary, "firewall hint shown with its fix button");
+                    hint.Buttons[0].Command.Execute(null); // confirmation (auto-accepted) -> fake elevated fix -> re-check
+                    waitFor = () => { vm.Tick(true); return firewall.AllowCalls == 1 && Hints()!.Items.Count == 0; };
                 }
                 if (step == 6)
                 {
-                    Require(firewall.AllowCalls == 1 && !vm.Firewall.ShowNotice, "firewall fix ran once and the notice went away");
+                    Require(firewall.AllowCalls == 1, "firewall fix ran once and the hint went away");
                     Require(dialogs.Confirmations.Count == 1, "firewall fix asked for confirmation");
                     dialogs.Confirmations.Clear();
-                    vm.Firewall.CheckCommand.Execute(null); // Tools / Windows Firewall: "allowed" -> message
+                    vm.CheckFirewallCommand.Execute(null); // Tools / Windows Firewall: "allowed" -> message
+                    waitFor = () => dialogs.Messages.Count == 1;
                 }
-                if (step == 8) Require(dialogs.Messages.Count == 1 && firewall.AllowCalls == 1, "firewall menu check shows the allowed state");
+                if (step == 7)
+                {
+                    Require(firewall.AllowCalls == 1 && dialogs.Messages.Count == 1, "firewall menu check shows the allowed state");
+                    vm.Navigator.NavigateAsync(NavigationTarget.StartSteamVr).GetAwaiter().GetResult();
+                    vm.Navigator.NavigateAsync(NavigationTarget.FirewallSettings).GetAwaiter().GetResult();
+                    Require(openedUris.SequenceEqual([AppNavigator.StartSteamVrUri, AppNavigator.FirewallSettingsUri]), "navigator opened the Steam and firewall URIs");
+                }
                 if (step == 3)
                 {
                     // instantiate every dialog once so XAML/binding problems surface
@@ -121,7 +150,7 @@ public partial class App : Application
                 if (step == 9)
                 {
                     // edit = recreate with the same id; routes must survive
-                    host.ReplaceSource("smoke-in", "Smoke 输入 (已编辑)", System.Text.Json.JsonSerializer.SerializeToElement(new { port = 0 }));
+                    host.ReplaceSource("smoke-in", "Smoke 输入 (已编辑)", System.Text.Json.JsonSerializer.SerializeToElement(new { port = SmokeSourcePort }));
                     var conflictMsg = EndpointValidator.CheckSourcePort(host.Registry, host.Engine, null, "vmc", System.Text.Json.JsonSerializer.SerializeToElement(new { port = 39539 }));
                     vm.Tick(true);
                     Require(vm.Sources.Cards.Any(c => c.Name == "Smoke 输入 (已编辑)"), "the source card follows a rebuilt endpoint");

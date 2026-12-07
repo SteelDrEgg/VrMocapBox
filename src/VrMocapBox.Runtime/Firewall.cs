@@ -16,6 +16,9 @@ public enum FirewallRuleAction { Block = 0, Allow = 1 }
 /// <summary>
 /// One inbound Windows Firewall rule, reduced to what matters for receiving UDP. Only inbound rules for UDP or "any protocol" are read
 /// (<see cref="WindowsFirewallStore"/>). <see cref="ApplicationName"/> null = all programs; <see cref="LocalPorts"/> null or <c>*</c> = all ports.
+/// <see cref="PackageId"/>: the rule only applies to that app package (AppContainer SID, e.g. a Microsoft Store app), never to a desktop
+/// program. <see cref="Conditional"/>: the rule only applies to some local users or to authenticated (IPsec) traffic, so it cannot be
+/// relied on to let ordinary UDP senders in.
 /// </summary>
 public sealed record FirewallRule(
     string Name,
@@ -25,7 +28,9 @@ public sealed record FirewallRule(
     FirewallProfiles Profiles,
     string? ApplicationName = null,
     string? ServiceName = null,
-    string? LocalPorts = null)
+    string? LocalPorts = null,
+    string? PackageId = null,
+    bool Conditional = false)
 {
     public const int ProtocolUdp = 17;
     public const int ProtocolAny = 256;
@@ -131,9 +136,13 @@ public static class FirewallEvaluator
     public static bool IsForProgram(FirewallRule rule, string programPath)
         => !string.IsNullOrWhiteSpace(rule.ApplicationName) && SamePath(rule.ApplicationName!, programPath);
 
-    /// <summary>True when the rule applies to this program: no service restriction, and either all programs or exactly this one.</summary>
+    /// <summary>
+    /// True when the rule applies to this program: no service or app-package restriction, and either all programs or exactly this one.
+    /// </summary>
     public static bool AppliesToProgram(FirewallRule rule, string programPath)
-        => string.IsNullOrWhiteSpace(rule.ServiceName) && (string.IsNullOrWhiteSpace(rule.ApplicationName) || IsForProgram(rule, programPath));
+        => NotScoped(rule) && (string.IsNullOrWhiteSpace(rule.ApplicationName) || IsForProgram(rule, programPath));
+
+    private static bool NotScoped(FirewallRule rule) => string.IsNullOrWhiteSpace(rule.ServiceName) && string.IsNullOrWhiteSpace(rule.PackageId);
 
     private static bool IsUdp(FirewallRule rule) => rule.Protocol is FirewallRule.ProtocolUdp or FirewallRule.ProtocolAny;
 
@@ -176,8 +185,9 @@ public static class FirewallEvaluator
         if (!settings.Enabled) return true;
         if (settings.BlockAllInbound) return false;
         if (snapshot.LocalRulesIgnored) return settings.DefaultInboundAllow;
+        // conditional block rules still count (they may block), conditional allow rules do not (they may not allow)
         if (snapshot.Rules.Any(r => r.Action == FirewallRuleAction.Block && Matches(r, profile, programPath, port))) return false;
-        return settings.DefaultInboundAllow || snapshot.Rules.Any(r => r.Action == FirewallRuleAction.Allow && Matches(r, profile, programPath, port));
+        return settings.DefaultInboundAllow || snapshot.Rules.Any(r => IsUsableAllow(r) && Matches(r, profile, programPath, port));
     }
 
     /// <summary>
@@ -205,7 +215,7 @@ public static class FirewallEvaluator
         bool programBlocks = snapshot.Rules.Any(r => IsProgramBlockRuleOnTarget(r, programPath));
         var others = snapshot.Rules
             .Where(r => r.Action == FirewallRuleAction.Block && r.Enabled && (r.Profiles & TargetProfile) != 0
-                        && string.IsNullOrWhiteSpace(r.ApplicationName) && string.IsNullOrWhiteSpace(r.ServiceName)
+                        && string.IsNullOrWhiteSpace(r.ApplicationName) && NotScoped(r)
                         && targets.Any(port => CoversUdpPort(r, port)))
             .Select(r => r.Name).Distinct(StringComparer.Ordinal).ToList();
         var target = snapshot.Settings(TargetProfile);
@@ -216,7 +226,9 @@ public static class FirewallEvaluator
 
     private static bool IsProgramBlockRuleOnTarget(FirewallRule r, string programPath)
         => r.Action == FirewallRuleAction.Block && r.Enabled && (r.Profiles & TargetProfile) != 0 && IsUdp(r)
-           && string.IsNullOrWhiteSpace(r.ServiceName) && IsForProgram(r, programPath);
+           && NotScoped(r) && IsForProgram(r, programPath);
+
+    private static bool IsUsableAllow(FirewallRule r) => r.Action == FirewallRuleAction.Allow && !r.Conditional;
 
     /// <summary>
     /// The minimal change that lets inbound UDP reach the program on private networks: an allow rule for exactly this program, UDP,
@@ -229,12 +241,12 @@ public static class FirewallEvaluator
     {
         ArgumentNullException.ThrowIfNull(snapshot);
         var rules = snapshot.Rules;
-        bool hasAllow = rules.Any(r => r.Action == FirewallRuleAction.Allow && Matches(r, TargetProfile, programPath, null));
+        bool hasAllow = rules.Any(r => IsUsableAllow(r) && Matches(r, TargetProfile, programPath, null));
         int? repair = null;
         if (!hasAllow)
         {
             for (int i = 0; i < rules.Count; i++)
-                if (rules[i].Name == RuleName && string.IsNullOrWhiteSpace(rules[i].ServiceName) && IsForProgram(rules[i], programPath)) { repair = i; break; }
+                if (rules[i].Name == RuleName && NotScoped(rules[i]) && !rules[i].Conditional && IsForProgram(rules[i], programPath)) { repair = i; break; }
         }
         var narrow = new List<FirewallRuleChange>();
         for (int i = 0; i < rules.Count; i++)

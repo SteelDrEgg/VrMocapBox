@@ -8,7 +8,7 @@
         Title="{Binding WindowTitle}" Width="1280" Height="800" MinWidth="1000" MinHeight="560"
         Background="{DynamicResource AppWindowBackgroundBrush}"
         ExtendClientAreaToDecorationsHint="True" ExtendClientAreaChromeHints="PreferSystemChrome" ExtendClientAreaTitleBarHeightHint="38">
-  <Grid RowDefinitions="38,Auto,*,Auto">
+  <Grid RowDefinitions="38,*,Auto">
     <!-- custom title bar: menu | profile title | (drag space) | run / stop | room for the system caption buttons -->
     <Grid x:Name="TitleBar" Background="Transparent" ColumnDefinitions="Auto,Auto,Auto,*,Auto,Auto" PointerPressed="OnTitleBarPointerPressed">
       <Border x:Name="CaptionReserveLeft" Grid.Column="0" Width="0" />
@@ -23,7 +23,7 @@
         </MenuItem>
         <MenuItem Header="{l:Tr app.menu.tools}">
           <MenuItem Header="{l:Tr app.menu.steamvr_settings}" Command="{Binding OpenSteamVrSettingsCommand}" />
-          <MenuItem Header="{l:Tr app.menu.firewall}" Command="{Binding Firewall.CheckCommand}" IsVisible="{Binding Firewall.IsSupported}" />
+          <MenuItem Header="{l:Tr app.menu.firewall}" Command="{Binding CheckFirewallCommand}" IsVisible="{Binding IsFirewallSupported}" />
         </MenuItem>
         <MenuItem Header="{l:Tr app.menu.options}">
           <MenuItem x:Name="LanguageMenu" Header="{l:Tr app.menu.language}" />
@@ -43,22 +43,8 @@
       <Border x:Name="CaptionReserveRight" Grid.Column="5" Width="0" />
     </Grid>
 
-    <!-- Windows Firewall notice: only while data from other computers would be blocked (see FirewallVm) -->
-    <Border Grid.Row="1" IsVisible="{Binding Firewall.ShowNotice}" Margin="10,0,10,8" Padding="12,8" CornerRadius="8" BorderThickness="1"
-            Background="{DynamicResource AppWarnBackgroundBrush}" BorderBrush="{DynamicResource AppWarnBorderBrush}">
-      <Grid ColumnDefinitions="*,Auto">
-        <TextBlock Text="{Binding Firewall.NoticeText}" TextWrapping="Wrap" VerticalAlignment="Center" />
-        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" Margin="12,0,0,0" VerticalAlignment="Center">
-          <Button Classes="small accent" Content="{l:Tr app.firewall.allow}" Command="{Binding Firewall.FixCommand}" IsVisible="{Binding Firewall.CanFix}" />
-          <Button Classes="small" Content="{l:Tr app.firewall.open_network_settings}" Command="{Binding Firewall.OpenNetworkSettingsCommand}"
-                  IsVisible="{Binding Firewall.CanOpenNetworkSettings}" />
-          <Button Classes="small" Content="{l:Tr app.firewall.dismiss}" Command="{Binding Firewall.DismissCommand}" ToolTip.Tip="{l:Tr app.firewall.dismiss_tip}" />
-        </StackPanel>
-      </Grid>
-    </Border>
-
     <!-- body: detail card / splitter / [sources | splitter | outputs] -->
-    <Grid x:Name="Body" Grid.Row="2" Margin="10,0,10,10">
+    <Grid x:Name="Body" Grid.Row="1" Margin="10,0,10,10">
       <Grid.RowDefinitions>
         <RowDefinition Height="*" MinHeight="160" />
         <RowDefinition Height="16" />
@@ -111,7 +97,7 @@
     </Grid>
 
     <!-- status bar: the latest operation result (saved, opened, added, removed, firewall check ...) -->
-    <Border Grid.Row="3" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource AppPanelBorderBrush}" Padding="12,0" Height="26">
+    <Border Grid.Row="2" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource AppPanelBorderBrush}" Padding="12,0" Height="26">
       <TextBlock Text="{Binding StatusText}" Classes="dim" FontSize="12" VerticalAlignment="Center"
                  TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding StatusText}" />
     </Border>

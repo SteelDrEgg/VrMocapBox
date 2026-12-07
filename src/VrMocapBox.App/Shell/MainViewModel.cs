@@ -1,8 +1,6 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using VrMocapBox.Adapters.Vmt;
 using VrMocapBox.App.Detail;
-using VrMocapBox.App.Dialogs;
 using VrMocapBox.App.Endpoints;
 using VrMocapBox.App.Services;
 using VrMocapBox.Core;
@@ -21,6 +19,7 @@ public sealed partial class MainViewModel : ObservableObject, IShellActions, IDi
 {
     private readonly IDialogService _dialogs;
     private readonly AppPreferencesStore? _preferencesStore;
+    private readonly IEnvironmentState _environment;
     private int _seenTopology = -1, _seenRoutes = -1, _seenChannels = -1;
     private int _tick;
     private string? _pageKey;      // the detail page to keep when the selection / endpoint instance changes
@@ -28,25 +27,24 @@ public sealed partial class MainViewModel : ObservableObject, IShellActions, IDi
     private bool _clearingOther;   // the other panel's selection is being cleared
 
     /// <param name="preferencesStore">Where preferences are saved (null = never write, e.g. smoke tests and screenshots).</param>
-    /// <param name="firewall">Windows Firewall access (null = none: the firewall notice and menu item are hidden).</param>
+    /// <param name="environment">SteamVR / driver / firewall facts for the hints (null = none known: no hints, the firewall menu item is hidden).</param>
+    /// <param name="openUri">Opens a URI with the shell (null = the real shell; smoke tests record instead).</param>
     public MainViewModel(EngineHost host, IDialogService dialogs, ProfileSession session, AppPreferencesStore? preferencesStore = null, AppPreferences? preferences = null,
-        IFirewallAccess? firewall = null)
+        IEnvironmentState? environment = null, Action<string>? openUri = null)
     {
         Host = host; _dialogs = dialogs; Session = session;
         _preferencesStore = preferencesStore;
         Preferences = preferences ?? new AppPreferences();
         Routing = new RoutingService(host);
         Ui = EndpointUiRegistry.CreateDefault();
-        Sources = new EndpointPanelVm(true, host, Routing, dialogs, Ui, this);
-        Outputs = new EndpointPanelVm(false, host, Routing, dialogs, Ui, this);
+        environment ??= new NoEnvironmentState();
+        _environment = environment;
+        Navigator = new AppNavigator(dialogs, host, environment, () => EndpointInfo.NetworkListenPorts(Host.Engine.Sources, Host.Registry), status => StatusText = status, openUri);
+        Sources = new EndpointPanelVm(true, host, Routing, dialogs, environment, Navigator, Ui, this);
+        Outputs = new EndpointPanelVm(false, host, Routing, dialogs, environment, Navigator, Ui, this);
         Sources.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(EndpointPanelVm.SelectedCard)) OnPanelSelectionChanged(Sources, Outputs); };
         Outputs.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(EndpointPanelVm.SelectedCard)) OnPanelSelectionChanged(Outputs, Sources); };
         Languages = BuildLanguages();
-        Firewall = new FirewallVm(firewall ?? new NoFirewallAccess(), dialogs,
-            () => EndpointInfo.NetworkListenPorts(Host.Engine.Sources, Host.Registry),
-            status => StatusText = status,
-            Preferences.FirewallNoticeDismissed,
-            () => { Preferences = Preferences with { FirewallNoticeDismissed = true }; PersistPreferences(); });
         Loc.LanguageChanged += OnLanguageChanged;
     }
 
@@ -57,8 +55,10 @@ public sealed partial class MainViewModel : ObservableObject, IShellActions, IDi
     public EndpointPanelVm Sources { get; }
     public EndpointPanelVm Outputs { get; }
     public AppPreferences Preferences { get; private set; }
-    /// <summary>Windows Firewall notice (under the title bar) and the Tools / Windows Firewall command.</summary>
-    public FirewallVm Firewall { get; }
+    /// <summary>Opens the targets of hint buttons and the Tools menu items.</summary>
+    public INavigator Navigator { get; }
+    /// <summary>False when there is no Windows Firewall: the Tools / Windows Firewall item is hidden.</summary>
+    public bool IsFirewallSupported => _environment.FirewallAccess.IsSupported;
 
     /// <summary>The selected card of either panel (only one panel has a selection at a time).</summary>
     public EndpointCardVm? SelectedCard => Sources.SelectedCard ?? Outputs.SelectedCard;
@@ -103,7 +103,6 @@ public sealed partial class MainViewModel : ObservableObject, IShellActions, IDi
         Languages = BuildLanguages();
         Sources.Relabel();
         Outputs.Relabel();
-        Firewall.Relabel();
         if (SelectedCard is { } card) Detail = BuildDetail(card);
         UpdateTitles();
     }
@@ -201,7 +200,10 @@ public sealed partial class MainViewModel : ObservableObject, IShellActions, IDi
     }
 
     [RelayCommand]
-    private async Task OpenSteamVrSettings() => await _dialogs.ShowSteamVrSettingsAsync(new SteamVrSettingsVm(_dialogs, driver: new VmbDriverVm(_dialogs, new DefaultVmbDriverBackend(VmbDriverInstaller.CreateDefault(), Host.Driver))));
+    private Task OpenSteamVrSettings() => Navigator.NavigateAsync(NavigationTarget.SteamVrSettings);
+
+    [RelayCommand]
+    private Task CheckFirewall() => Navigator.NavigateAsync(NavigationTarget.FirewallCheck);
 
     [RelayCommand]
     private async Task ShowAbout() => await _dialogs.MessageAsync(L.T("app.about.title"), L.F("app.about.message", AppVersion.Display));
@@ -228,7 +230,6 @@ public sealed partial class MainViewModel : ObservableObject, IShellActions, IDi
             Outputs.Refresh();
             IsRunning = Host.Engine.IsRunning;
             UpdateTitles();
-            Firewall.Tick(); // first check, port changes, periodic re-check while the notice is shown
         }
         Session.Tick(); // debounced autosave
     }

@@ -81,12 +81,10 @@ public sealed class VmtOutputServiceTests : IDisposable
     }
 
     [Fact]
-    public void SnapshotListsRowsWithTheCurrentDeviceAndDriverHints()
+    public void SnapshotListsRowsWithTheCurrentDevice()
     {
         int idx = RouteDevice(_a, "TRK-A");
         var snap = _vmtService.GetSnapshot(_vmt);
-        Assert.True(snap.ShowDriverHint); // no driver is alive
-        Assert.False(snap.ShowOutdatedHint);
         var row = snap.Rows.Single(r => r.Tracker.Index == idx);
         Assert.Equal(new VmtDeviceOptionInfo(_a.Id, "Device/TRK-A", "Waist (Quest)"), row.Current);
         Assert.Contains(row.Options, o => o.SourceId == _b.Id && o.Path == "Device/CTRL");

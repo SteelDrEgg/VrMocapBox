@@ -179,6 +179,25 @@ public sealed class FirewallTests
     }
 
     [Fact]
+    public void StoreAppRulesAndConditionalAllowRulesDoNotAllowTheProgram()
+    {
+        // Microsoft Store apps get "any protocol, any port, no program" allow rules scoped to their package (seen as a false "allowed")
+        var storeApp = new FirewallRule("Microsoft Store", true, FirewallRuleAction.Allow, AnyProtocol, All, PackageId: "S-1-15-2-1-2-3");
+        var snap = Snap(Private, storeApp);
+        Assert.Equal(FirewallVerdict.NotAllowed, FirewallEvaluator.Evaluate(snap, Exe, [39540]).Verdict);
+        Assert.True(FirewallEvaluator.PlanFix(snap, Exe).AddRule);
+
+        // a package block rule does not block a desktop program either, and is not reported as an all-program block
+        var status = FirewallEvaluator.Evaluate(Snap(Private, Allow(Exe), storeApp with { Action = FirewallRuleAction.Block }), Exe, [39540]);
+        Assert.Equal(FirewallVerdict.Allowed, status.Verdict);
+        Assert.Empty(status.OtherBlockingRuleNames);
+
+        // allow rules for some users only / IPsec-authenticated traffic only cannot be relied on; such block rules still block
+        Assert.Equal(FirewallVerdict.NotAllowed, FirewallEvaluator.Evaluate(Snap(Private, Allow(Exe) with { Conditional = true }), Exe, []).Verdict);
+        Assert.Equal(FirewallVerdict.NotAllowed, FirewallEvaluator.Evaluate(Snap(Private, Allow(Exe), Block(Exe) with { Conditional = true }), Exe, []).Verdict);
+    }
+
+    [Fact]
     public void ProfileSwitches()
     {
         var off = new FirewallSnapshot(Private | Public, new(), new(Enabled: false), new(Enabled: false), []);
@@ -257,17 +276,19 @@ public sealed class FirewallTests
     public void TextsFollowTheVerdict()
     {
         var notAllowed = FirewallEvaluator.Evaluate(Snap(Private, Block(Exe)), Exe, [39540]);
-        Assert.Contains("39540", FirewallTexts.Notice(notAllowed));
-        Assert.Contains(Exe, FirewallTexts.Summary(notAllowed, Exe));
+        Assert.Equal(3, FirewallTexts.StatusLines(notAllowed).Count); // blocked, network, allowed: no
+        Assert.DoesNotContain("39540", FirewallTexts.Summary(notAllowed));
+        var publicNet = FirewallEvaluator.Evaluate(Snap(Public, Block(Exe)), Exe, [39540]);
+        Assert.Equal(4, FirewallTexts.StatusLines(publicNet).Count); // + edit the rules by hand
         string confirm = FirewallTexts.FixConfirmation(notAllowed, Exe);
         Assert.Contains(FirewallEvaluator.RuleName, confirm);
         Assert.Contains(Exe, confirm);
         Assert.True(confirm.Length > FirewallTexts.FixConfirmation(FirewallEvaluator.Evaluate(Snap(Private), Exe, []), Exe).Length); // + unblock line
 
         var allowed = FirewallEvaluator.Evaluate(Snap(Private), Exe, []) with { Verdict = FirewallVerdict.Allowed };
-        Assert.Equal("", FirewallTexts.Notice(allowed));
-        Assert.NotEqual("", FirewallTexts.Summary(allowed, null));
-        Assert.Contains("boom", FirewallTexts.Summary(FirewallStatus.Failed("boom", []), Exe));
+        Assert.Equal(3, FirewallTexts.StatusLines(allowed).Count);
+        Assert.NotEqual(FirewallTexts.StatusLines(notAllowed)[0], FirewallTexts.StatusLines(allowed)[0]);
+        Assert.Contains("boom", FirewallTexts.Summary(FirewallStatus.Failed("boom", [])));
         foreach (var r in Enum.GetValues<FirewallFixResult>()) Assert.NotEqual("", FirewallTexts.FixResult(new(r, 7)));
     }
 
@@ -300,6 +321,9 @@ public sealed class FirewallTests
         Assert.NotEmpty(snap.Rules); // Windows ships many inbound UDP rules (DHCP, mDNS, ...)
         Assert.All(snap.Rules, r => Assert.True(r.Protocol is FirewallRule.ProtocolUdp or FirewallRule.ProtocolAny));
         Assert.Equal(FirewallProfiles.None, snap.CurrentProfiles & ~FirewallProfiles.All);
+        // Store-app rules (names are package resource strings "@{Package?ms-resource://...}") are read with their package
+        Assert.All(snap.Rules.Where(r => r.Name.StartsWith("@{", StringComparison.Ordinal) && r.Name.Contains("ms-resource:", StringComparison.Ordinal)),
+            r => Assert.False(string.IsNullOrEmpty(r.PackageId), r.Name));
     }
 
     [Fact]

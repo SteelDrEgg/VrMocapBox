@@ -11,15 +11,12 @@ public sealed record VmtDeviceOptionInfo(string? SourceId, string? Path, string 
 /// <param name="AvailableIndices">Indices this row may switch to.</param>
 public sealed record VmtRowSnapshot(VmtTrackerInfo Tracker, VmtDeviceOptionInfo Current, IReadOnlyList<VmtDeviceOptionInfo> Options, IReadOnlyList<int> AvailableIndices);
 
-/// <summary>Everything a VMT output view shows: driver hints and the rows.</summary>
-public sealed record VmtOutputSnapshot(bool ShowDriverHint, bool ShowOutdatedHint, IReadOnlyList<VmtRowSnapshot> Rows);
+/// <summary>Everything a VMT output view shows: the tracker rows.</summary>
+public sealed record VmtOutputSnapshot(IReadOnlyList<VmtRowSnapshot> Rows);
 
 /// <summary>Device assignment of VMT outputs (route + row) and the data of the tracker list, as plain records.</summary>
 public sealed class VmtOutputService(EngineHost host)
 {
-    /// <summary>Hint text shown when the driver is outdated.</summary>
-    public static string OutdatedHintText => VmbDriverUiLogic.OutdatedDriverText;
-
     /// <summary>
     /// Row-targeted device assignment: routes the chosen channel to the output from the chosen source (or removes the route
     /// for "未分配", <paramref name="path"/> = null) and puts it into row <paramref name="index"/>.
@@ -54,17 +51,9 @@ public sealed class VmtOutputService(EngineHost host)
     private static string DeviceDisplay(ChannelDescriptor d)
         => !string.IsNullOrEmpty(d.Metadata.DisplayName) ? d.Metadata.DisplayName! : d.Path.Leaf;
 
-    /// <summary>Driver hints: no driver running, or the running driver is outdated.</summary>
-    public (bool ShowDriverHint, bool ShowOutdatedHint) GetDriverHints()
-    {
-        var status = host.Driver.Status;
-        return (!status.DriverAlive, status.DriverAlive && status.DriverOutdated);
-    }
-
-    /// <summary>Reads the current rows and driver hints (cheap; called from the UI refresh).</summary>
+    /// <summary>Reads the current rows (cheap; called from the UI refresh).</summary>
     public VmtOutputSnapshot GetSnapshot(VmtOutput vmt)
     {
-        var (showDriver, showOutdated) = GetDriverHints();
         var devices = GetDeviceOptions(vmt);
         var rows = new List<VmtRowSnapshot>();
         foreach (var t in vmt.Trackers)
@@ -80,6 +69,6 @@ public sealed class VmtOutputService(EngineHost host)
             }
             rows.Add(new VmtRowSnapshot(t, current, opts, vmt.AvailableIndices(t.Index).ToArray()));
         }
-        return new(showDriver, showOutdated, rows);
+        return new(rows);
     }
 }
