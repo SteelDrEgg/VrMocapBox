@@ -30,7 +30,7 @@ public sealed class EndpointUiRegistry
         foreach (var kind in new[] { "vmc", "vmc-tracker", "vmc-pose" })
             foreach (bool isSource in new[] { true, false })
                 r.Register(new DefaultEndpointUi(kind, isSource, VmcColor));
-        foreach (var kind in new[] { "vmb-tracker", "vmb-pose" })
+        foreach (var kind in new[] { "vmb-tracker", "vmb-pose", "vmb-face" })
             foreach (bool isSource in new[] { true, false })
                 r.Register(new DefaultEndpointUi(kind, isSource, VmbColor));
         foreach (bool isSource in new[] { true, false })

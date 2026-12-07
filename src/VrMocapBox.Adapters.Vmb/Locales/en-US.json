@@ -3,14 +3,19 @@
   "vmb.protocol": "VMB",
   "vmb.kind.tracker": "VMB trackers",
   "vmb.kind.pose": "VMB pose",
+  "vmb.kind.face": "VMB face",
   "vmb.short.tracker": "VMB Trackers",
   "vmb.short.pose": "VMB Pose",
+  "vmb.short.face": "VMB Face",
   "vmb.default_name.tracker.source": "VMB tracker input",
   "vmb.default_name.tracker.output": "VMB tracker output",
   "vmb.default_name.pose.source": "VMB pose input",
   "vmb.default_name.pose.output": "VMB pose output",
+  "vmb.default_name.face.source": "VMB face input",
+  "vmb.default_name.face.output": "VMB face output",
   "vmb.status.version_mismatch": "Protocol version mismatch: the sender uses VMB version {0}, this program uses version {1}. Data is ignored.",
   "vmb.status.malformed": "Ignored {0} malformed messages",
   "vmb.status.unknown_bones": "Ignored {0} unknown bone names",
-  "vmb.status.dropped_devices": "Ignored {0} poses of devices beyond the device limit"
+  "vmb.status.dropped_devices": "Ignored {0} poses of devices beyond the device limit",
+  "vmb.status.unknown_face_entries": "Ignored {0} unknown face entry names"
 }

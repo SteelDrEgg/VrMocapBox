@@ -54,7 +54,7 @@ public class RuntimeTests
     public void RegistryHasAllAdaptersProtocolsAndTheVmtObserver()
     {
         var reg = RuntimeAdapters.CreateRegistry();
-        foreach (var kind in new[] { "vmc", "vmc-tracker", "vmc-pose", "vmb-tracker", "vmb-pose" })
+        foreach (var kind in new[] { "vmc", "vmc-tracker", "vmc-pose", "vmb-tracker", "vmb-pose", "vmb-face" })
         {
             Assert.NotNull(reg.Find(kind, true));
             Assert.NotNull(reg.Find(kind, false));

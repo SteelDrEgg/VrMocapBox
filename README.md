@@ -12,8 +12,8 @@ instances, or to SteamVR as virtual trackers.
 ## Features
 
 - Data is typed: trackers, humanoid poses, face tracking (iFacialMocap input and output, PaperTracker input so far); a route only connects inputs and outputs of the same type
-- Inputs: VMC (raw, tracker, pose), VMB (tracker, pose), SteamVR (OpenVR) devices
-- Outputs: VMC (raw, tracker, pose), VMB (tracker, pose), SteamVR virtual trackers (bundled VMB driver)
+- Inputs: VMC (raw, tracker, pose), VMB (tracker, pose, face), SteamVR (OpenVR) devices
+- Outputs: VMC (raw, tracker, pose), VMB (tracker, pose, face), SteamVR virtual trackers (bundled VMB driver)
 - Per-entry routing, e.g. pass a VMC stream through and replace a few bones from another input
 - Shared receivers and transmitters for VMC and VMB: several inputs share one port, several outputs share one target
 - Graphical app and a command-line tool (`vrmocapbox-cli`)

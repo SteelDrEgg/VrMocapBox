@@ -16,7 +16,7 @@ VrMocapBox 把动作数据（VMC 协议、VMB 协议、SteamVR 设备）从**输
 | VMC 姿态 | `vmc-pose` | 姿态 | `Root/Pos`、`Bone/Pos` |
 | VMC 追踪器 | `vmc-tracker` | 追踪器 | `Hmd/Con/Tra Pos` |
 | VMC（原始） | `vmc` | VMC（原始） | 原样透传所有 VMC 消息（含不认识的） |
-| VMB 姿态 / VMB 追踪器 | `vmb-pose` / `vmb-tracker` | 姿态 / 追踪器 | VMB 之间的协议（见"跨机器转发"），追踪器带速度和设备信息 |
+| VMB 姿态 / VMB 追踪器 / VMB 面捕 | `vmb-pose` / `vmb-tracker` / `vmb-face` | 姿态 / 追踪器 / 面捕 | VMB 之间的协议（见"跨机器转发"），追踪器带速度和设备信息；面捕原样传 Unified Expressions、眼睛和头部 |
 | PaperTracker | `papertracker` | 面捕 | 只有输入。在 PaperTracker 的"输出扩展"里把 Host 填成本机、端口填成输入的监听端口（默认 9100），面捕和眼追的参数 JSON 都选 VMB 程序目录下的 `vmb_papertracker.json`（原始参数；VRCFT v2 参数不支持） |
 
 - **接收器 / 发射器**：VMC 和 VMB 是一个协议承载多种类型的协议，它们的网络设置（端口、目标地址、发送频率、只监听本机）不在每个输入/输出里，而是放在共享的**接收器**和**发射器**里：多个输入共用一个接收器（一个端口），多个输出挂在同一个发射器上（一个目标、一个频率，消息合成一批发出）。SteamVR 输入和 VMT 输出自己管收发，没有这个选择。

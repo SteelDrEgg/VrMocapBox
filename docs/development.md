@@ -12,7 +12,7 @@
 | `VrMocapBox.Osc` | OSC 编解码、bundle 打包、UDP 收发 | [README](../src/VrMocapBox.Osc/README.md) |
 | `VrMocapBox.OscTransport` | OSC 协议的通用接收器 / 发射器（一个端口多个输入、一个目标多个输出、每帧收尾、条目冲突检测） | [README](../src/VrMocapBox.OscTransport/README.md) |
 | `VrMocapBox.Adapters.Vmc` | VMC 输入与输出（`vmc`、`vmc-tracker`、`vmc-pose`），只按官方协议 | [README](../src/VrMocapBox.Adapters.Vmc/README.md) |
-| `VrMocapBox.Adapters.Vmb` | VMB 协议（VMB 之间通信）的输入与输出（`vmb-tracker`、`vmb-pose`） | [README](../src/VrMocapBox.Adapters.Vmb/README.md) |
+| `VrMocapBox.Adapters.Vmb` | VMB 协议（VMB 之间通信）的输入与输出（`vmb-tracker`、`vmb-pose`、`vmb-face`） | [README](../src/VrMocapBox.Adapters.Vmb/README.md) |
 | `VrMocapBox.Adapters.SteamVR` | SteamVR（OpenVR）输入，共享 OpenVR 连接 | [README](../src/VrMocapBox.Adapters.SteamVR/README.md) |
 | `VrMocapBox.Adapters.IFacialMocap` | iFacialMocap 面捕输入和输出（自带 UDP 收发，ARKit 52 ↔ UE） | [README](../src/VrMocapBox.Adapters.IFacialMocap/README.md) |
 | `VrMocapBox.Adapters.PaperTracker` | PaperTracker 面捕输入（自带 UDP 接收，原始参数 → UE） | [README](../src/VrMocapBox.Adapters.PaperTracker/README.md) |
