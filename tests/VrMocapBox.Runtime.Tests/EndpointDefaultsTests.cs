@@ -47,7 +47,7 @@ public sealed class EndpointDefaultsTests : IDisposable
         var s = EndpointDefaults.SuggestSettings(_host.Registry, _host.Engine, "steamvr", true);
         Assert.Equal(60, s.GetProperty("rateHz").GetDouble());
         Assert.True(s.GetProperty("excludeVirtual").GetBoolean());
-        Assert.Equal(0, EndpointDefaults.SuggestSettings(_host.Registry, _host.Engine, "vmc-pose", true).EnumerateObject().Count());
+        Assert.Empty(EndpointDefaults.SuggestSettings(_host.Registry, _host.Engine, "vmc-pose", true).EnumerateObject());
     }
 
     [Fact]

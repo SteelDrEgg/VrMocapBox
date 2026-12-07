@@ -73,7 +73,9 @@ public sealed partial class TransceiverPicker : ObservableObject
     partial void OnSelectedChanged(TransceiverChoice? value)
     {
         if (_loading || value is null) return;
-        Choose(value);
+        // Deferred: Choose ends by resetting Selected (e.g. "Manage..." goes back to the real attachment), and changing the bound
+        // property from inside the ComboBox's own selection update can be ignored by the binding.
+        Avalonia.Threading.Dispatcher.UIThread.Post(() => Choose(value));
     }
 
     /// <summary>Applies a dropdown choice (called by the selection; public for the smoke test).</summary>

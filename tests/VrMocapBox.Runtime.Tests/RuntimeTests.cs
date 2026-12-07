@@ -366,7 +366,7 @@ public class RuntimeTests
     {
         var reg = RuntimeAdapters.CreateRegistry();
         Assert.DoesNotContain(reg.Find("vmt", false)!.Fields, f => f.IsPort);
-        Assert.All(reg.Factories, f => Assert.Empty(f.Fields.Where(x => x.IsPort)));
+        Assert.All(reg.Factories, f => Assert.DoesNotContain(f.Fields, x => x.IsPort));
     }
 
     [Fact]
