@@ -1,6 +1,8 @@
 # VrMocapBox.Osc
 
-OSC 1.0 编解码、bundle 拆分打包、UDP 收发。**与 Core 无关的纯协议/传输层**，只处理字节和 OSC 值，不知道通道、源、输出。
+OSC 1.0 编解码、bundle 拆分打包、UDP 收发。**与 Core 无关的纯协议/传输层**，只处理字节和 OSC 值，不知道类型、帧、源、输出。
+
+项目关系：`Osc`（本项目，纯编解码和 UDP）← `OscTransport`（把它接到 Core 的 `IReceiver`/`ITransmitter` 上，通用收发器）← `Adapters.Vmc` / `Adapters.Vmb`（协议内容）。`Osc` 仍然不知道 Core，也不知道上层。
 
 ## 职责 / 不负责
 
@@ -32,7 +34,7 @@ OSC 1.0 编解码、bundle 拆分打包、UDP 收发。**与 Core 无关的纯�
 - 解码：`OscParser.Parse(packet, onMessage)`（bundle 逐条展开回调）、`TryParse`。
 - 编码：`OscWriter.Write/TryWrite/ToBytes`；先 `GetSize` 再写入 `Span<byte>`，热路径无分配。
 - 打包：`OscBundleBuilder`：`Add`/`AddMessage` → `Flush()`（返回的数据报在下次 `Add`/`Reset` 之前有效）；**非线程安全**，稳态无分配（内部 arena 只增长一次）。
-- 接收：`new UdpOscReceiver(port, loopbackOnly)`，`Start()` 绑定失败抛 `OscBindException`；收包在专用后台线程（`OscReceiver:<端口>`）上，`MessageReceived` 事件在该线程触发，处理器异常被吞并计入 `HandlerErrors`；连续 `SocketException` 超过 3 次后每次休眠 10 ms；`LocalPort` 为实际端口（`port=0` 时为临时端口）；`Stop()`/`Dispose()` 会等待线程结束（最多 2 秒）。统计：`PacketsReceived`/`MessagesReceived`/`MalformedPackets`/`BytesReceived`。
+- 接收：`new UdpOscReceiver(port, loopbackOnly)`，`Start()` 绑定失败抛 `OscBindException`；收包在专用后台线程（`OscReceiver:<端口>`）上，`MessageReceived` 事件在该线程触发，处理器异常被吞并计入 `HandlerErrors`；另有按包的事件 `PacketStarted`（包到达、其消息之前）和 `PacketCompleted(bool wellFormed)`（其全部消息之后），供 `OscTransport` 做"每包一次 EndPacket"；连续 `SocketException` 超过 3 次后每次休眠 10 ms；`LocalPort` 为实际端口（`port=0` 时为临时端口）；`Stop()`/`Dispose()` 会等待线程结束（最多 2 秒）。统计：`PacketsReceived`/`MessagesReceived`/`MalformedPackets`/`BytesReceived`。
 - 发送：`new UdpOscSender(host, port)`，`Send(datagram)` 返回是否成功，统计 `PacketsSent`/`BytesSent`/`SendErrors`/`LastError`。
 - 测试：`tests/VrMocapBox.Osc.Tests`（`OscCodecTests`、`OscBundleBuilderTests`、`UdpTests`）。
 - 自定义 OSC 扩展地址的协议见 [docs/osc-api.md](../../docs/osc-api.md)。

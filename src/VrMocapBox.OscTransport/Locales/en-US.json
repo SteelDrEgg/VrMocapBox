@@ -1,3 +1,8 @@
 {
-  "_language": "English"
+  "_language": "English",
+  "osctransport.receiver.listening": "Listening on UDP port {0}",
+  "osctransport.receiver.listening_local": "Listening on UDP port {0} (this computer only)",
+  "osctransport.receiver.bind_failed": "Cannot listen on UDP port {0}: {1}",
+  "osctransport.transmitter.sending": "Sending to {0}:{1}",
+  "osctransport.transmitter.sending_error": "Sending to {0}:{1} (last error: {2})"
 }

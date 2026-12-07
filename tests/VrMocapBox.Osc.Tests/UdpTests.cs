@@ -68,6 +68,36 @@ public class UdpTests
     }
 
     [Fact]
+    public void PacketEvents_BracketTheMessagesOfEachPacket_AndReportMalformed()
+    {
+        using var rx = new UdpOscReceiver(0, true);
+        var log = new List<string>();
+        rx.PacketStarted += () => { lock (log) log.Add("start"); };
+        rx.MessageReceived += (m, _) => { lock (log) log.Add(m.Address); };
+        rx.PacketCompleted += ok => { lock (log) log.Add(ok ? "end" : "bad"); };
+        rx.Start();
+
+        using var tx = new UdpOscSender("127.0.0.1", rx.LocalPort);
+        var b = new OscBundleBuilder();
+        b.Add(new OscMessage("/a"));
+        b.Add(new OscMessage("/b"));
+        foreach (var d in b.Flush()) tx.Send(d.Span);
+        WaitFor(() => { lock (log) return log.Contains("end"); });
+        tx.Send(new byte[] { 1, 2, 3 });
+        WaitFor(() => { lock (log) return log.Contains("bad"); });
+
+        lock (log) Assert.Equal(new[] { "start", "/a", "/b", "end", "start", "bad" }, log);
+    }
+
+    [Fact]
+    public void OscArg_TryGetString()
+    {
+        Assert.True(OscArg.String("x").TryGetString(out var s));
+        Assert.Equal("x", s);
+        Assert.False(OscArg.Int(1).TryGetString(out _));
+    }
+
+    [Fact]
     public void Sender_ToClosedPort_DoesNotThrow()
     {
         int port;

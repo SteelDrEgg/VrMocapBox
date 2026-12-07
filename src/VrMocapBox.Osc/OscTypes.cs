@@ -196,6 +196,13 @@ public readonly struct OscArg
     public static implicit operator OscArg(bool v) => Bool(v);
     public static implicit operator OscArg(byte[] v) => Blob(v);
 
+    /// <summary>True (and the value) when this argument is an OSC string; allocation-free.</summary>
+    public bool TryGetString([NotNullWhen(true)] out string? value)
+    {
+        value = Tag == 's' ? (string?)Ref : null;
+        return value != null;
+    }
+
     /// <summary>The boxed CLR value (same mapping as <see cref="OscMessage.Arguments"/>; Nil = <see cref="OscNil.Value"/>).</summary>
     public object ToObject() => Tag switch
     {
