@@ -361,7 +361,7 @@ docs/
 | M4 | SteamVR 输入 → 跨机器转发（VMB 协议，含速度） | 完成 |
 | M5 | 追踪器 → SteamVR 输出（VMT）；`steamvr.vrsettings` 选项 | 完成 |
 | M6 | 完整 Avalonia UI：输入/输出视图、收发器窗口、冲突对话框、配置方案 | 完成 |
-| M7 | 第一个面捕适配器：iFacialMocap 输入 + 输出 | 完成（头部/眼睛坐标轴未用真机核对） |
+| M7 | 第一个面捕适配器：iFacialMocap 输入 + 输出 | 完成（眼睛和头部偏航已用真机核对；头部俯仰、翻滚和位置未核对） |
 | 后续 | 面捕输入和输出（PaperTracker、VRCFT、VRM 面捕（VMC）、VMB 面捕）、VRChat OSC、备用源、自定义驱动、多来源空间对齐 | |
 
 ---
