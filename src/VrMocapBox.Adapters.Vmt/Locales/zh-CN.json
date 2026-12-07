@@ -2,6 +2,7 @@
   "_language": "简体中文",
   "vmt.kind": "SteamVR 输出",
   "vmt.short": "SteamVR 输出",
+  "vmt.description": "在 SteamVR 中创建虚拟追踪器",
   "vmt.default_name": "SteamVR 输出",
   "vmt.field.rate_hz": "发送频率 (Hz)",
   "vmt.field.space": "坐标空间",

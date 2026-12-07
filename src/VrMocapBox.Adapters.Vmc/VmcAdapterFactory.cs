@@ -33,6 +33,7 @@ public sealed class VmcAdapterFactory : IAdapterFactory
     public DataType DataType { get; }
     public string? ProtocolId => ProtocolName;
     public string KindLabel => L.T($"vmc.kind.{_locKey}");
+    public string Description => L.T($"vmc.description.{_locKey}.{(IsSource ? "in" : "out")}");
     public string ShortLabel => L.T($"vmc.short.{_locKey}");
     public string DefaultName => L.T($"vmc.default_name.{_locKey}.{(IsSource ? "in" : "out")}");
     public IReadOnlyList<EndpointField> Fields { get; } = [];

@@ -4,6 +4,7 @@ using Avalonia.Platform.Storage;
 using VrMocapBox.App.Services;
 using VrMocapBox.App.Dialogs;
 using VrMocapBox.App.Transceivers;
+using VrMocapBox.App.Shell;
 
 namespace VrMocapBox.App.Dialogs;
 
@@ -87,5 +88,12 @@ public sealed class DialogService(Func<Window?> owner) : IDialogService
     {
         var dlg = new SteamVrSettingsDialog { DataContext = vm };
         if (Owner is { } o) await dlg.ShowDialog(o);
+    }
+
+    public async Task<AddKindVm?> PickEndpointKindAsync(AddEndpointVm vm)
+    {
+        var win = new AddEndpointWindow { DataContext = vm };
+        if (Owner is { } o) await win.ShowDialog(o); else return null;
+        return vm.Chosen;
     }
 }

@@ -17,6 +17,7 @@ public sealed class SteamVrAdapterFactory : IAdapterFactory
     public bool IsSource => true;
     public DataType DataType => TrackerType.Instance;
     public string KindLabel => L.T("steamvr.kind");
+    public string Description => L.T("steamvr.description");
     public string ShortLabel => L.T("steamvr.short");
     public string DefaultName => L.T("steamvr.default_name");
     public IReadOnlyList<EndpointField> Fields => SettingsFields;

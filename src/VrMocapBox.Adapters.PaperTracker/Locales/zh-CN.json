@@ -2,6 +2,7 @@
   "_language": "简体中文",
   "pt.kind": "PaperTracker",
   "pt.short": "PaperTracker",
+  "pt.description": "通过「输出扩展」接收面捕数据",
   "pt.default_name": "PaperTracker 输入",
   "pt.field.listen_port": "监听端口",
   "pt.hint.listen_port": "在 PaperTracker 的“输出扩展”里把 Host 填成运行 VMB 的电脑、端口填成这个值，面捕和眼追的参数 JSON 都选 VMB 程序目录下的 vmb_papertracker.json（PaperTracker 的原始参数；VRCFT v2 参数不支持）。",

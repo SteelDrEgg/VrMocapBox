@@ -158,6 +158,7 @@ public partial class App : Application
                     _smokeDialogs.Add(new ConflictDialog { DataContext = conflict });
                     _smokeDialogs.Add(new SteamVrSettingsDialog { DataContext = new SteamVrSettingsVm(dialogs, driver: new VmbDriverVm(dialogs, new DefaultVmbDriverBackend(VrMocapBox.Adapters.Vmt.VmbDriverInstaller.CreateDefault(), host.Driver))) });
                     _smokeDialogs.Add(new TransceiversWindow { DataContext = rxWin });
+                    _smokeDialogs.Add(new AddEndpointWindow { DataContext = new AddEndpointVm(true, vm.Sources.AddKinds) });
                     _smokeDialogs.Add(new TransceiversWindow { DataContext = new TransceiversVm(host, new TransceiverService(host), environment, vm.Navigator, false, vm.SelectEndpoint) });
                     foreach (var dlg in _smokeDialogs) dlg.Show();
                 }
@@ -266,7 +267,14 @@ public partial class App : Application
                 {
                     // "+" on the sources panel (twice): unique default names, attached to the existing receiver, selected, settings page shown
                     var kind = vm.Sources.AddKinds.First(k => k.Kind == "vmc-tracker");
-                    Require(kind.TypeLabel == TrackerType.Instance.Label, "the add menu shows the type of each kind");
+                    Require(kind.TypeLabel == TrackerType.Instance.Label && kind.HasDescription, "the add window shows the type and a description of each kind");
+                    // "+" opens the add window (the smoke dialog service closes it without choosing, so nothing is added)
+                    int before = host.Engine.Sources.Count;
+                    vm.Sources.OpenAddCommand.Execute(null);
+                    var addWin = dialogs.AddWindows.LastOrDefault();
+                    Require(addWin is { IsSource: true } && host.Engine.Sources.Count == before, "the add button opens the add window");
+                    Require(addWin!.SelectedCategory?.Category == EndpointCategory.Face && addWin.Categories.Count == 3
+                        && addWin.Categories.Single(c => c.Category == EndpointCategory.Motion).Kinds.Contains(kind), "the add window groups the kinds by category");
                     vm.Sources.AddCommand.Execute(kind);
                     addedSource = vm.Sources.SelectedCard?.Id;
                     vm.Sources.AddCommand.Execute(kind);

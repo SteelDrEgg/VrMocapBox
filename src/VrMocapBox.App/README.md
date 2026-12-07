@@ -23,7 +23,8 @@ Avalonia 图形界面（程序集名 `VrMocapBox`，`WinExe`）。**只做展示
 |---|---|
 | 启动、`EngineHost`/`ProfileSession` 的创建与销毁、30 Hz 定时器之外的冒烟流程 | `App.axaml.cs`、`Program.cs` |
 | 主窗口：自定义标题栏（菜单、配置名、状态、启停）、详情卡片、两个面板、分隔条与布局偏好 | `Shell/MainWindow.axaml(.cs)`、`Shell/MainViewModel.cs` |
-| 面板（卡片列表、"+" 菜单、垃圾桶）与卡片（状态点、徽标、速率、第二行） | `Shell/EndpointPanelVm.cs`、`EndpointPanelView.axaml(.cs)`、`EndpointCardVm.cs` |
+| 面板（卡片列表、"+"、垃圾桶）与卡片（状态点、徽标、速率、第二行） | `Shell/EndpointPanelVm.cs`、`EndpointPanelView.axaml(.cs)`、`EndpointCardVm.cs` |
+| 添加窗口（左侧分类、右侧 kind 卡片） | `Shell/AddEndpointVm.cs`（`AddKindVm`、`AddCategoryVm`）、`AddEndpointWindow.axaml(.cs)`；分类规则 `Runtime.EndpointCatalog`；卡片说明 `IAdapterFactory.Description` |
 | 菜单命令（新建/打开/保存/另存为/SteamVR 设置/接收器/发射器/语言）、偏好设置的读写 | `Shell/MainViewModel.cs`（`AppPreferencesStore` 由 `App.axaml.cs` 创建并传入） |
 | 工具 → Windows 防火墙、各适配器详情页里的提示（防火墙 / SteamVR / 驱动）及其按钮 | `Shell/AppNavigator.cs`（`NavigationTarget` → 打开什么；防火墙检查与修复流程）；提示框 `Endpoints/Common/HintsVm` + `HintsView`，各适配器的判断在 `NetworkSourceHints`、`Endpoints/Vmt/VmtHints.cs`、`Endpoints/SteamVr/`；环境状态来自 `Runtime` 的 `IEnvironmentState`；提权辅助进程入口在 `Program.Main`（`--firewall-allow-udp`）；冒烟用的假实现 `Services/FirewallAccessStubs.cs` |
 | 主题颜色（亮/暗）、图标几何、分隔条圆点样式 | `App.axaml`（`ThemeDictionaries`；视图里只用 `DynamicResource`） |
@@ -60,7 +61,7 @@ Services/     IDialogService、截图模式
 
 - **标题栏**：`ExtendClientAreaToDecorationsHint=True` + `PreferSystemChrome`（保留系统最小化/最大化/关闭按钮，Windows 贴靠照常）。从左到右：菜单、配置名（有未保存修改加 `*`）、最近一条状态消息（悬停看全文）、启动/停止按钮；右侧（Windows）留出 140 px 给系统按钮，只在 `IsExtendedIntoWindowDecorations` 为真时才留。**拖动**：Avalonia 在这种模式下把标题栏区域交给客户区处理，所以标题栏 Grid 的 `PointerPressed` 处理空白处/文字：单击 `BeginMoveDrag`，双击切换最大化；菜单和按钮自己处理（并标记 Handled），不会触发拖动。
 - **选择**：两个面板共用一个选择（`MainViewModel.SelectedCard`）。在一个面板选中会清掉另一个，并为所选端点建立详情页（保持当前页 key）。拓扑变化时 `Sync()` 按实例复用卡片、按 id 恢复选择，只有选中的端点实例变了才重建详情页（所以无关的变化不会丢掉"参数"页里未应用的修改）。
-- **添加 / 删除**："+" 弹出 `MenuFlyout`（按需建立，标签随语言），命令是面板的 `AddCommand`：`EndpointDefaults.SuggestName/SuggestSettings` → `EngineHost.Add*` → 选中新卡片并切到"参数"页。垃圾桶是 `DeleteCommand`（没有选中时不可用），确认文字带路由数。双击卡片 = 选中并打开"参数"页。
+- **添加 / 删除**："+" 是面板的 `OpenAddCommand`：经 `IDialogService.PickEndpointKindAsync` 打开模态的添加窗口（`AddEndpointVm`：分类来自 `Runtime.EndpointCatalog`——面捕类型 → 面捕，姿态/追踪器 → 动捕，其余 → 其他；默认选中第一个非空分类；卡片显示 `KindLabel`、类型徽标（模块颜色）和 `Description`）。点卡片即选定并关窗，再调用 `AddCommand`：`EndpointDefaults.SuggestName/SuggestSettings` → `EngineHost.Add*` → 选中新卡片并切到"参数"页。垃圾桶是 `DeleteCommand`（没有选中时不可用），确认文字带路由数。双击卡片 = 选中并打开"参数"页。
 - **语言**：选项 → 语言（每个 `Loc.AvailableLanguages` 一项，原生名，单选）。`MainViewModel.SetLanguageCommand` 设置 `Loc.Language` 并写入偏好设置；`{l:Tr}` 绑定自动刷新（`LocalizationSource` 同时发出 `Item` 和 `Item[]` 通知，自定义索引器绑定只认前者），VM 里缓存的文字靠重建（详情页、卡片徽标、面板标题）。
 - **防火墙 / 环境提示**：`IEnvironmentState`（`Runtime`，只读事实：SteamVR、VMB 驱动、按端口集合的防火墙状态，后台按需刷新，读取从不阻塞）由 `App` 创建并注入 `EndpointUiContext.Environment`。详情页的状态页用 `HintsVm`（`StatusPage.Extras`）显示提示框：有 UDP 监听端口且不是"仅本机"的源（`IUdpPortClaim`，`DefaultPages.For` 自动加入 `NetworkSourceHints`）在 `NeedsAttention` 时显示防火墙提示（`FirewallTexts.StatusLines` 的几行状态；专用网络上「放行」→ `FirewallAllow`，否则「打开防火墙设置」）；SteamVR 输出显示驱动诊断；SteamVR 源显示未安装 / 未运行。按钮只指定 `NavigationTarget`，由 `AppNavigator` 打开（确认框 → `AllowAsync` 以 `runas` 启动本程序 `--firewall-allow-udp`，UAC → 重新检查；成功只在状态栏提示，其他结果弹窗说明）。工具 → Windows 防火墙… 随时检查并显示完整状态。接收器的防火墙提示在接收器窗口里（`NetworkSourceHints.ForPorts`，按该接收器的端口判断）；自带收发且声明了 UDP 端口的输入（`IUdpPortClaim`）仍在状态页显示。非 Windows 上菜单项隐藏。冒烟模式用 `SmokeFirewallAccess`（不读也不改真实防火墙，URI 只记录），截图模式用 `NoEnvironmentState`。
 - **布局偏好**：`AppPreferences.Layout`（详情卡片高度、输入源宽度占比）在窗口首次布局后恢复，关闭时保存；冒烟/截图模式不读写真实的偏好设置文件（`MainViewModel` 的 `preferencesStore` 为 null）。

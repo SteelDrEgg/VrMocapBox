@@ -8,17 +8,6 @@ using VrMocapBox.Runtime;
 
 namespace VrMocapBox.App.Shell;
 
-/// <summary>An entry of the "+" menu: one adapter kind of the panel's side.</summary>
-public sealed class AddKindVm(IAdapterFactory factory)
-{
-    public IAdapterFactory Factory { get; } = factory;
-    public string Kind => Factory.Kind;
-    /// <summary>Localized on every read.</summary>
-    public string Label => Factory.KindLabel;
-    /// <summary>The semantic type of the kind (localized on every read).</summary>
-    public string TypeLabel => Factory.DataType.Label;
-}
-
 /// <summary>What a panel needs from the shell: refresh the lists, show a page, report a status.</summary>
 public interface IShellActions
 {
@@ -47,13 +36,13 @@ public sealed partial class EndpointPanelVm : ObservableObject
     {
         IsSource = isSource;
         _host = host; _routing = routing; _dialogs = dialogs; _ui = ui; _environment = environment; _navigator = navigator; _shell = shell;
-        AddKinds = host.Registry.Factories.Where(f => f.IsSource == isSource).Select(f => new AddKindVm(f)).ToList();
+        AddKinds = host.Registry.Factories.Where(f => f.IsSource == isSource).Select(f => new AddKindVm(f, ui.Find(f.Kind, isSource))).ToList();
         Relabel();
     }
 
     public bool IsSource { get; }
     public ObservableCollection<EndpointCardVm> Cards { get; } = new();
-    /// <summary>The kinds offered by the "+" menu.</summary>
+    /// <summary>The kinds offered by the add window.</summary>
     public IReadOnlyList<AddKindVm> AddKinds { get; }
 
     [ObservableProperty] private string _title = "";
@@ -94,7 +83,15 @@ public sealed partial class EndpointPanelVm : ObservableObject
         _shell.ShowPage("settings");
     }
 
-    /// <summary>"+": creates an endpoint of the kind with a unique default name and non-conflicting default settings, selects it and opens its settings page.</summary>
+    /// <summary>"+": opens the add window and adds the kind the user picks there.</summary>
+    [RelayCommand]
+    private async Task OpenAdd()
+    {
+        var kind = await _dialogs.PickEndpointKindAsync(new AddEndpointVm(IsSource, AddKinds));
+        if (kind is not null) await Add(kind);
+    }
+
+    /// <summary>Creates an endpoint of the kind with a unique default name and non-conflicting default settings, selects it and opens its settings page.</summary>
     [RelayCommand]
     private async Task Add(AddKindVm? kind)
     {

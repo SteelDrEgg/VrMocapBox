@@ -2,6 +2,8 @@
   "_language": "English",
   "ifm.kind": "iFacialMocap",
   "ifm.short": "iFacialMocap",
+  "ifm.description.in": "Receives face data over UDP; supports the V1 and V2 protocols",
+  "ifm.description.out": "Sends face data over UDP with the V1 protocol",
   "ifm.default_name.in": "iFacialMocap input",
   "ifm.default_name.out": "iFacialMocap output",
   "ifm.field.phone_address": "Phone IP address",

@@ -25,6 +25,7 @@ public sealed class IfmAdapterFactory(bool isSource) : IAdapterFactory, IUdpPort
     public bool IsSource { get; } = isSource;
     public DataType DataType => FaceType.Instance;
     public string KindLabel => L.T("ifm.kind");
+    public string Description => L.T(IsSource ? "ifm.description.in" : "ifm.description.out");
     public string ShortLabel => L.T("ifm.short");
     public string DefaultName => L.T(IsSource ? "ifm.default_name.in" : "ifm.default_name.out");
     public IReadOnlyList<EndpointField> Fields => IsSource ? SourceFields : OutputFields;

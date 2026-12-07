@@ -17,6 +17,7 @@ public sealed class PtAdapterFactory : IAdapterFactory, IUdpPortClaim
     public bool IsSource => true;
     public DataType DataType => FaceType.Instance;
     public string KindLabel => L.T("pt.kind");
+    public string Description => L.T("pt.description");
     public string ShortLabel => L.T("pt.short");
     public string DefaultName => L.T("pt.default_name");
     public IReadOnlyList<EndpointField> Fields => SourceFields;

@@ -296,18 +296,11 @@ internal static class ScreenshotMode
         Loc.Language = "zh-CN";
         await Settle(vm);
 
-        // (h) the "+" menu of the outputs panel (the flyout is an overlay popup; skipped with a warning if it does not render headless)
-        var panels = window.GetVisualDescendants().OfType<EndpointPanelView>().ToList();
-        var addButton = panels.Count > 1 ? panels[1].GetVisualDescendants().OfType<Button>().FirstOrDefault() : null;
-        if (addButton != null)
-        {
-            addButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-            await Settle(vm);
-            Save(window, dir, "10-add-menu.png");
-            window.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
-            await Settle(vm);
-        }
-        else Console.Error.WriteLine("screenshots: add button not found, skipping 10-add-menu.png");
+        // (h) the add window ("+"): sources on the face category, outputs on the motion category
+        await ShowAndSave(new AddEndpointWindow { DataContext = new AddEndpointVm(true, vm.Sources.AddKinds) }, dir, "10-add-sources.png");
+        var addOutputs = new AddEndpointVm(false, vm.Outputs.AddKinds);
+        addOutputs.SelectedCategory = addOutputs.Categories.First(c => c.Category == EndpointCategory.Motion);
+        await ShowAndSave(new AddEndpointWindow { DataContext = addOutputs }, dir, "10b-add-outputs.png");
 
         // (f) SteamVR settings
         // Prefer a short path at the drive root so the screenshot does not show the user's profile directory; fall back to %TEMP%.

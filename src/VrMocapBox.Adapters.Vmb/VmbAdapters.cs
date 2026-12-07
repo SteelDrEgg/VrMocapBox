@@ -38,6 +38,7 @@ public sealed class VmbAdapterFactory : IAdapterFactory
 
     public string? ProtocolId => VmbAddresses.ProtocolId;
     public string KindLabel => L.T($"vmb.kind.{_key}");
+    public string Description => L.T($"vmb.description.{_key}.{(IsSource ? "source" : "output")}");
     public string ShortLabel => L.T($"vmb.short.{_key}");
     public string DefaultName => L.T($"vmb.default_name.{_key}.{(IsSource ? "source" : "output")}");
     public IReadOnlyList<EndpointField> Fields => [];

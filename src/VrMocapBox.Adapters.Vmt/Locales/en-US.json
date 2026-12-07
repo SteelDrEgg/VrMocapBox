@@ -2,6 +2,7 @@
   "_language": "English",
   "vmt.kind": "SteamVR output",
   "vmt.short": "SteamVR Out",
+  "vmt.description": "Creates virtual trackers in SteamVR",
   "vmt.default_name": "SteamVR output",
   "vmt.field.rate_hz": "Send rate (Hz)",
   "vmt.field.space": "Coordinate space",

@@ -1,4 +1,5 @@
 using VrMocapBox.App.Dialogs;
+using VrMocapBox.App.Shell;
 using VrMocapBox.App.Transceivers;
 
 namespace VrMocapBox.App.Services;
@@ -14,6 +15,8 @@ public interface IDialogService
     Task ShowSteamVrSettingsAsync(SteamVrSettingsVm vm);
     /// <summary>Shows the receivers / transmitters window (modeless; an already open window of the same kind is brought forward).</summary>
     void ShowTransceivers(TransceiversVm vm);
+    /// <summary>Shows the add window (modal); returns the kind the user clicked, or null when closed without choosing.</summary>
+    Task<AddKindVm?> PickEndpointKindAsync(AddEndpointVm vm);
 }
 
 /// <summary>
@@ -35,4 +38,7 @@ public sealed class AutoDialogService : IDialogService
     /// <summary>The windows that were asked for (receivers = true).</summary>
     public List<bool> Transceivers { get; } = new();
     public void ShowTransceivers(TransceiversVm vm) => Transceivers.Add(vm.IsReceiver);
+    /// <summary>The add windows that were asked for (sources = true); nothing is chosen.</summary>
+    public List<AddEndpointVm> AddWindows { get; } = new();
+    public Task<AddKindVm?> PickEndpointKindAsync(AddEndpointVm vm) { AddWindows.Add(vm); return Task.FromResult<AddKindVm?>(null); }
 }

@@ -39,6 +39,7 @@
 | 状态文案、输出目标（发射器别名或 `host:port`）、输入地址（接收器别名）、防火墙端口、输入/接收器/发射器诊断文本、冲突文案 | `EndpointInfo.cs` |
 | 用户偏好（`settings.json`：`language`、`layout.detailHeight/sourcesWidthRatio`）、语言解析 | `AppPreferences.cs`（`AppPreferencesStore.Load/Save`、`AppPreferences.ResolveLanguage`） |
 | 新端点的默认名称（自动加 " 2"、" 3"）与默认设置（自带收发输入的端口冲突时递增） | `EndpointDefaults.cs`（`SuggestName`、`SuggestSettings`） |
+| 添加窗口的分类（面捕 / 动捕 / 其他，按 `DataType` 归类） | `EndpointCatalog.cs`（`CategoryOf`、`Group`） |
 | 防火墙判断规则（哪些规则算数、优先级、端口列表、程序路径比较）、判定结果 `FirewallVerdict`、一键修复改什么 | `Firewall.cs`（`FirewallEvaluator.Evaluate`/`IsAllowed`/`PlanFix`，纯逻辑，有单元测试） |
 | 读写 Windows 防火墙（COM 接口声明、读取规则、应用修复计划） | `WindowsFirewallStore.cs`（`INetFwPolicy2`/`INetFwRules`/`INetFwRule`，槽位顺序与 netfw.h 一致） |
 | 检查/修复的对外接口、提权辅助进程（参数、退出码、规则名与描述）、防火墙文案（`runtime.firewall.*`） | `FirewallService.cs`（`IFirewallAccess`、`WindowsFirewallAccess`、`FirewallHelper`、`FirewallTexts`）；需要检查的端口 `EndpointInfo.NetworkListenPorts` |

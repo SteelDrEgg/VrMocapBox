@@ -51,7 +51,7 @@
 
       <!-- footer: add / delete -->
       <StackPanel Grid.Row="2" Orientation="Horizontal" Spacing="6" Margin="8">
-        <Button Classes="icon" Click="OnAddClick" ToolTip.Tip="{Binding AddTip}">
+        <Button Classes="icon" Command="{Binding OpenAddCommand}" ToolTip.Tip="{Binding AddTip}">
           <PathIcon Data="{StaticResource IconPlus}" />
         </Button>
         <Button Classes="icon" Command="{Binding DeleteCommand}" ToolTip.Tip="{Binding DeleteTip}">

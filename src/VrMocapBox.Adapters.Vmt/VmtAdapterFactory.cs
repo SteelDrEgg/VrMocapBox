@@ -20,6 +20,7 @@ public sealed class VmtAdapterFactory(Func<VmbDriverService?>? driverProvider = 
     public bool IsSource => false;
     public DataType DataType => TrackerType.Instance;
     public string KindLabel => L.T("vmt.kind");
+    public string Description => L.T("vmt.description");
     public string ShortLabel => L.T("vmt.short");
     public string DefaultName => L.T("vmt.default_name");
     public IReadOnlyList<EndpointField> Fields => SettingsFields.Value;

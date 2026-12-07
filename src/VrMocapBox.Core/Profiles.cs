@@ -17,6 +17,8 @@ public interface IAdapterFactory
     string KindLabel { get; }
     /// <summary>Short badge-style label for cards and lists (e.g. "VMC 姿态"). Localized on every read.</summary>
     string ShortLabel { get; }
+    /// <summary>One short line under the kind's card in the add window (what it talks to / needs). Localized on every read; empty when none.</summary>
+    string Description => "";
     /// <summary>Default endpoint name proposed for a new endpoint of this kind. Localized on every read.</summary>
     string DefaultName { get; }
     /// <summary>The editable settings of this kind (see <see cref="EndpointField"/>). Receiver/transmitter choice is not a field.</summary>

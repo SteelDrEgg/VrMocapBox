@@ -2,6 +2,7 @@
   "_language": "English",
   "pt.kind": "PaperTracker",
   "pt.short": "PaperTracker",
+  "pt.description": "Receives face data from the output extension",
   "pt.default_name": "PaperTracker input",
   "pt.field.listen_port": "Listen port",
   "pt.hint.listen_port": "In PaperTracker, Output extension: set Host to this computer and Port to this value, and for both face and eye select the parameter JSON vmb_papertracker.json from the VMB folder (PaperTracker's raw parameters; VRCFT v2 parameters are not supported).",

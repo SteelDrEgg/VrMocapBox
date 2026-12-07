@@ -90,7 +90,7 @@ public sealed partial class EndpointCardVm : ObservableObject
     }
 
     /// <summary>White or near-black text, whichever contrasts more with the badge color.</summary>
-    private static IBrush ContrastText(Color c)
+    internal static IBrush ContrastText(Color c)
     {
         static double Lin(byte v) { double x = v / 255.0; return x <= 0.03928 ? x / 12.92 : Math.Pow((x + 0.055) / 1.055, 2.4); }
         double lum = 0.2126 * Lin(c.R) + 0.7152 * Lin(c.G) + 0.0722 * Lin(c.B);

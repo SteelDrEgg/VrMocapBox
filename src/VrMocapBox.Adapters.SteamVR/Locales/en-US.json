@@ -2,6 +2,7 @@
   "_language": "English",
   "steamvr.kind": "SteamVR (source)",
   "steamvr.short": "SteamVR In",
+  "steamvr.description": "Reads tracker data from SteamVR",
   "steamvr.default_name": "SteamVR",
   "steamvr.field.rate_hz": "Sample rate (Hz)",
   "steamvr.field.exclude_virtual": "Exclude virtual devices (VMT/VMB) to avoid feedback loops",

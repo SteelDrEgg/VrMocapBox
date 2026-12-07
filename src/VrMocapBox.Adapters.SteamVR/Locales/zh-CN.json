@@ -2,6 +2,7 @@
   "_language": "简体中文",
   "steamvr.kind": "SteamVR (源)",
   "steamvr.short": "SteamVR 输入",
+  "steamvr.description": "读取 SteamVR 中的追踪器数据",
   "steamvr.default_name": "SteamVR",
   "steamvr.field.rate_hz": "采样频率 (Hz)",
   "steamvr.field.exclude_virtual": "排除虚拟设备 (VMT/VMB)，避免回环",
