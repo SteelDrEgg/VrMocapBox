@@ -1,6 +1,7 @@
 <Solution>
   <Folder Name="/src/">
     <Project Path="src/VrMocapBox.Adapters.IFacialMocap/VrMocapBox.Adapters.IFacialMocap.csproj" />
+    <Project Path="src/VrMocapBox.Adapters.PaperTracker/VrMocapBox.Adapters.PaperTracker.csproj" />
     <Project Path="src/VrMocapBox.Adapters.SteamVR/VrMocapBox.Adapters.SteamVR.csproj" />
     <Project Path="src/VrMocapBox.Adapters.Vmb/VrMocapBox.Adapters.Vmb.csproj" />
     <Project Path="src/VrMocapBox.Adapters.Vmc/VrMocapBox.Adapters.Vmc.csproj" />
@@ -14,6 +15,7 @@
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/VrMocapBox.Adapters.IFacialMocap.Tests/VrMocapBox.Adapters.IFacialMocap.Tests.csproj" />
+    <Project Path="tests/VrMocapBox.Adapters.PaperTracker.Tests/VrMocapBox.Adapters.PaperTracker.Tests.csproj" />
     <Project Path="tests/VrMocapBox.Adapters.SteamVR.Tests/VrMocapBox.Adapters.SteamVR.Tests.csproj" />
     <Project Path="tests/VrMocapBox.Adapters.Vmb.Tests/VrMocapBox.Adapters.Vmb.Tests.csproj" />
     <Project Path="tests/VrMocapBox.Adapters.Vmc.Tests/VrMocapBox.Adapters.Vmc.Tests.csproj" />

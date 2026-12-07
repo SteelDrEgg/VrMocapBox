@@ -318,12 +318,12 @@ public class RuntimeTests
     [Fact]
     public void OnlySelfTransportNetworkSourcesClaimPorts()
     {
-        // Multi-type protocols (VMC, VMB) leave ports to the receivers; only the iFacialMocap input listens itself.
+        // Multi-type protocols (VMC, VMB) leave ports to the receivers; only the iFacialMocap and PaperTracker inputs listen themselves.
         var reg = RuntimeAdapters.CreateRegistry();
         foreach (var f in reg.Factories)
         {
             bool claims = f is IUdpPortClaim c && c.ListenPort(default) is not null;
-            Assert.Equal(f.Kind == "ifacialmocap" && f.IsSource, claims);
+            Assert.Equal(f.Kind is "ifacialmocap" or "papertracker" && f.IsSource, claims);
         }
     }
 

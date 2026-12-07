@@ -1,0 +1,13 @@
+{
+  "_language": "简体中文",
+  "pt.kind": "PaperTracker",
+  "pt.short": "PaperTracker",
+  "pt.default_name": "PaperTracker 输入",
+  "pt.field.listen_port": "监听端口",
+  "pt.hint.listen_port": "在 PaperTracker 的“输出扩展”里把 Host 填成运行 VMB 的电脑、端口填成这个值，面捕和眼追的参数 JSON 都选 VMB 程序目录下的 vmb_papertracker.json（PaperTracker 的原始参数；VRCFT v2 参数不支持）。",
+  "pt.status.starting": "正在启动...",
+  "pt.status.bind_failed": "无法监听 UDP 端口 {0}: {1}",
+  "pt.status.listening": "正在监听端口 {0}，等待数据...",
+  "pt.status.receiving": "正在接收 {0} 个参数",
+  "pt.status.unknown": "；{0} 个未识别：{1}"
+}
