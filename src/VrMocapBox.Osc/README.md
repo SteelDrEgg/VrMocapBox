@@ -9,7 +9,7 @@ OSC 1.0 编解码、bundle 拆分打包、UDP 收发。**与 Core 无关的纯�
 | 职责 | 不负责 |
 |---|---|
 | OSC 消息/bundle 的数据类型（`OscMessage`、`OscBundle`、`OscArg`、`OscNil`、`OscTimeTag`） | VMC / VMT 等具体地址的含义——在 `Adapters.Vmc`、`Adapters.Vmt` |
-| 解码（`OscParser`）与编码（`OscWriter`） | 通道、路由、坐标系 |
+| 解码（`OscParser`）与编码（`OscWriter`） | 类型、路由、坐标系 |
 | 按最大数据报大小打包成 bundle（`OscBundleBuilder`，默认 1400 字节） | 发送频率、调度——由输出所在的 `Core.Engine` 线程决定 |
 | UDP 接收循环（`UdpOscReceiver`）、UDP 发送（`UdpOscSender`）、端口占用探测 | 设置 JSON、profile |
 
