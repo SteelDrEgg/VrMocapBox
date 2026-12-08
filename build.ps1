@@ -42,7 +42,8 @@ if (Test-Path $out) { Remove-Item -Recurse -Force $out }
 
 if (-not $SkipTests) {
     Write-Host "== 运行测试 ==" -ForegroundColor Cyan
-    Invoke-Dotnet test $sln -c $Configuration
+    # 单个测试卡住超过 2 分钟就中止并写出 dump，而不是一直挂着
+    Invoke-Dotnet test $sln -c $Configuration --blame-hang-timeout 2m --results-directory (Join-Path $root "artifacts\TestResults")
 }
 
 $selfContained = if ($FrameworkDependent) { "false" } else { "true" }

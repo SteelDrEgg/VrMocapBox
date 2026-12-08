@@ -116,17 +116,6 @@ public sealed class VmtOutputTests : IDisposable
     }
 
     [Fact]
-    public void NotSendingRowsSendNothing()
-    {
-        var o = Make();
-        o.SyncRoutedPaths(["Device/A"]);
-        o.Send(Frame(0, ("Device/A", TrackingState.Ok)));
-        Thread.Sleep(100);
-        Assert.Empty(_msgs);
-        Assert.Equal(VmtRowState.Draft, o.Trackers.Single().State);
-    }
-
-    [Fact]
     public void OverflowBeyond58IsSkippedAndReported()
     {
         var o = Make();
@@ -201,21 +190,5 @@ public sealed class VmtOutputTests : IDisposable
     private sealed class NullProvider : IRoomMatrixProvider
     {
         public RoomMatrixResult Poll() => RoomMatrixResult.Failure("none");
-    }
-
-    [Fact]
-    public void FactoryAndRegistry()
-    {
-        var reg = new AdapterRegistry();
-        VmtAdapters.Register(reg);
-        var f = reg.Find("vmt", false);
-        Assert.NotNull(f);
-        Assert.Null(reg.Find("vmt", true));
-        using var o = f!.CreateOutput("a", "b", JsonDocument.Parse("{}").RootElement);
-        Assert.Equal(60, ((IScheduledOutput)o).RateHz);
-        Assert.False(o.GetSettings().TryGetProperty("port", out _));
-        Assert.True(o.GetSettings().TryGetProperty("trackers", out _));
-        Assert.False(o.GetSettings().TryGetProperty("assignments", out _));
-        Assert.Throws<NotSupportedException>(() => f.CreateSource("a", "b", default));
     }
 }

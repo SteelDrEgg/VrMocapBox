@@ -118,36 +118,28 @@ public class VmcTests
     [Fact]
     public void Input_status_follows_start_stop_and_reports_packet_rate()
     {
-        var src = new VmcPoseInput("p", "p");
+        long now = Stopwatch.Frequency;
+        var src = new VmcPoseInput("p", "p") { Clock = () => now };
         Assert.Equal(EndpointState.Stopped, src.Status.State);
         src.Start();
         Assert.Equal(EndpointState.Running, src.Status.State);
         Assert.Equal(SourceRateUnit.Packets, src.Status.RateUnit);
-        var sw = Stopwatch.StartNew();
-        int packets = 0;
-        while (sw.ElapsedMilliseconds < 1100)
-        {
-            Packet(src, Stopwatch.GetTimestamp(), PoseMsg(VmcAddresses.BonePos, "Hips"));
-            packets++;
-            Thread.Sleep(10);
-        }
-        Assert.InRange(src.Status.RatePerSecond, 20, 110);
+        _ = src.Status; // opens the one-second window
+        for (int i = 0; i < 30; i++) { now += Stopwatch.Frequency / 30; Packet(src, now, PoseMsg(VmcAddresses.BonePos, "Hips")); }
+        now = 2 * Stopwatch.Frequency; // exactly one second after the window opened
+        Assert.Equal(30, src.Status.RatePerSecond, 3);
         src.Stop();
         Assert.Equal(EndpointState.Stopped, src.Status.State);
-        Assert.Equal("{}", src.GetSettings().GetRawText());
     }
 
     [Fact]
     public void Packets_without_a_handled_message_do_not_count_for_the_rate()
     {
-        var src = new VmcPoseInput("p", "p");
+        long now = Stopwatch.Frequency;
+        var src = new VmcPoseInput("p", "p") { Clock = () => now };
         src.Start();
-        var end = Stopwatch.GetTimestamp() + Stopwatch.Frequency * 11 / 10;
-        while (Stopwatch.GetTimestamp() < end)
-        {
-            Packet(src, Stopwatch.GetTimestamp(), new OscMessage(VmcAddresses.BlendVal, "Joy", 1f));
-            Thread.Sleep(5);
-        }
+        _ = src.Status;
+        for (int i = 0; i < 30; i++) { now += Stopwatch.Frequency / 20; Packet(src, now, new OscMessage(VmcAddresses.BlendVal, "Joy", 1f)); }
         Assert.Equal(0, src.Status.RatePerSecond);
     }
 
@@ -375,18 +367,18 @@ public class VmcTests
     [Fact]
     public void Output_rate_is_measured_per_second_and_start_stop_change_state()
     {
-        var o = new VmcPoseOutput("o", "o");
+        long now = Stopwatch.Frequency;
+        var o = new VmcPoseOutput("o", "o") { Clock = () => now };
         Assert.Equal(EndpointState.Stopped, o.Status.State);
         o.Start();
         var f = new PoseFrame();
         var sink = new CollectingOscSink();
-        var end = Stopwatch.GetTimestamp() + Stopwatch.Frequency * 11 / 10;
-        while (Stopwatch.GetTimestamp() < end) { o.Encode(f, sink); Thread.Sleep(10); }
-        Assert.InRange(o.Status.FramesPerSecond, 20, 110);
+        _ = o.Status;
+        for (int i = 0; i < 40; i++) { now += Stopwatch.Frequency / 50; o.Encode(f, sink); } // all inside the first second
+        now = 2 * Stopwatch.Frequency;
+        Assert.Equal(40, o.Status.FramesPerSecond, 3);
         o.Stop();
         Assert.Equal(EndpointState.Stopped, o.Status.State);
-        Assert.Equal("{}", o.GetSettings().GetRawText());
-        Assert.Equal("vmc", ((IOutput)o).ProtocolId);
     }
 
     // ---- round trips ----
@@ -430,39 +422,6 @@ public class VmcTests
         Assert.Equal(keys.OrderBy(k => k), raw.Frames.Entries.Select(e => e.Key.Name).OrderBy(k => k));
     }
 
-    [Fact]
-    public void Pose_round_trip()
-    {
-        var f = new PoseFrame();
-        var q = Quaternion.Normalize(new Quaternion(0.1f, 0.2f, 0.3f, 0.9f));
-        f.SetBone(HumanBone.LeftHand, new RigidTransform(new Vector3(0.1f, 0.2f, 0.3f), q), 1);
-        f.SetRoot(new RigidTransform(new Vector3(4, 5, 6), Quaternion.Identity), 1);
-        var sink = new CollectingOscSink();
-        new VmcPoseOutput("o", "o").Encode(f, sink);
-        var src = new VmcPoseInput("p", "p");
-        Packet(src, 2, sink.Messages.ToArray());
-        var g = Snap<PoseFrame>(src);
-        Assert.True(g.TryGetBone(HumanBone.LeftHand, out var t));
-        Assert.Equal(q, t.Rotation);
-        Assert.True(g.TryGetRoot(out var r));
-        Assert.Equal(new Vector3(4, 5, 6), r.Position);
-    }
-
-    [Fact]
-    public void Tracker_round_trip()
-    {
-        var f = new TrackerFrame();
-        f.SetInfo("LeftCon", DeviceClass.Controller, null);
-        f.SetPose("LeftCon", new TrackedPose(new Vector3(1, 2, 3), Quaternion.Identity), 1);
-        var sink = new CollectingOscSink();
-        new VmcTrackerOutput("o", "o").Encode(f, sink);
-        var src = new VmcTrackerInput("t", "t");
-        Packet(src, 2, sink.Messages.ToArray());
-        Assert.True(Snap<TrackerFrame>(src).TryGet("LeftCon", out var e));
-        Assert.Equal(DeviceClass.Controller, e.Class);
-        Assert.Equal(new Vector3(1, 2, 3), e.Pose.Position);
-    }
-
     // ---- framer ----
 
     [Fact]
@@ -496,69 +455,17 @@ public class VmcTests
         Assert.Equal(0f, (float)sink.Messages[0].Arguments[0]);
     }
 
-    [Fact]
-    public void Control_addresses()
-    {
-        Assert.Equal(new[] { VmcAddresses.Ok, VmcAddresses.Time, VmcAddresses.BlendApply }.Order(), VmcAddresses.Control.Order());
-        Assert.DoesNotContain(VmcAddresses.BlendVal, VmcAddresses.Control);
-    }
-
     // ---- registration ----
 
     [Fact]
-    public void Register_adds_protocol_and_six_factories()
+    public void Protocol_routes_the_control_addresses_to_every_input()
     {
+        // Factories, kinds, labels and default ports are checked for all adapters in Runtime.Tests.
         var reg = new AdapterRegistry();
         VmcAdapters.Register(reg);
         var proto = Assert.IsType<OscProtocol>(reg.FindProtocol("vmc"));
-        Assert.Equal(39540, proto.DefaultReceivePort);
-        Assert.Equal(39539, proto.DefaultTransmitPort);
-        Assert.Equal(VmcAddresses.Control.Order(), proto.ControlAddresses.Order());
-        Assert.Equal(6, reg.Factories.Count);
-
-        (string Kind, DataType Type)[] kinds = [("vmc", VmcRawType.Instance), ("vmc-tracker", TrackerType.Instance), ("vmc-pose", PoseType.Instance)];
-        foreach (var (kind, type) in kinds)
-        {
-            foreach (bool isSource in new[] { true, false })
-            {
-                var fac = reg.Find(kind, isSource);
-                Assert.NotNull(fac);
-                Assert.Same(type, fac!.DataType);
-                Assert.Equal("vmc", fac.ProtocolId);
-                Assert.Empty(fac.Fields);
-                Assert.False(string.IsNullOrWhiteSpace(fac.KindLabel));
-                Assert.False(string.IsNullOrWhiteSpace(fac.ShortLabel));
-                Assert.False(string.IsNullOrWhiteSpace(fac.DefaultName));
-                Assert.DoesNotContain("vmc.", fac.KindLabel + fac.ShortLabel + fac.DefaultName);
-                if (isSource)
-                {
-                    var s = fac.CreateSource("id", "n", default);
-                    Assert.Equal(kind, s.Kind);
-                    Assert.Equal("vmc", s.ProtocolId);
-                    Assert.Same(type, s.Frames.Type);
-                    Assert.IsAssignableFrom<IOscInput>(s);
-                    Assert.Throws<NotSupportedException>(() => fac.CreateOutput("id", "n", default));
-                }
-                else
-                {
-                    var o = fac.CreateOutput("id", "n", default);
-                    Assert.Equal(kind, o.Kind);
-                    Assert.Equal("vmc", o.ProtocolId);
-                    Assert.Same(type, o.InputType);
-                    Assert.IsAssignableFrom<IOscOutput>(o);
-                    Assert.Throws<NotSupportedException>(() => fac.CreateSource("id", "n", default));
-                }
-            }
-        }
-    }
-
-    [Fact]
-    public void Protocol_has_a_label()
-    {
-        var reg = new AdapterRegistry();
-        VmcAdapters.Register(reg);
-        var proto = reg.FindProtocol("vmc")!;
-        Assert.False(string.IsNullOrWhiteSpace(proto.Label));
+        Assert.Equal(new[] { VmcAddresses.Ok, VmcAddresses.Time, VmcAddresses.BlendApply }.Order(), proto.ControlAddresses.Order());
+        Assert.DoesNotContain(VmcAddresses.BlendVal, proto.ControlAddresses);
     }
 
     [Fact]

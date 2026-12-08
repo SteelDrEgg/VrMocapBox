@@ -40,6 +40,9 @@ public abstract class VmcInput<TFrame> : ISource, IOscInput where TFrame : Frame
 {
     private readonly RateMeter _meter = new();
     private readonly object _gate = new();
+
+    /// <summary>Time source for the packet rate (tests replace it).</summary>
+    internal Func<long> Clock { get; init; } = System.Diagnostics.Stopwatch.GetTimestamp;
     private volatile bool _running;
     private bool _dirty;
     private bool _handledInPacket;
@@ -68,7 +71,7 @@ public abstract class VmcInput<TFrame> : ISource, IOscInput where TFrame : Frame
         get
         {
             if (!_running) return SourceStatus.Stopped;
-            return new SourceStatus(EndpointState.Running, BuildMessage(), _meter.Read(), SourceRateUnit.Packets);
+            return new SourceStatus(EndpointState.Running, BuildMessage(), _meter.Read(Clock()), SourceRateUnit.Packets);
         }
     }
 
@@ -96,7 +99,7 @@ public abstract class VmcInput<TFrame> : ISource, IOscInput where TFrame : Frame
     public void EndPacket(long nowTicks)
     {
         if (_dirty) { Store.Publish(); _dirty = false; }
-        if (_handledInPacket) { _meter.Add(); _handledInPacket = false; }
+        if (_handledInPacket) { _meter.Add(Clock()); _handledInPacket = false; }
     }
 
     /// <summary>

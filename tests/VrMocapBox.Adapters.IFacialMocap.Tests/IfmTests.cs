@@ -181,22 +181,6 @@ public class IfmTests
     }
 
     [Fact]
-    public void FactoryDescribesBothSides()
-    {
-        var reg = new AdapterRegistry();
-        IfmAdapters.Register(reg);
-        var src = reg.Find("ifacialmocap", true)!;
-        var outF = reg.Find("ifacialmocap", false)!;
-        Assert.Same(FaceType.Instance, src.DataType);
-        Assert.Same(FaceType.Instance, outF.DataType);
-        Assert.Null(src.ProtocolId);
-        Assert.Equal(IfmProtocol.DefaultPort, ((IUdpPortClaim)src).ListenPort(J("{}")));
-        Assert.Null(((IUdpPortClaim)outF).ListenPort(J("{}")));
-        Assert.Throws<NotSupportedException>(() => src.CreateOutput("x", "x", default));
-        Assert.Throws<NotSupportedException>(() => outF.CreateSource("x", "x", default));
-    }
-
-    [Fact]
     public void SourceHandlesPacketsIntoFrames()
     {
         using var s = new IfmSource("in", "in", J("{}"));

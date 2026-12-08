@@ -312,9 +312,11 @@ public class EngineTests
         var o = new FakeOutput("o", PoseType.Instance, 200);
         e.AddOutput(o);
         e.Start();
-        Thread.Sleep(300);
+        Assert.True(SpinWait.SpinUntil(() => o.SendCount >= 10, 5000), $"sent {o.SendCount}");
         e.Stop();
-        Assert.InRange(o.SendCount, 10, 200);
+        int afterStop = o.SendCount;
+        Thread.Sleep(30);
+        Assert.Equal(afterStop, o.SendCount); // the send thread is gone
         Assert.False(o.Started);
     }
 
@@ -340,10 +342,9 @@ public class EngineTests
         var o = new FakeOutput("o", PoseType.Instance, 200) { ThrowOnSend = true };
         e.AddOutput(o);
         e.Start();
-        Thread.Sleep(200);
+        Assert.True(SpinWait.SpinUntil(() => e.GetRunStats("o")?.SendErrors > 2, 5000));
         var st = e.GetRunStats("o");
         Assert.NotNull(st);
-        Assert.True(st!.Value.SendErrors > 2);
         Assert.Equal("boom", st.Value.LastError);
     }
 

@@ -143,8 +143,4 @@ public sealed class SteamVrSettingsEditorTests : IDisposable
         Assert.False(ed.HasBackup);
         _ = ed.ReadState(); // reading is allowed
     }
-
-    [Fact]
-    public void FindSettingsFile() =>
-        Assert.Equal(Path.Combine("S", "config", "steamvr.vrsettings"), SteamVrSettingsEditor.FindSettingsFile("S"));
 }

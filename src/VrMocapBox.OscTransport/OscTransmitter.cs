@@ -13,6 +13,9 @@ public sealed class OscTransmitter : ITransmitter
 {
     private static readonly long ConflictWindowTicks = 2 * Stopwatch.Frequency;
 
+    /// <summary>Time source for the rate and the conflict window (tests replace it).</summary>
+    internal Func<long> Clock { get; init; } = Stopwatch.GetTimestamp;
+
     private readonly IOscFramer? _framer;
     private readonly TickSink _sink;
     private readonly object _encodeGate = new();
@@ -44,7 +47,7 @@ public sealed class OscTransmitter : ITransmitter
         {
             lock (_gate)
             {
-                long now = Stopwatch.GetTimestamp();
+                long now = Clock();
                 double rate = 0;
                 if (_state == EndpointState.Running)
                 {
@@ -85,7 +88,7 @@ public sealed class OscTransmitter : ITransmitter
             _sender = new UdpOscSender(Settings.Host, Settings.Port); // throws on bad host/port: the engine reports Faulted
             _state = EndpointState.Running;
             _lastError = null;
-            _rateTicks = Stopwatch.GetTimestamp();
+            _rateTicks = Clock();
             _rateFrames = Interlocked.Read(ref _frames);
             _rate = 0;
         }
@@ -165,7 +168,7 @@ public sealed class OscTransmitter : ITransmitter
         {
             lock (_gate)
                 foreach (var c in sink.Conflicts)
-                    _conflicts[(c.Key, c.FirstOutputId, c.SecondOutputId)] = (c, Stopwatch.GetTimestamp());
+                    _conflicts[(c.Key, c.FirstOutputId, c.SecondOutputId)] = (c, Clock());
         }
         return sink.Builder.Flush();
     }

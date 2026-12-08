@@ -111,15 +111,12 @@ public class ArchitectureTests
     }
 
     [Fact]
-    public void Adapters_do_not_reference_application_layers()
+    public void Adapters_do_not_reference_Runtime()
     {
-        var banned = new[] { "VrMocapBox.Runtime", "VrMocapBox.App", "VrMocapBox.Cli" };
+        // App/Cli references and UI packages are checked for every project below.
         var violations = new List<string>();
         foreach (var p in Projects.Where(p => IsAdapter(p.Name)))
-        {
-            violations.AddRange(p.ProjectRefs.Where(banned.Contains).Select(r => $"{p.Name} must not reference {r}"));
-            violations.AddRange(p.Packages.Where(IsUiPackage).Select(pkg => $"{p.Name} must not reference UI package {pkg}"));
-        }
+            violations.AddRange(p.ProjectRefs.Where(r => r == "VrMocapBox.Runtime").Select(r => $"{p.Name} must not reference {r}"));
         AssertNoViolations(violations);
     }
 
@@ -137,16 +134,6 @@ public class ArchitectureTests
             var ok = allowed.GetValueOrDefault(p.Name) ?? [];
             violations.AddRange(p.ProjectRefs.Where(r => IsAdapter(r) && !ok.Contains(r)).Select(r => $"{p.Name} must not reference adapter {r}"));
         }
-        AssertNoViolations(violations);
-    }
-
-    [Fact]
-    public void Runtime_has_no_UI_dependencies()
-    {
-        var p = Get("VrMocapBox.Runtime");
-        var violations = new List<string>();
-        violations.AddRange(p.ProjectRefs.Where(r => r is "VrMocapBox.App" or "VrMocapBox.Cli").Select(r => $"{p.Name} must not reference {r}"));
-        violations.AddRange(p.Packages.Where(IsUiPackage).Select(pkg => $"{p.Name} must not reference UI package {pkg}"));
         AssertNoViolations(violations);
     }
 

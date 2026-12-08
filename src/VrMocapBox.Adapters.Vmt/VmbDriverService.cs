@@ -99,6 +99,7 @@ public sealed class VmbDriverService : IDisposable
     private RoomMatrixSource _source;
     private string? _providerError;
     private long _feedbackCount;
+    private long _matricesSent;
     private VmbDriverRuntimeStatus? _lastRaised;
 
     public VmbDriverService(VmbDriverServiceOptions? options = null)
@@ -121,6 +122,9 @@ public sealed class VmbDriverService : IDisposable
 
     /// <summary>Number of driver feedback messages processed so far.</summary>
     public long FeedbackMessagesReceived => Interlocked.Read(ref _feedbackCount);
+
+    /// <summary>Number of room matrix messages sent to the driver so far.</summary>
+    public long RoomMatricesSent => Interlocked.Read(ref _matricesSent);
 
     public VmbDriverRuntimeStatus Status { get { lock (_gate) return BuildStatus(); } }
 
@@ -191,6 +195,7 @@ public sealed class VmbDriverService : IDisposable
 
             if (toSend is { } m && _sender!.Send(OscWriter.ToBytes(ToMessage(m))))
             {
+                Interlocked.Increment(ref _matricesSent);
                 lock (_gate)
                 {
                     _lastSent = m;
@@ -265,8 +270,9 @@ public sealed class VmbDriverService : IDisposable
             }
         }
         else return;
-        Interlocked.Increment(ref _feedbackCount);
         RaiseIfChanged();
+        // Counted only once fully handled (StatusChanged included), so callers waiting on the count see the whole effect.
+        Interlocked.Increment(ref _feedbackCount);
     }
 
     private VmbDriverRuntimeStatus BuildStatus()

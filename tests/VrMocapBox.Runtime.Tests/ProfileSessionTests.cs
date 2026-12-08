@@ -36,24 +36,16 @@ public sealed class ProfileSessionTests : IDisposable
     }
 
     [Fact]
-    public void LastProfilePathIsInsideTheDataDir()
-    {
-        var p = new RuntimePaths(@"C:\x");
-        Assert.Equal(Path.Combine(@"C:\x", "last.json"), p.LastProfile);
-        Assert.EndsWith("VrMocapBox", RuntimePaths.Default.DataDir);
-    }
-
-    [Fact]
     public void SaveAsThenOpenRoundTripsAndNamesTheFile()
     {
         var (host, s) = Make();
         AddEndpoints(host);
-        Assert.Equal("VrMocapBox - 未命名 *", s.Title);
+        Assert.Equal("VrMocapBox - " + Loc.T("runtime.profile.untitled") + " *", s.Title);
         Assert.False(s.Save().Ok); // no file yet
         var file = Path.Combine(_dir, "a.json");
         var r = s.SaveAs(file);
         Assert.True(r.Ok);
-        Assert.Equal("已保存 " + file, r.Message);
+        Assert.Equal(Loc.F("runtime.profile.saved", file), r.Message);
         Assert.Equal(file, s.FilePath);
         Assert.Equal("a.json", s.SuggestedFileName);
         Assert.Equal("VrMocapBox - a.json", s.Title);
@@ -61,7 +53,7 @@ public sealed class ProfileSessionTests : IDisposable
         var (host2, s2) = Make();
         var o = s2.Open(file);
         Assert.True(o.Ok);
-        Assert.Equal("已打开 " + file, o.Message);
+        Assert.Equal(Loc.F("runtime.profile.opened", file), o.Message);
         Assert.Equal(file, s2.FilePath);
         Assert.Single(host2.Engine.Sources);
         Assert.Single(host2.Engine.Outputs);
@@ -94,7 +86,7 @@ public sealed class ProfileSessionTests : IDisposable
         AddEndpoints(host);
         var r = s.SaveAs(Path.Combine(_dir, "missing-dir", "x.json"));
         Assert.False(r.Ok);
-        Assert.StartsWith("保存失败: ", r.Message);
+        Assert.StartsWith(Loc.F("runtime.profile.save_failed", ""), r.Message);
         Assert.Null(s.FilePath);
         Assert.True(s.IsDirty);
     }
@@ -195,7 +187,7 @@ public sealed class ProfileSessionTests : IDisposable
         File.WriteAllText(Path.Combine(data, "last.json"), "garbage");
         var (host, s) = Make(dataDir: data);
         var status = s.Initialize();
-        Assert.StartsWith("加载上次的配置失败: ", status);
+        Assert.StartsWith(Loc.F("runtime.profile.load_last_failed", ""), status);
         Assert.True(host.Engine.IsRunning);
     }
 

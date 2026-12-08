@@ -163,7 +163,7 @@ public sealed class TransceiverServiceTests : IDisposable
     {
         var a = _svc.CreateReceiver("vmc").Id!; // 39540
         var b = _svc.CreateReceiver("vmc").Id!; // 39541
-        Assert.Equal("别名不能为空。", _svc.ValidateReceiver(a, "  ", 39540, false));
+        Assert.Equal(Loc.T("runtime.validator.alias_empty"), _svc.ValidateReceiver(a, "  ", 39540, false));
         Assert.Contains("1–65535", _svc.ValidateReceiver(a, "x", 0, false));
         Assert.Contains("1–65535", _svc.ValidateReceiver(a, "x", 70000, false));
         Assert.Contains("39541", _svc.ValidateReceiver(a, "x", 39541, false)); // held by another receiver
@@ -186,8 +186,8 @@ public sealed class TransceiverServiceTests : IDisposable
     [Fact]
     public void TransmitterValidation()
     {
-        Assert.Equal("别名不能为空。", _svc.ValidateTransmitter(" ", "h", 1, 60));
-        Assert.Equal("目标地址不能为空。", _svc.ValidateTransmitter("a", " ", 1, 60));
+        Assert.Equal(Loc.T("runtime.validator.alias_empty"), _svc.ValidateTransmitter(" ", "h", 1, 60));
+        Assert.Equal(Loc.T("runtime.validator.host_empty"), _svc.ValidateTransmitter("a", " ", 1, 60));
         Assert.Contains("1–65535", _svc.ValidateTransmitter("a", "h", 0, 60));
         Assert.Contains("1–65535", _svc.ValidateTransmitter("a", "h", 65536, 60));
         Assert.NotNull(_svc.ValidateTransmitter("a", "h", 1, 0));
@@ -255,7 +255,7 @@ public sealed class TransceiverServiceTests : IDisposable
         _host.Start();
         var r = _svc.GetReceiver(rx)!;
         Assert.Equal(EndpointState.Running, r.State);
-        Assert.Equal("运行中", r.StateLabel);
+        Assert.Equal(Loc.T("runtime.state.running"), r.StateLabel);
         Assert.Equal(EndpointState.Running, _svc.GetTransmitter(tx)!.State);
         Assert.Null(_svc.GetTransmitter(tx)!.Fault);
         Assert.Empty(_svc.GetReceiver(rx)!.UnknownAddresses);

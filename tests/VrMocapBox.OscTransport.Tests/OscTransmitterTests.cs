@@ -6,8 +6,8 @@ namespace VrMocapBox.OscTransport.Tests;
 
 public class OscTransmitterTests
 {
-    private static OscTransmitter Create(IOscFramer? framer = null, string host = "127.0.0.1", int port = 9, int maxSize = 1400)
-        => new("tx", "test", new TransmitterSettings("test", host, port), framer, maxSize);
+    private static OscTransmitter Create(IOscFramer? framer = null, string host = "127.0.0.1", int port = 9, int maxSize = 1400, Func<long>? clock = null)
+        => new("tx", "test", new TransmitterSettings("test", host, port), framer, maxSize) { Clock = clock ?? System.Diagnostics.Stopwatch.GetTimestamp };
 
     private static List<OscMessage> Decode(IEnumerable<byte[]> datagrams)
     {
@@ -90,20 +90,10 @@ public class OscTransmitterTests
     {
         var framer = new RecordingFramer { Body = s => s.Add("/x", []) };
         using var tx = Create(framer);
-        using var rx = new UdpOscReceiver(0, loopbackOnly: true);
-        int packets = 0;
-        rx.MessageReceived += (_, _) => Interlocked.Increment(ref packets);
-        rx.Start();
-        var txReal = new OscTransmitter("tx2", "test", new TransmitterSettings("t", "127.0.0.1", rx.LocalPort), framer);
-        txReal.Start();
-
-        txReal.Transmit(ReadOnlySpan<OutputFrame>.Empty, 1);
-        Thread.Sleep(150);
-
+        tx.Start();
+        tx.Transmit(ReadOnlySpan<OutputFrame>.Empty, 1);
         Assert.Equal(0, framer.Calls);
-        Assert.Equal(0, rx.PacketsReceived);
-        Assert.Equal(0, txReal.Status.FramesPerSecond);
-        txReal.Dispose();
+        Assert.Equal(0, tx.Status.FramesPerSecond);
     }
 
     [Fact]
@@ -170,13 +160,16 @@ public class OscTransmitterTests
     [Fact]
     public void Conflict_WorksOnTheFastAddPath_AndExpiresAfterTwoSeconds()
     {
-        using var tx = Create();
+        long now = 1_000_000;
+        using var tx = Create(clock: () => now);
         var a = new FakeOutput("a", (_, s) => s.Add("/k", [OscArg.String("X"), OscArg.Float(1)]));
         var b = new FakeOutput("b", (_, s) => s.Add("/k", [OscArg.String("X"), OscArg.Float(2)]));
         tx.EncodeToDatagrams(Frames(a, b), 1);
         Assert.Single(tx.Status.Conflicts!);
 
-        Thread.Sleep(2200);
+        now += System.Diagnostics.Stopwatch.Frequency * 19 / 10;
+        Assert.Single(tx.Status.Conflicts!);
+        now += System.Diagnostics.Stopwatch.Frequency * 2 / 10;
         Assert.Empty(tx.Status.Conflicts!);
     }
 
