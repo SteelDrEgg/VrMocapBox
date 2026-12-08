@@ -57,6 +57,8 @@
   </Application.Resources>
   <Application.Styles>
     <FluentTheme />
+    <!-- app icon for every window: dialogs' title bar, main window's taskbar button / Alt+Tab -->
+    <Style Selector=":is(Window)"><Setter Property="Icon" Value="/Assets/icon.ico" /></Style>
     <Style Selector="TextBlock.dim"><Setter Property="Foreground" Value="{DynamicResource AppDimBrush}" /></Style>
     <Style Selector=":is(TextBlock).mono"><Setter Property="FontFamily" Value="Consolas, Courier New, monospace" /></Style>
     <Style Selector="TextBlock.stale"><Setter Property="Opacity" Value="0.45" /></Style>
