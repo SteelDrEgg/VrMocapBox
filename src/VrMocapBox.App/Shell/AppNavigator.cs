@@ -110,8 +110,8 @@ public sealed class AppNavigator : INavigator
 
     private async Task FixAsync(FirewallStatus s, bool showStatus = false)
     {
-        if (Access.ProgramPath is not { } path) return;
-        string confirm = FirewallTexts.FixConfirmation(s, path);
+        if (Access.ProgramPath is null) return;
+        string confirm = FirewallTexts.FixConfirmation(s);
         if (showStatus) confirm = FirewallTexts.Summary(s) + Nl + Nl + confirm; // the Tools menu has not shown the status yet
         if (!await _dialogs.ConfirmAsync(Title, confirm)) return;
         var outcome = await Access.AllowAsync();

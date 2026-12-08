@@ -267,10 +267,8 @@ public sealed class FirewallTests
         Assert.DoesNotContain("39540", FirewallTexts.Summary(notAllowed));
         var publicNet = FirewallEvaluator.Evaluate(Snap(Public, Block(Exe)), Exe, [39540]);
         Assert.Equal(4, FirewallTexts.StatusLines(publicNet).Count); // + edit the rules by hand
-        string confirm = FirewallTexts.FixConfirmation(notAllowed, Exe);
-        Assert.Contains(FirewallEvaluator.RuleName, confirm);
-        Assert.Contains(Exe, confirm);
-        Assert.True(confirm.Length > FirewallTexts.FixConfirmation(FirewallEvaluator.Evaluate(Snap(Private), Exe, []), Exe).Length); // + unblock line
+        Assert.NotEqual("", FirewallTexts.FixConfirmation(notAllowed));
+        Assert.True(FirewallTexts.FixConfirmation(publicNet).Length > FirewallTexts.FixConfirmation(notAllowed).Length); // + the "change to Private" note
 
         var allowed = FirewallEvaluator.Evaluate(Snap(Private), Exe, []) with { Verdict = FirewallVerdict.Allowed };
         Assert.Equal(3, FirewallTexts.StatusLines(allowed).Count);

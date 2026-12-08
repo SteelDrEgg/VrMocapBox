@@ -197,15 +197,12 @@ public static class FirewallTexts
         return string.Join(Environment.NewLine, lines);
     }
 
-    /// <summary>What the fix will change, for the confirmation before the UAC prompt.</summary>
-    public static string FixConfirmation(FirewallStatus s, string programPath)
+    /// <summary>The short question before the fix (the UAC prompt follows by itself).</summary>
+    public static string FixConfirmation(FirewallStatus s)
     {
-        string nl = Environment.NewLine;
-        string text = L.T("runtime.firewall.confirm.intro") + nl + nl + L.F("runtime.firewall.confirm.add_rule", FirewallEvaluator.RuleName);
-        if (s.HasProgramBlockRules) text += nl + L.T("runtime.firewall.confirm.unblock");
-        text += nl + L.F("runtime.firewall.summary.program", programPath);
-        if ((s.CurrentProfiles & FirewallEvaluator.TargetProfile) == 0) text += nl + nl + L.T("runtime.firewall.confirm.non_private_note");
-        return text + nl + nl + L.T("runtime.firewall.confirm.tail");
+        string text = L.T("runtime.firewall.confirm.question");
+        if ((s.CurrentProfiles & FirewallEvaluator.TargetProfile) == 0) text += Environment.NewLine + Environment.NewLine + L.T("runtime.firewall.confirm.non_private_note");
+        return text;
     }
 
     /// <summary>One line about how the fix went (the front end adds the re-checked <see cref="Summary"/>).</summary>
