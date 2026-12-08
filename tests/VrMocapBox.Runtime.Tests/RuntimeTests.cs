@@ -54,13 +54,16 @@ public class RuntimeTests
     public void RegistryHasAllAdaptersProtocolsAndTheVmtObserver()
     {
         var reg = RuntimeAdapters.CreateRegistry();
-        foreach (var kind in new[] { "vmc", "vmc-tracker", "vmc-pose", "vmb-tracker", "vmb-pose", "vmb-face" })
+        foreach (var kind in new[] { "vmc", "vmc-tracker", "vmc-pose", "vmb-tracker", "vmb-pose", "vmb-face", "ifacialmocap" })
         {
             Assert.NotNull(reg.Find(kind, true));
             Assert.NotNull(reg.Find(kind, false));
         }
         Assert.NotNull(reg.Find("steamvr", true));
+        Assert.NotNull(reg.Find("papertracker", true));
+        Assert.Null(reg.Find("papertracker", false));
         Assert.NotNull(reg.Find("vmt", false));
+        Assert.Null(reg.Find("vmt", true));
         Assert.NotNull(reg.FindProtocol("vmc"));
         Assert.NotNull(reg.FindProtocol("vmb"));
         Assert.Contains(reg.RouteObservers, o => o is VmtRouteObserver);
@@ -73,21 +76,32 @@ public class RuntimeTests
     [Fact]
     public void FactoriesDeclareTypeAndProtocolConsistently()
     {
+        // One check for every adapter's factories (replaces the per-adapter registration tests).
         var reg = RuntimeAdapters.CreateRegistry();
         foreach (var f in reg.Factories)
         {
             if (f.ProtocolId is not null) Assert.NotNull(reg.FindProtocol(f.ProtocolId));
+            foreach (var label in new[] { f.KindLabel, f.ShortLabel, f.DefaultName })
+                Assert.DoesNotMatch(@"^[a-z0-9_-]+\.[a-z0-9_.-]+$", label); // a locale key left unresolved
             if (f.IsSource)
             {
+                Assert.Throws<NotSupportedException>(() => f.CreateOutput("x", "x", J("{}")));
+                if (f.Kind == "steamvr") continue; // would open the real OpenVR runtime
                 using var s = f.CreateSource("x", "x", J("{}"));
+                Assert.Equal(f.Kind, s.Kind);
                 Assert.Same(f.DataType, s.Frames.Type);
                 Assert.Equal(f.ProtocolId, s.ProtocolId);
+                if (f.ProtocolId is not null) Assert.IsAssignableFrom<VrMocapBox.OscTransport.IOscInput>(s);
             }
-            else if (f.Kind != "vmt") // a VMT output needs the driver service
+            else
             {
+                Assert.Throws<NotSupportedException>(() => f.CreateSource("x", "x", J("{}")));
+                if (f.Kind == "vmt") continue; // a VMT output needs the driver service
                 using var o = f.CreateOutput("x", "x", J("{}"));
+                Assert.Equal(f.Kind, o.Kind);
                 Assert.Same(f.DataType, o.InputType);
                 Assert.Equal(f.ProtocolId, o.ProtocolId);
+                if (f.ProtocolId is not null) Assert.IsAssignableFrom<VrMocapBox.OscTransport.IOscOutput>(o);
             }
         }
     }
@@ -270,7 +284,7 @@ public class RuntimeTests
         int port = FreeUdpPort();
         host.AddSource("claim", "第一个", J($$"""{"port":{{port}}}"""));
         var msg = EndpointValidator.CheckSourcePort(host.Registry, host.Engine, null, "claim", J($$"""{"port":{{port}}}"""));
-        Assert.Equal($"端口 {port} 已被本程序中的源「第一个」使用。请换一个端口。", msg);
+        Assert.Equal(Loc.F("runtime.validator.port_used_by_source", port, "第一个"), msg);
     }
 
     [Fact]
@@ -281,7 +295,7 @@ public class RuntimeTests
         int port = FreeUdpPort();
         host.AddReceiver("vmc", new ReceiverSettings("VMC :x", port));
         var msg = EndpointValidator.CheckSourcePort(host.Registry, host.Engine, null, "claim", J($$"""{"port":{{port}}}"""));
-        Assert.Equal($"端口 {port} 已被接收器「VMC :x」使用。请换一个端口。", msg);
+        Assert.Equal(Loc.F("runtime.validator.port_used_by_receiver", port, "VMC :x"), msg);
     }
 
     [Fact]
@@ -302,7 +316,7 @@ public class RuntimeTests
         using var blocker = new UdpClient(new IPEndPoint(IPAddress.Any, 0));
         int port = ((IPEndPoint)blocker.Client.LocalEndPoint!).Port;
         var msg = EndpointValidator.CheckSourcePort(host.Registry, host.Engine, null, "claim", J($$"""{"port":{{port}}}"""));
-        Assert.Equal($"UDP 端口 {port} 已被其他程序占用（或没有权限绑定）。请关闭占用该端口的程序，或换一个端口。", msg);
+        Assert.Equal(Loc.F("runtime.validator.port_used_by_process", port), msg);
     }
 
     [Fact]
@@ -345,12 +359,13 @@ public class RuntimeTests
     {
         var f = RuntimeAdapters.CreateRegistry().Find("vmt", false)!.Fields;
         var v = Defaults(f);
-        Assert.Equal("名称不能为空。", EndpointValidator.ValidateFields(f, "  ", v));
+        Assert.Equal(Loc.T("runtime.validator.name_empty"), EndpointValidator.ValidateFields(f, "  ", v));
 
+        string rateError = Loc.F("runtime.validator.rate_range", Loc.T(f.Single(x => x.Key == "rateHz").LabelKey));
         v["rateHz"] = "0";
-        Assert.Equal("“发送频率 (Hz)”必须是 0–1000 之间的正数。", EndpointValidator.ValidateFields(f, "n", v));
+        Assert.Equal(rateError, EndpointValidator.ValidateFields(f, "n", v));
         v["rateHz"] = "1000.5";
-        Assert.Equal("“发送频率 (Hz)”必须是 0–1000 之间的正数。", EndpointValidator.ValidateFields(f, "n", v));
+        Assert.Equal(rateError, EndpointValidator.ValidateFields(f, "n", v));
         v["rateHz"] = "NaN";
         Assert.NotNull(EndpointValidator.ValidateFields(f, "n", v));
         v["rateHz"] = "60";
@@ -359,7 +374,7 @@ public class RuntimeTests
         var pf = ClaimFields;
         var pv = Defaults(pf);
         pv["port"] = "abc";
-        Assert.Contains("必须是整数", EndpointValidator.ValidateFields(pf, "n", pv));
+        Assert.Equal(Loc.F("runtime.validator.must_be_int", Loc.T(pf.Single(x => x.Key == "port").LabelKey)), EndpointValidator.ValidateFields(pf, "n", pv));
         pv["port"] = "70000";
         Assert.Contains("1–65535", EndpointValidator.ValidateFields(pf, "n", pv));
         pv["port"] = "0";
@@ -393,9 +408,9 @@ public class RuntimeTests
         int port = FreeUdpPort();
         host.AddSource("claim", "dup", J($$"""{"port":{{port}}}"""));
         var v = new Dictionary<string, string> { ["port"] = port.ToString() };
-        Assert.Contains("已被本程序中的源", EndpointValidator.Validate(host.Registry, host.Engine, true, null, "claim", "x", v));
+        Assert.Equal(Loc.F("runtime.validator.port_used_by_source", port, "dup"), EndpointValidator.Validate(host.Registry, host.Engine, true, null, "claim", "x", v));
         v["port"] = "abc";
-        Assert.Contains("必须是整数", EndpointValidator.Validate(host.Registry, host.Engine, true, null, "claim", "x", v));
+        Assert.NotNull(EndpointValidator.Validate(host.Registry, host.Engine, true, null, "claim", "x", v)); // field errors: see above
         Assert.Contains("nope", EndpointValidator.Validate(host.Registry, host.Engine, true, null, "nope", "x", v));
     }
 
@@ -406,20 +421,13 @@ public class RuntimeTests
     {
         var reg = RuntimeAdapters.CreateRegistry();
         var vmcPoseIn = reg.Find("vmc-pose", true)!;
-        Assert.Same(PoseType.Instance, vmcPoseIn.DataType);
-        Assert.Equal("vmc", vmcPoseIn.ProtocolId);
-        Assert.Equal("VMC 姿态", vmcPoseIn.ShortLabel);
         Assert.Empty(vmcPoseIn.Fields);
-        Assert.Same(TrackerType.Instance, reg.Find("vmb-tracker", false)!.DataType);
-        Assert.Equal("vmb", reg.Find("vmb-tracker", false)!.ProtocolId);
         Assert.Equal("vmc-raw", reg.Find("vmc", true)!.DataType.Id);
         var svr = reg.Find("steamvr", true)!;
         Assert.Null(svr.ProtocolId);
         Assert.Equal(["rateHz", "excludeVirtual"], svr.Fields.Select(f => f.Key));
-        Assert.Equal("SteamVR 输入", svr.ShortLabel);
         var vmt = reg.Find("vmt", false)!;
         Assert.Null(vmt.ProtocolId);
-        Assert.Equal("SteamVR 输出", vmt.ShortLabel);
         Assert.Equal(["rateHz", "space", "deviceType"], vmt.Fields.Select(f => f.Key));
         Assert.Equal(EndpointFieldKind.IntChoice, vmt.Fields.Single(f => f.Key == "deviceType").Kind);
         Assert.Equal(VmtUiLogic.TypeOptions().Count, vmt.Fields.Single(f => f.Key == "deviceType").Choices!.Count);

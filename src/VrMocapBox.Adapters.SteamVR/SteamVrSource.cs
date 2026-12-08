@@ -81,12 +81,16 @@ public sealed class SteamVrSource : ISource
     private volatile SourceStatus _status = SourceStatus.Stopped;
 
     public SteamVrSource(string id, string name, JsonElement settings, IOpenVrRuntime? runtime = null)
+        : this(id, name, settings, runtime ?? new OpenVrRuntime(), singleInstance: runtime == null) { }
+
+    /// <param name="singleInstance">Only one such source may run at a time (true for the real OpenVR runtime; tests pass a fake runtime with true).</param>
+    internal SteamVrSource(string id, string name, JsonElement settings, IOpenVrRuntime runtime, bool singleInstance)
     {
         Id = id;
         Name = name;
         _settings = SteamVrSettings.FromJson(settings);
-        _runtime = runtime ?? new OpenVrRuntime();
-        _ownsRuntime = runtime == null;
+        _runtime = runtime;
+        _ownsRuntime = singleInstance;
         _devices = new DeviceInfo?[Math.Max(1, _runtime.MaxDevices)];
     }
 
@@ -99,6 +103,9 @@ public sealed class SteamVrSource : ISource
     public SteamVrSettings Settings => _settings;
 
     public JsonElement GetSettings() => _settings.ToJson();
+
+    /// <summary>Shortest wait before checking again whether SteamVR got installed (tests shorten it).</summary>
+    internal TimeSpan MissingRuntimeRetry { get; init; } = TimeSpan.FromSeconds(2);
 
     public void Start()
     {
@@ -191,7 +198,7 @@ public sealed class SteamVrSource : ISource
             if (!_runtime.IsRuntimeInstalled())
             {
                 _status = new SourceStatus(EndpointState.Error, L.T("steamvr.status.runtime_missing"));
-                wait = Max(wait, TimeSpan.FromSeconds(2));
+                wait = Max(wait, MissingRuntimeRetry);
             }
             else if (_runtime.TryInit(out var error))
             {

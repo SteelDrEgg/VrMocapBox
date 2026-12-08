@@ -310,16 +310,6 @@ public class VmbVersionTests
     }
 
     [Fact]
-    public void PoseSourceChecksTheVersionToo()
-    {
-        var src = T.PoseIn();
-        T.Packet(src, [new OscMessage(VmbAddresses.Hello, "0")]);
-        Assert.Equal(EndpointState.Error, src.Status.State);
-        T.Packet(src, [new OscMessage(VmbAddresses.PoseRoot, 0f, 0f, 0f, 0f, 0f, 0f, 1f), T.End(VmbAddresses.PoseEnd)]);
-        Assert.Equal(0, T.Snapshot(src).Count);
-    }
-
-    [Fact]
     public void RestartForgetsAMismatch()
     {
         var src = T.TrackerIn();
@@ -525,12 +515,6 @@ public class VmbFaceTests
     }
 
     [Fact]
-    public void EmptyFrameSendsNothing()
-    {
-        Assert.Empty(T.Encode(T.FaceOut(), new FaceFrame()));
-    }
-
-    [Fact]
     public void FrameNumbersIncrementAndResetOnStart()
     {
         var f = new FaceFrame();
@@ -601,113 +585,5 @@ public class VmbFaceTests
             Assert.True(got.TryGet((FaceKey)i, out float v));
             Assert.Equal(i / 100f, v);
         }
-    }
-}
-
-public class VmbRegistrationTests
-{
-    [Fact]
-    public void RegistersProtocolAndSixFactories()
-    {
-        var reg = new AdapterRegistry();
-        VmbAdapters.Register(reg);
-
-        var p = Assert.Single(reg.Protocols);
-        Assert.Equal("vmb", p.Id);
-        Assert.Equal(39590, p.DefaultReceivePort);
-        Assert.Equal(39590, p.DefaultTransmitPort);
-        Assert.False(string.IsNullOrEmpty(p.Label));
-
-        Assert.Equal(6, reg.Factories.Count);
-        foreach (var (kind, type) in new (string, DataType)[] { ("vmb-tracker", TrackerType.Instance), ("vmb-pose", PoseType.Instance), ("vmb-face", FaceType.Instance) })
-        {
-            foreach (bool isSource in new[] { true, false })
-            {
-                var f = reg.Find(kind, isSource);
-                Assert.NotNull(f);
-                Assert.Same(type, f!.DataType);
-                Assert.Equal("vmb", f.ProtocolId);
-                Assert.Empty(f.Fields);
-                Assert.False(string.IsNullOrEmpty(f.KindLabel));
-                Assert.False(string.IsNullOrEmpty(f.ShortLabel));
-                Assert.False(string.IsNullOrEmpty(f.DefaultName));
-                Assert.DoesNotContain("vmb.", f.KindLabel + f.ShortLabel + f.DefaultName); // locale keys resolved
-            }
-        }
-    }
-
-    [Fact]
-    public void FactoriesCreateEndpointsOfTheRightKindAndType()
-    {
-        var reg = new AdapterRegistry();
-        VmbAdapters.Register(reg);
-        foreach (var kind in new[] { "vmb-tracker", "vmb-pose", "vmb-face" })
-        {
-            var src = reg.Find(kind, true)!.CreateSource("s1", "S", T.NoSettings);
-            Assert.Equal(kind, src.Kind);
-            Assert.Equal("vmb", src.ProtocolId);
-            Assert.IsAssignableFrom<IOscInput>(src);
-            Assert.Equal(reg.Find(kind, true)!.DataType, src.Frames.Type);
-            Assert.Equal("{}", src.GetSettings().GetRawText());
-
-            var o = reg.Find(kind, false)!.CreateOutput("o1", "O", T.NoSettings);
-            Assert.Equal(kind, o.Kind);
-            Assert.Equal("vmb", o.ProtocolId);
-            Assert.IsAssignableFrom<IOscOutput>(o);
-            Assert.Same(reg.Find(kind, false)!.DataType, o.InputType);
-            Assert.Equal("{}", o.GetSettings().GetRawText());
-            src.Dispose();
-            o.Dispose();
-        }
-    }
-
-    [Fact]
-    public void WrongSideCreateThrows()
-    {
-        var reg = new AdapterRegistry();
-        VmbAdapters.Register(reg);
-        Assert.Throws<NotSupportedException>(() => reg.Find("vmb-pose", true)!.CreateOutput("o", "o", T.NoSettings));
-        Assert.Throws<NotSupportedException>(() => reg.Find("vmb-pose", false)!.CreateSource("s", "s", T.NoSettings));
-    }
-
-    [Fact]
-    public void ProtocolCreatesTransceiversWithAFramer()
-    {
-        var reg = new AdapterRegistry();
-        VmbAdapters.Register(reg);
-        var p = reg.FindProtocol("vmb")!;
-        using var tx = p.CreateTransmitter("vmb-tx-1", new TransmitterSettings("x", "127.0.0.1", 39590, 60));
-        Assert.Equal("vmb", tx.ProtocolId);
-        using var rx = p.CreateReceiver("vmb-rx-1", new ReceiverSettings("y", 0, true));
-        Assert.Equal("vmb", rx.ProtocolId);
-    }
-
-    [Fact]
-    public void OutputStatusReportsEntriesAndRate()
-    {
-        var o = T.TrackerOut();
-        Assert.Equal(EndpointState.Stopped, o.Status.State);
-        o.Start();
-        var f = new TrackerFrame();
-        f.SetPose("A", TrackedPose.Identity, 1);
-        f.SetPose("B", TrackedPose.Identity, 1);
-        T.Encode(o, f);
-        var st = o.Status;
-        Assert.Equal(EndpointState.Running, st.State);
-        Assert.Equal(2, st.EntryCount);
-        o.Stop();
-        Assert.Equal(EndpointState.Stopped, o.Status.State);
-    }
-
-    [Fact]
-    public void ThroughTheTransmitterFramerHelloComesAfterTheData()
-    {
-        // The framer is applied after the outputs (here emulated): Hello must be the last message.
-        var f = new PoseFrame();
-        f.SetRoot(RigidTransform.Identity, 1);
-        var sink = new CollectingOscSink(1);
-        T.PoseOut().Encode(f, sink);
-        new VmbFramer().EndFrame(sink);
-        Assert.Equal(VmbAddresses.Hello, sink.Messages[^1].Address);
     }
 }

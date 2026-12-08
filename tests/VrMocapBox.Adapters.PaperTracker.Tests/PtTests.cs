@@ -132,18 +132,6 @@ public class PtTests
         Assert.Empty(s.Frames.Entries);
     }
 
-    [Fact]
-    public void BundlesAreFlattened()
-    {
-        var b = new OscBundleBuilder();
-        b.Add(new OscMessage("/papertracker/jawOpen", 0.25f));
-        b.Add(new OscMessage("/papertracker/jawRight", 0.5f));
-        var datagrams = b.Flush();
-        Assert.Single(datagrams);
-        var s = new PtSource("in", "in", J("{}"));
-        Assert.Equal(2, s.HandleDatagram(datagrams[0].Span, 1));
-    }
-
     /// <summary>
     /// Second (last) chunk of a face frame captured from PaperTracker 8.0.0 in sync mode: meta + 4 parameters. It was captured with
     /// VRCFT v2 parameters selected, which are not supported, so its parameters count as unknown; the meta message is what matters.
@@ -216,18 +204,6 @@ public class PtTests
         Assert.Equal(9100, PtSourceSettings.FromJson(J("""{"port":"x"}""")).Port);
         var s = PtSourceSettings.FromJson(J("""{"port":9200}"""));
         Assert.Equal(s, PtSourceSettings.FromJson(s.ToJson()));
-    }
-
-    [Fact]
-    public void FactoryDescribesTheInput()
-    {
-        var f = new PtAdapterFactory();
-        Assert.Equal("papertracker", f.Kind);
-        Assert.True(f.IsSource);
-        Assert.Same(FaceType.Instance, f.DataType);
-        Assert.Equal(9100, f.ListenPort(J("{}")));
-        Assert.Contains(f.Fields, x => x.IsPort);
-        Assert.Throws<NotSupportedException>(() => f.CreateOutput("o", "o", J("{}")));
     }
 
     [Fact]

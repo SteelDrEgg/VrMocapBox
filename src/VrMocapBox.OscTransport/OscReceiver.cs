@@ -31,6 +31,9 @@ public sealed class OscReceiver : IReceiver
 
     // Rate measurement (sampled on Status reads, at most once per second).
     private long _rateTicks;
+
+    /// <summary>Time source for the packet rate (tests replace it).</summary>
+    internal Func<long> Clock { get; init; } = Stopwatch.GetTimestamp;
     private long _ratePackets;
     private double _rate;
 
@@ -70,7 +73,7 @@ public sealed class OscReceiver : IReceiver
         lock (_gate)
         {
             if (state != EndpointState.Running) return 0;
-            long now = Stopwatch.GetTimestamp();
+            long now = Clock();
             long packets = Interlocked.Read(ref _packets);
             double elapsed = (now - _rateTicks) / (double)Stopwatch.Frequency;
             if (elapsed >= 1.0)
@@ -109,7 +112,7 @@ public sealed class OscReceiver : IReceiver
             Interlocked.Exchange(ref _unknown, 0);
             lock (_unknownGate) _unknownAddresses.Clear();
             _ratePackets = 0;
-            _rateTicks = Stopwatch.GetTimestamp();
+            _rateTicks = Clock();
             _rate = 0;
             _udp = udp;
             _state = EndpointState.Running;

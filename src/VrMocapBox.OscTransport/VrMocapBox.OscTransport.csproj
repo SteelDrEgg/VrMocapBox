@@ -12,6 +12,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="VrMocapBox.OscTransport.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
     <EmbeddedResource Include="Locales\*.json" LogicalName="Locales/%(Filename)%(Extension)" />
   </ItemGroup>
 

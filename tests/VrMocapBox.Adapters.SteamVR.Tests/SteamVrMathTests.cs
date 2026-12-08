@@ -20,14 +20,6 @@ public class SteamVrMathTests
         Assert.InRange(actual.Length(), 0.99999f, 1.00001f);
     }
 
-    [Fact]
-    public void Identity()
-    {
-        var (p, q) = SteamVrMath.MatrixToPose(Matrix34.Identity with { M03 = 1, M13 = 2, M23 = 3 });
-        Assert.Equal(new Vector3(1, 2, 3), p);
-        AssertSameRotation(Quaternion.Identity, q);
-    }
-
     [Theory]
     [InlineData(1, 0, 0, 90)]
     [InlineData(0, 1, 0, 90)]

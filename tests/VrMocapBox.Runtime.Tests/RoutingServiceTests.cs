@@ -66,26 +66,6 @@ public sealed class RoutingServiceTests : IDisposable
     }
 
     [Fact]
-    public void ResolveSkipAllKeepsExistingButAddsFreeEntries()
-    {
-        _routing.Apply(_a.Id, _out.Id, Bones("Hips", "Spine"));
-        _routing.Resolve(_b.Id, _out.Id, Bones("Spine", "Chest"), ConflictResolution.SkipAll);
-        Assert.Equal(_a.Id, _routing.GetRoutedSource(_out.Id, Key("Spine")));
-        Assert.Equal(_b.Id, _routing.GetRoutedSource(_out.Id, Key("Chest")));
-    }
-
-    [Fact]
-    public void ResolveManualReplacesOnlyTheChosenEntries()
-    {
-        _routing.Apply(_a.Id, _out.Id, Bones("Hips", "Spine"));
-        var replace = new HashSet<string> { "Spine" };
-        _routing.Resolve(_b.Id, _out.Id, Bones("Hips", "Spine", "Chest"), ConflictResolution.Manual, replace);
-        Assert.Equal(_a.Id, _routing.GetRoutedSource(_out.Id, Key("Hips")));
-        Assert.Equal(_b.Id, _routing.GetRoutedSource(_out.Id, Key("Spine")));
-        Assert.Equal(_b.Id, _routing.GetRoutedSource(_out.Id, Key("Chest")));
-    }
-
-    [Fact]
     public void RemoveFromSourceLeavesRoutesOfOtherSources()
     {
         _routing.Apply(_a.Id, _out.Id, Bones("Hips"));

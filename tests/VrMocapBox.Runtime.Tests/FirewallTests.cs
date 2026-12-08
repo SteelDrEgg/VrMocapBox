@@ -1,4 +1,5 @@
 using System.Text.Json;
+using VrMocapBox.Core;
 using VrMocapBox.Runtime;
 using static VrMocapBox.Runtime.FirewallProfiles;
 
@@ -263,18 +264,20 @@ public sealed class FirewallTests
     public void TextsFollowTheVerdict()
     {
         var notAllowed = FirewallEvaluator.Evaluate(Snap(Private, Block(Exe)), Exe, [39540]);
-        Assert.Equal(3, FirewallTexts.StatusLines(notAllowed).Count); // blocked, network, allowed: no
-        Assert.DoesNotContain("39540", FirewallTexts.Summary(notAllowed));
         var publicNet = FirewallEvaluator.Evaluate(Snap(Public, Block(Exe)), Exe, [39540]);
-        Assert.Equal(4, FirewallTexts.StatusLines(publicNet).Count); // + edit the rules by hand
-        Assert.NotEqual("", FirewallTexts.FixConfirmation(notAllowed));
-        Assert.True(FirewallTexts.FixConfirmation(publicNet).Length > FirewallTexts.FixConfirmation(notAllowed).Length); // + the "change to Private" note
-
         var allowed = FirewallEvaluator.Evaluate(Snap(Private), Exe, []) with { Verdict = FirewallVerdict.Allowed };
-        Assert.Equal(3, FirewallTexts.StatusLines(allowed).Count);
-        Assert.NotEqual(FirewallTexts.StatusLines(notAllowed)[0], FirewallTexts.StatusLines(allowed)[0]);
+        string privateNote = Loc.T("runtime.firewall.confirm.non_private_note");
+
+        // Only on a non-private network: the "edit the rules by hand" line and the "change to Private" note.
+        Assert.Contains(Loc.F("runtime.firewall.status.edit_manually", Loc.T("runtime.firewall.profile.public")), FirewallTexts.StatusLines(publicNet));
+        Assert.Equal(FirewallTexts.StatusLines(notAllowed).Count + 1, FirewallTexts.StatusLines(publicNet).Count);
+        Assert.Contains(privateNote, FirewallTexts.FixConfirmation(publicNet));
+        Assert.DoesNotContain(privateNote, FirewallTexts.FixConfirmation(notAllowed));
+
+        Assert.Equal(Loc.T("runtime.firewall.status.allowed"), FirewallTexts.StatusLines(allowed)[0]);
+        Assert.Equal(Loc.T("runtime.firewall.status.blocked"), FirewallTexts.StatusLines(notAllowed)[0]);
         Assert.Contains("boom", FirewallTexts.Summary(FirewallStatus.Failed("boom", [])));
-        foreach (var r in Enum.GetValues<FirewallFixResult>()) Assert.NotEqual("", FirewallTexts.FixResult(new(r, 7)));
+        Assert.Contains("7", FirewallTexts.FixResult(new(FirewallFixResult.Failed, 7))); // exit code shown when there is no message
     }
 
     [Fact]
@@ -306,9 +309,8 @@ public sealed class FirewallTests
         Assert.NotEmpty(snap.Rules); // Windows ships many inbound UDP rules (DHCP, mDNS, ...)
         Assert.All(snap.Rules, r => Assert.True(r.Protocol is FirewallRule.ProtocolUdp or FirewallRule.ProtocolAny));
         Assert.Equal(FirewallProfiles.None, snap.CurrentProfiles & ~FirewallProfiles.All);
-        // Store-app rules (names are package resource strings "@{Package?ms-resource://...}") are read with their package
-        Assert.All(snap.Rules.Where(r => r.Name.StartsWith("@{", StringComparison.Ordinal) && r.Name.Contains("ms-resource:", StringComparison.Ordinal)),
-            r => Assert.False(string.IsNullOrEmpty(r.PackageId), r.Name));
+        // Only checks that do not depend on what this machine has installed: on CI runners (Windows Server) some Store-app
+        // rules carry no package id. How package-scoped rules are evaluated is covered by the fake-snapshot tests above.
     }
 
     [Fact]

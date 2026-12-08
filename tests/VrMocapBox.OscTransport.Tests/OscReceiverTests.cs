@@ -247,13 +247,16 @@ public class OscReceiverTests
     [Fact]
     public void Status_ReportsPacketsPerSecond()
     {
-        using var rx = Create();
-        rx.Attach(new FakeInput("a", "/a"));
+        long now = 1_000_000;
+        using var rx = new OscReceiver("rx", "test", new ReceiverSettings("test", 0, true)) { Clock = () => now };
+        var input = new FakeInput("a", "/a");
+        rx.Attach(input);
         rx.Start();
-        _ = rx.Status; // starts the measurement window
         for (int i = 0; i < 20; i++) Send(rx.LocalPort, Msg("/a"));
-        Thread.Sleep(1100);
-        Assert.True(rx.Status.PacketsPerSecond > 5, $"rate {rx.Status.PacketsPerSecond}");
+        Wait.For(() => input.Ends >= 20);
+        Assert.Equal(20, input.Ends);
+        now += System.Diagnostics.Stopwatch.Frequency * 2; // two seconds of fake time
+        Assert.Equal(10, rx.Status.PacketsPerSecond, 3);
     }
 
     [Fact]

@@ -65,10 +65,11 @@ public sealed class VmbDriverServiceTests : IDisposable
 
     private int Collect()
     {
-        // Give the loopback datagrams time to arrive (negative assertions rely on this too).
-        Thread.Sleep(120);
-        while (_received.TryDequeue(out var m)) if (m.Address == VmbDriverService.RoomMatrixAddress) _matrices.Add(m);
-        return _matrices.Count;
+        // Tick sends synchronously, so the service's own count is exact; wait only for those datagrams to arrive.
+        int sent = (int)_svc.RoomMatricesSent;
+        if (sent > 0) WaitForMatrix(sent);
+        Assert.Equal(sent, _matrices.Count);
+        return sent;
     }
 
     private OscMessage WaitForMatrix(int count)

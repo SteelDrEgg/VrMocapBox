@@ -83,6 +83,8 @@ internal sealed class FakeRuntime : IOpenVrRuntime
 
 public class SteamVrSourceTests
 {
+    static SteamVrSourceTests() => Loc.RegisterAssembly(typeof(SteamVrSource).Assembly);
+
     private static bool TryPose(SteamVrSource src, string serial, out TrackedPose pose)
     {
         bool ok = TryEntry(src, serial, out var e);
@@ -200,12 +202,15 @@ public class SteamVrSourceTests
     [Fact]
     public void InitFailureRetriesAndReportsStarting()
     {
-        var rt = new FakeRuntime { InitFailuresRemaining = 3 };
+        // Init keeps failing until the test lets it succeed, so the "waiting" status is stable while it is checked.
+        var rt = new FakeRuntime { InitFailuresRemaining = int.MaxValue };
         rt.Devices[0] = new FakeRuntime.Dev { Serial = "H", Pose = PoseAt(0, 0, 0) };
         using var src = new SteamVrSource("sv", "SteamVR", Settings(), rt);
         src.Start();
-        Assert.True(WaitFor(() => src.Status.State == EndpointState.Starting && src.Status.Message == Loc.T("steamvr.status.waiting")));
         Assert.True(WaitFor(() => rt.InitAttempts >= 4));
+        Assert.Equal(EndpointState.Starting, src.Status.State);
+        Assert.Equal(Loc.F("steamvr.status.waiting_error", "no server"), src.Status.Message);
+        rt.Edit(() => rt.InitFailuresRemaining = 0);
         Assert.True(WaitFor(() => TryPose(src, "H", out _)));
         Assert.Equal(EndpointState.Running, WaitFor(() => src.Status.State == EndpointState.Running) ? EndpointState.Running : src.Status.State);
     }
@@ -213,17 +218,18 @@ public class SteamVrSourceTests
     [Fact]
     public void SecondRealRuntimeSourceIsRefused()
     {
-        using var a = new SteamVrSource("a", "A", Settings("{\"retryIntervalSeconds\":0.5}"));
-        using var b = new SteamVrSource("b", "B", Settings("{\"retryIntervalSeconds\":0.5}"));
+        // singleInstance marks the fake runtime as the shared real one, without touching the real OpenVR.
+        using var a = new SteamVrSource("a", "A", Settings(), new FakeRuntime(), singleInstance: true);
+        using var b = new SteamVrSource("b", "B", Settings(), new FakeRuntime(), singleInstance: true);
         a.Start();
         b.Start();
         Assert.Equal(EndpointState.Error, b.Status.State);
-        Assert.Contains("只能有一个 SteamVR 源", b.Status.Message);
+        Assert.Equal(Loc.F("steamvr.status.only_one", "A"), b.Status.Message);
         a.Stop();
         b.Stop();
         Assert.Equal(EndpointState.Stopped, b.Status.State);
         b.Start(); // allowed again once the first one stopped
-        Assert.DoesNotContain("只能有一个", b.Status.Message ?? "");
+        Assert.NotEqual(EndpointState.Error, b.Status.State);
         b.Stop();
     }
 
@@ -231,7 +237,7 @@ public class SteamVrSourceTests
     public void MissingRuntimeReportsErrorAndKeepsRetrying()
     {
         var rt = new FakeRuntime { Installed = false };
-        using var src = new SteamVrSource("sv", "SteamVR", Settings(), rt);
+        using var src = new SteamVrSource("sv", "SteamVR", Settings(), rt) { MissingRuntimeRetry = TimeSpan.FromMilliseconds(20) };
         src.Start();
         Assert.True(WaitFor(() => src.Status.State == EndpointState.Error));
         rt.Edit(() => rt.Installed = true);
@@ -279,23 +285,10 @@ public class SteamVrSourceTests
     }
 
     [Fact]
-    public void SettingsRoundTripAndFactory()
+    public void CustomSettingsRoundTrip()
     {
-        var reg = new AdapterRegistry();
-        SteamVrAdapters.Register(reg);
-        var f = reg.Find("steamvr", true);
-        Assert.NotNull(f);
-        Assert.True(f!.IsSource);
-        using var src = (SteamVrSource)f.CreateSource("a", "A", default);
-        Assert.Equal("steamvr", src.Kind);
-        var s = src.GetSettings();
-        Assert.Equal(60, s.GetProperty("rateHz").GetDouble());
-        Assert.True(s.GetProperty("excludeVirtual").GetBoolean());
-        Assert.False(s.GetProperty("includeTrackingReferences").GetBoolean());
-        Assert.Equal(3, s.GetProperty("retryIntervalSeconds").GetDouble());
-
-        using var custom = new SteamVrSource("b", "B", JsonDocument.Parse("{\"rateHz\":60,\"excludeVirtual\":false}").RootElement, new FakeRuntime());
-        Assert.Equal(60, custom.GetSettings().GetProperty("rateHz").GetDouble());
+        using var custom = new SteamVrSource("b", "B", JsonDocument.Parse("{\"rateHz\":90,\"excludeVirtual\":false}").RootElement, new FakeRuntime());
+        Assert.Equal(90, custom.GetSettings().GetProperty("rateHz").GetDouble());
         Assert.False(custom.GetSettings().GetProperty("excludeVirtual").GetBoolean());
     }
 }

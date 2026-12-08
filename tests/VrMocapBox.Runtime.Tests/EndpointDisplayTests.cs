@@ -25,7 +25,6 @@ public sealed class EndpointDisplayTests : IDisposable
         var free = _host.AddSource("vmc-pose", "free", Fakes.J("{}"));
         Assert.Equal("Warudo in", EndpointInfo.SourceAddress(_host.Engine, s, _registry));
         Assert.Equal(Loc.T("runtime.endpoint.no_receiver"), EndpointInfo.SourceAddress(_host.Engine, free, _registry));
-        Assert.Equal("未选择接收器", EndpointInfo.SourceAddress(_host.Engine, free, _registry));
     }
 
     [Fact]
@@ -46,7 +45,7 @@ public sealed class EndpointDisplayTests : IDisposable
         var on = _host.AddOutput("vmc-pose", "on", Fakes.J("{}"), tx.Id);
         var off = _host.AddOutput("vmc-pose", "off", Fakes.J("{}"));
         Assert.Equal("Warudo", EndpointInfo.OutputTarget(_host.Engine, on));
-        Assert.Equal("未选择发射器", EndpointInfo.OutputTarget(_host.Engine, off));
+        Assert.Equal(Loc.T("runtime.endpoint.no_transmitter"), EndpointInfo.OutputTarget(_host.Engine, off));
         Assert.Equal("127.0.0.1:39539", EndpointInfo.TransmitterAddress(tx));
     }
 
@@ -104,8 +103,8 @@ public sealed class EndpointDisplayTests : IDisposable
         var o1 = _host.AddOutput("vmc-pose", "Pose", Fakes.J("{}"), tx.Id);
         var o2 = _host.AddOutput("vmc", "Raw", Fakes.J("{}"), tx.Id);
         var c = new EntryConflict("/VMC/Ext/Bone/Pos|Head", o1.Id, o2.Id);
-        Assert.Equal("「Pose」和「Raw」都发了 /VMC/Ext/Bone/Pos|Head", EndpointInfo.DescribeConflict(_host.Engine, c));
-        Assert.Equal("「gone」和「Raw」都发了 k", EndpointInfo.DescribeConflict(_host.Engine, new EntryConflict("k", "gone", o2.Id)));
+        Assert.Equal(Loc.F("runtime.transmitter_diag.conflict", "Pose", "Raw", "/VMC/Ext/Bone/Pos|Head"), EndpointInfo.DescribeConflict(_host.Engine, c));
+        Assert.Equal(Loc.F("runtime.transmitter_diag.conflict", "gone", "Raw", "k"), EndpointInfo.DescribeConflict(_host.Engine, new EntryConflict("k", "gone", o2.Id)));
     }
 
     private sealed class FakeReceiver(ReceiverStatus status) : IReceiver

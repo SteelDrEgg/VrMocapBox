@@ -11,6 +11,8 @@ namespace VrMocapBox.Adapters.Vmt.Tests;
 /// <summary>Row model of <see cref="VmtOutput"/>: allocation from routes, locking, sessions, orphans, device moves.</summary>
 public sealed class VmtTrackerTests : IDisposable
 {
+    static VmtTrackerTests() => Loc.RegisterAssembly(typeof(VmtUiLogic).Assembly);
+
     private readonly UdpOscReceiver _rx = new(0, loopbackOnly: true);
     private readonly ConcurrentQueue<OscMessage> _msgs = new();
     private readonly List<IDisposable> _dispose = new();
@@ -229,7 +231,7 @@ public sealed class VmtTrackerTests : IDisposable
         var r = Row(o, 0);
         Assert.True(r.NeedsRestart);
         Assert.Equal(2, r.Type);
-        Assert.Contains("需重启 SteamVR", VmtUiLogic.RestartNote(r));
+        Assert.Equal(Loc.F("vmt.row.restart_note", VmtUiLogic.TypeLabel(2)), VmtUiLogic.RestartNote(r));
         Assert.False(Row(o, 1).NeedsRestart);
     }
 

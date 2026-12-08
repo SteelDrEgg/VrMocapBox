@@ -31,9 +31,6 @@ public sealed class LocTests : IDisposable
     }
 
     [Fact]
-    public void DefaultLanguageIsZhCn() => Assert.Equal("zh-CN", new LocCatalog().Language);
-
-    [Fact]
     public void LookupChain_CurrentThenEnUsThenZhCnThenMarker()
     {
         var c = Make(
@@ -97,13 +94,14 @@ public sealed class LocTests : IDisposable
     {
         var c = new LocCatalog();
         c.RegisterAssembly(typeof(Loc).Assembly);
-        Assert.Equal("基本设置", c.T("core.section.basic"));
+        string english = Switch(c, "en-US").T("core.section.basic");
+        Switch(c, "zh-CN");
         string d = Dir("over");
         Write(d, "zh-CN", """{"core.section.basic":"改过的","extra.key":"新增"}""");
         c.AddOverrideDirectory(d);
         Assert.Equal("改过的", c.T("core.section.basic"));
         Assert.Equal("新增", c.T("extra.key"));
-        Assert.Equal("Basic settings", Switch(c, "en-US").T("core.section.basic")); // other languages untouched
+        Assert.Equal(english, Switch(c, "en-US").T("core.section.basic")); // other languages untouched
         // an assembly registered later does not win over the override
         c.RegisterAssembly(typeof(LocTests).Assembly);
         Assert.Equal("改过的", Switch(c, "zh-CN").T("core.section.basic"));
@@ -130,8 +128,9 @@ public sealed class LocTests : IDisposable
         var c = new LocCatalog();
         c.RegisterAssembly(typeof(Loc).Assembly);
         var langs = c.AvailableLanguages;
-        Assert.Contains(langs, l => l.Code == "zh-CN" && l.NativeName == "简体中文");
-        Assert.Contains(langs, l => l.Code == "en-US" && l.NativeName == "English");
+        // (how NativeName is read from "_language" is covered by the de-DE override test)
+        Assert.Contains(langs, l => l.Code == "zh-CN" && l.NativeName != l.Code);
+        Assert.Contains(langs, l => l.Code == "en-US" && l.NativeName != l.Code);
     }
 
     [Fact]
@@ -149,7 +148,7 @@ public sealed class LocTests : IDisposable
         int count = c.AvailableLanguages.Count;
         c.RegisterAssembly(typeof(Loc).Assembly);
         Assert.Equal(count, c.AvailableLanguages.Count);
-        Assert.Equal("基本设置", c.T("core.section.basic"));
+        Assert.DoesNotContain("⟦", c.T("core.section.basic"));
     }
 
     [Fact]
@@ -182,12 +181,17 @@ public sealed class LocFacadeTests
         Loc.LanguageChanged += Handler;
         try
         {
+            var reference = new LocCatalog();
+            reference.RegisterAssembly(typeof(Loc).Assembly);
             Loc.Language = "zh-CN";
-            Assert.Equal("基本设置", Loc.T("core.section.basic"));
+            reference.Language = "zh-CN";
+            Assert.Equal(reference.T("core.section.basic"), Loc.T("core.section.basic"));
             Loc.Language = "en-US";
-            Assert.Equal("Basic settings", Loc.T("core.section.basic"));
-            Assert.Equal("Basic settings", Loc.F("core.section.basic"));
-            Assert.Equal("Basic settings", Loc.N("core.section.basic", 3));
+            reference.Language = "en-US";
+            string english = reference.T("core.section.basic");
+            Assert.Equal(english, Loc.T("core.section.basic"));
+            Assert.Equal(english, Loc.F("core.section.basic"));
+            Assert.Equal(english, Loc.N("core.section.basic", 3));
             Assert.Contains(Loc.AvailableLanguages, l => l.Code == "en-US");
             Assert.True(raised >= 1);
         }

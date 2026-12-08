@@ -13,6 +13,9 @@ public abstract class VmcOutput : IOutput, IOscOutput
 {
     private readonly RateMeter _meter = new();
     private volatile bool _running;
+
+    /// <summary>Time source for the frame rate (tests replace it).</summary>
+    internal Func<long> Clock { get; init; } = System.Diagnostics.Stopwatch.GetTimestamp;
     private int _entryCount;
     private long _errors;
 
@@ -31,7 +34,7 @@ public abstract class VmcOutput : IOutput, IOscOutput
     public string? ProtocolId => "vmc";
 
     public OutputStatus Status => _running
-        ? new OutputStatus(EndpointState.Running, null, _meter.Read(), Volatile.Read(ref _entryCount), Interlocked.Read(ref _errors))
+        ? new OutputStatus(EndpointState.Running, null, _meter.Read(Clock()), Volatile.Read(ref _entryCount), Interlocked.Read(ref _errors))
         : OutputStatus.Stopped;
 
     public void Start() => _running = true;
@@ -45,7 +48,7 @@ public abstract class VmcOutput : IOutput, IOscOutput
         try { n = EncodeEntries(frame, sink); }
         catch { Interlocked.Increment(ref _errors); throw; }
         Volatile.Write(ref _entryCount, n);
-        _meter.Add();
+        _meter.Add(Clock());
     }
 
     /// <summary>Writes the messages of <paramref name="frame"/> and returns the number of entries sent.</summary>

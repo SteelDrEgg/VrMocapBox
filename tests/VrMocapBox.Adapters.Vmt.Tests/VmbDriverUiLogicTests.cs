@@ -1,9 +1,12 @@
 using VrMocapBox.Adapters.Vmt;
+using VrMocapBox.Core;
 
 namespace VrMocapBox.Adapters.Vmt.Tests;
 
 public sealed class VmbDriverUiLogicTests
 {
+    static VmbDriverUiLogicTests() => Loc.RegisterAssembly(typeof(VmbDriverUiLogic).Assembly); // expected texts are looked up before the code runs
+
     private const string Expected = @"C:\Users\me\AppData\Local\VrMocapBox\driver\vmb-abc";
 
     private static VmbDriverStatus Install(VmbDriverState state, bool running) =>
@@ -17,24 +20,24 @@ public sealed class VmbDriverUiLogicTests
     {
         foreach (var s in Enum.GetValues<VmbDriverState>())
             Assert.False(string.IsNullOrEmpty(VmbDriverUiLogic.InstallStateText(s)));
-        Assert.Equal("未安装", VmbDriverUiLogic.InstallStateText(VmbDriverState.NotInstalled));
+        Assert.Equal(Loc.T("vmt.driver.state.not_installed"), VmbDriverUiLogic.InstallStateText(VmbDriverState.NotInstalled));
     }
 
     [Fact]
     public void RuntimeText_Variants()
     {
-        Assert.Equal("驱动运行中（版本 1.0）", VmbDriverUiLogic.RuntimeText(Rt(true)));
-        Assert.Equal("驱动未运行", VmbDriverUiLogic.RuntimeText(Rt(false)));
-        Assert.Equal("反馈端口不可用: boom", VmbDriverUiLogic.RuntimeText(new VmbDriverRuntimeStatus { ListenerOk = false, ListenerError = "boom" }));
+        Assert.Equal(Loc.F("vmt.driver.runtime.running", "1.0"), VmbDriverUiLogic.RuntimeText(Rt(true)));
+        Assert.Equal(Loc.T("vmt.driver.runtime.not_running"), VmbDriverUiLogic.RuntimeText(Rt(false)));
+        Assert.Equal(Loc.F("vmt.driver.runtime.feedback_unavailable", "boom"), VmbDriverUiLogic.RuntimeText(new VmbDriverRuntimeStatus { ListenerOk = false, ListenerError = "boom" }));
     }
 
     [Fact]
     public void RoomMatrixText_Variants()
     {
-        Assert.Equal("来自 SteamVR", VmbDriverUiLogic.RoomMatrixText(Rt(true) with { MatrixSource = RoomMatrixSource.OpenVr }));
-        Assert.Contains("恒等矩阵", VmbDriverUiLogic.RoomMatrixText(Rt(true) with { MatrixSource = RoomMatrixSource.Identity }));
-        Assert.Equal("未设置", VmbDriverUiLogic.RoomMatrixText(Rt(true) with { DriverRoomMatrix = DriverRoomMatrixState.NotSet }));
-        Assert.Equal("未知", VmbDriverUiLogic.RoomMatrixText(Rt(true)));
+        Assert.Equal(Loc.T("vmt.driver.matrix.openvr"), VmbDriverUiLogic.RoomMatrixText(Rt(true) with { MatrixSource = RoomMatrixSource.OpenVr }));
+        Assert.Equal(Loc.T("vmt.driver.matrix.identity"), VmbDriverUiLogic.RoomMatrixText(Rt(true) with { MatrixSource = RoomMatrixSource.Identity }));
+        Assert.Equal(Loc.T("vmt.driver.matrix.not_set"), VmbDriverUiLogic.RoomMatrixText(Rt(true) with { DriverRoomMatrix = DriverRoomMatrixState.NotSet }));
+        Assert.Equal(Loc.T("vmt.driver.matrix.unknown"), VmbDriverUiLogic.RoomMatrixText(Rt(true)));
     }
 
     [Fact]
