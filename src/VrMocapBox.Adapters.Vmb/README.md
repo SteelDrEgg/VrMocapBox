@@ -20,7 +20,7 @@ VMB 协议（VrMocapBox 自己的 OSC over UDP 协议，用于 VMB 之间通信�
 
 | 想改的事 | 文件 |
 |---|---|
-| 新增 / 修改消息地址、协议版本、默认端口 | `VmbAddresses.cs`（版本号 `Version`）；同步改下面的消息表 |
+| 新增 / 修改消息地址、协议版本、默认端口 | `VmbAddresses.cs`（版本号 `Version`）；同步改 [docs/vmb-protocol.md](../../docs/vmb-protocol.md) |
 | 追踪器消息的解码 / 编码 | `VmbTrackerSource.cs` / `VmbTrackerOutput.cs`（`Info` 的发送间隔在输出里） |
 | 姿态消息的解码 / 编码 | `VmbPoseSource.cs` / `VmbPoseOutput.cs` |
 | 面捕消息的解码 / 编码 | `VmbFaceSource.cs` / `VmbFaceOutput.cs` |
@@ -30,22 +30,9 @@ VMB 协议（VrMocapBox 自己的 OSC over UDP 协议，用于 VMB 之间通信�
 | 新增一种类型 | `VmbKind` 加一项，`VmbAdapterFactory` 的几个 switch 各加一支；加输入 / 输出类和 `vmb.*.<类型>` 文字 |
 | 种类名、界面名称、注册 | `VmbAdapters.cs`；文字在 `Locales/*.json`（前缀 `vmb.`） |
 
-## 协议（版本 `"1"`）
+## 协议
 
-OSC over UDP。所有位置 / 旋转都是 Unity 左手系，米；旋转是四元数 `x y z w`。协议不带"空间"概念，没有发送方标识；多台机器发往同一个端口不做处理。
-
-| 地址 | 参数 | 说明 |
-|---|---|---|
-| `/VMB/Hello` | `s:版本` | `VmbFramer` 在第一拍和之后每 ≥1 秒发一次；当前版本 `"1"` |
-| `/VMB/Tra/Pos` | `s:序列号` `f f f` `f f f f` `i:状态` [`f f f:速度` `f f f:角速度`] | 状态 = `TrackingState` 的整数值（0 Ok、1 Lost、2 Invalid）。`Velocity` 有值时带 6 个速度参数（`AngularVelocity` 没值时补 0）；共 9 或 15 个参数，其他个数视为畸形 |
-| `/VMB/Tra/Info` | `s:序列号` `i:设备类别` `s:显示名` | 设备类别 = `DeviceClass` 的整数值（0 Unknown、1 Hmd、2 Controller、3 Tracker、4 TrackingReference）；显示名为空串表示没有。某个序列号第一次出现在帧里时立即发，之后每个序列号最多每秒一次 |
-| `/VMB/Tra/End` | `i:帧序号` | 每个输出每拍一条（只在本拍发了至少一个条目时发），帧序号按输出递增（从 0 起，`Start()` 时归零） |
-| `/VMB/Pose/Root` | `f f f` `f f f f` | |
-| `/VMB/Pose/Bone` | `s:骨骼名` `f f f` `f f f f` | 骨骼名用 `HumanBone` 的名字（Unity HumanBodyBones） |
-| `/VMB/Pose/End` | `i:帧序号` | 同 `Tra/End` |
-| `/VMB/Face/Val` | `s:条目名` `f:值` | 每个存在的面捕标量一条。条目名 = `FaceKey` 的名字（Unified Expressions，然后 `EyeLeftX`…`PupilDiameterRight`），值原样传（UE 0..1、视线 ±1、瞳孔毫米等，不做截断） |
-| `/VMB/Face/Head` | `f f f` `f f f f` | 头部位姿（相对追踪中立位置），只在帧里有时发 |
-| `/VMB/Face/End` | `i:帧序号` | 同 `Tra/End` |
+消息格式和约定见 [docs/vmb-protocol.md](../../docs/vmb-protocol.md)，那里是唯一的规范。改协议时按那里“修改协议”一节的步骤同时更新。
 
 ## 对外接口 / 约定
 

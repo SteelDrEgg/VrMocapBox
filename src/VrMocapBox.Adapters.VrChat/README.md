@@ -2,7 +2,7 @@
 
 VRChat 原生 OSC 格式的适配器。目前只有 VRCFT（VRCFaceTracking）的**输入**，Kind 是 `vrcft`，类型是面捕（`FaceType`）：接收 VRCFT 发给 VRChat 的原生面捕数据（`/tracking/face/v1`）。单一类型，**自带 UDP 接收**，不挂收发器。以后的 VRChat 原生面捕输出也放在这里，共用 `NativeFace`。
 
-调查、抓包和设计的完整记录见 [docs/vrcft-input.md](../../docs/vrcft-input.md)。
+VRCFT 一侧的格式、行为和抓包记录见 [VRCFT.md](VRCFT.md)。
 
 ## 职责 / 不负责
 

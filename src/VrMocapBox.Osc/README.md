@@ -37,4 +37,4 @@ OSC 1.0 编解码、bundle 拆分打包、UDP 收发。**与 Core 无关的纯�
 - 接收：`new UdpOscReceiver(port, loopbackOnly)`，`Start()` 绑定失败抛 `OscBindException`；收包在专用后台线程（`OscReceiver:<端口>`）上，`MessageReceived` 事件在该线程触发，处理器异常被吞并计入 `HandlerErrors`；另有按包的事件 `PacketStarted`（包到达、其消息之前）和 `PacketCompleted(bool wellFormed)`（其全部消息之后），供 `OscTransport` 做"每包一次 EndPacket"；连续 `SocketException` 超过 3 次后每次休眠 10 ms；`LocalPort` 为实际端口（`port=0` 时为临时端口）；`Stop()`/`Dispose()` 会等待线程结束（最多 2 秒）。统计：`PacketsReceived`/`MessagesReceived`/`MalformedPackets`/`BytesReceived`。
 - 发送：`new UdpOscSender(host, port)`，`Send(datagram)` 返回是否成功，统计 `PacketsSent`/`BytesSent`/`SendErrors`/`LastError`。
 - 测试：`tests/VrMocapBox.Osc.Tests`（`OscCodecTests`、`OscBundleBuilderTests`、`UdpTests`）。
-- 自定义 OSC 扩展地址的协议见 [docs/osc-api.md](../../docs/osc-api.md)。
+- 基于 OSC 的 VMB 协议见 [docs/vmb-protocol.md](../../docs/vmb-protocol.md)。

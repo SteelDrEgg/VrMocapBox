@@ -4,7 +4,7 @@ namespace VrMocapBox.Adapters.VrChat;
 
 /// <summary>
 /// VRChat's native face tracking blob (<c>/tracking/face/v1</c>, 102 bytes, value = byte / 255), as VRCFT writes it
-/// (<c>UnifiedData.cs</c>, see docs/vrcft-input.md section 2):
+/// (<c>UnifiedData.cs</c>, see VRCFT.md section 2):
 /// <list type="bullet">
 /// <item>0–3: right eye look out / in / up / down = clamp(x), clamp(−x), clamp(y), clamp(−y) of the right gaze;</item>
 /// <item>4–7: left eye look out / in / up / down = clamp(−x), clamp(x), clamp(y), clamp(−y) of the left gaze;</item>

@@ -4,7 +4,7 @@ namespace VrMocapBox.Core;
 
 /// <summary>
 /// Scalar entries of the face type. The first 88 members are the VRCFaceTracking Unified Expressions (UnifiedExpressions.cs,
-/// Apache 2.0; same names and order), followed by the eye values. See docs/type-model-plan.md section 5.
+/// Apache 2.0; same names and order), followed by the eye values. See docs/design.md section 4.3.
 /// </summary>
 public enum FaceKey
 {

@@ -36,7 +36,7 @@ public sealed record VrcftSourceSettings(int Port = VrcftSourceSettings.DefaultP
 /// VRCFT input: listens on a UDP port for VRCFaceTracking's OSC output and publishes a face frame for every native face tracking blob
 /// (<see cref="NativeFace"/>, in a bundle or alone). Everything else is ignored, except that Animator parameters
 /// (<c>/avatar/parameters/FT/…</c>) without blobs mean VRCFT has loaded a VRChat avatar and stopped sending the blob; the status says so.
-/// See docs/vrcft-input.md.
+/// See VRCFT.md in this project.
 /// </summary>
 public sealed class VrcftSource : ISource
 {

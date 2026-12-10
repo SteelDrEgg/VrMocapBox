@@ -1,59 +1,103 @@
 # 开发指南
 
-项目简写：**VMB**（Vr Mocap Box）。VMB 之间的通信协议使用 `/VMB/` 前缀的 OSC 地址（见 [osc-api.md](osc-api.md)）；VMC 只按官方协议，不加自定义消息。
+## 构建与测试
+
+需要 .NET 10 SDK。
+
+```powershell
+dotnet build VrMocapBox.slnx
+dotnet test VrMocapBox.slnx
+dotnet run --project src/VrMocapBox.App                    # 图形界面
+dotnet run --project src/VrMocapBox.App -- --smoke-test    # 冒烟测试
+dotnet run --project src/VrMocapBox.App -- --screenshots docs/screenshots   # 重新生成文档截图
+.\build.ps1                                                # 测试 + 发布到 artifacts\win-x64
+```
+
+`build.ps1` 的可选参数：`-FrameworkDependent`（依赖本机的 .NET 10 运行时，体积小）、`-SkipTests`、`-Runtime`、`-Configuration`。
 
 ## 模块地图
 
-每个项目目录下都有 `README.md`，写明职责、依赖规则，以及“要改什么 → 看哪里”。找代码从这里开始。
+每个项目目录下都有 `README.md`，写明职责、依赖规则和“要改什么 → 看哪里”。找代码从那里开始。
 
-| 项目 | 一句话职责 | 文档 |
-|---|---|---|
-| `VrMocapBox.Core` | 数据类型与帧（追踪器、姿态、面捕）、`FrameStore`、路由表、引擎（四种节点、两种调度）、profile；扩展点（`IAdapterFactory`、`IReceiver`/`ITransmitter`/`IProtocol` 等）定义在这里 | [README](../src/VrMocapBox.Core/README.md) |
-| `VrMocapBox.Osc` | OSC 编解码、bundle 打包、UDP 收发 | [README](../src/VrMocapBox.Osc/README.md) |
-| `VrMocapBox.OscTransport` | OSC 协议的通用接收器 / 发射器（一个端口多个输入、一个目标多个输出、每帧收尾、条目冲突检测） | [README](../src/VrMocapBox.OscTransport/README.md) |
-| `VrMocapBox.Adapters.Vmc` | VMC 输入与输出（`vmc`、`vmc-tracker`、`vmc-pose`），只按官方协议 | [README](../src/VrMocapBox.Adapters.Vmc/README.md) |
-| `VrMocapBox.Adapters.Vmb` | VMB 协议（VMB 之间通信）的输入与输出（`vmb-tracker`、`vmb-pose`、`vmb-face`） | [README](../src/VrMocapBox.Adapters.Vmb/README.md) |
-| `VrMocapBox.Adapters.SteamVR` | SteamVR（OpenVR）输入，共享 OpenVR 连接 | [README](../src/VrMocapBox.Adapters.SteamVR/README.md) |
-| `VrMocapBox.Adapters.IFacialMocap` | iFacialMocap 面捕输入和输出（自带 UDP 收发，ARKit 52 ↔ UE） | [README](../src/VrMocapBox.Adapters.IFacialMocap/README.md) |
-| `VrMocapBox.Adapters.PaperTracker` | PaperTracker 面捕输入（自带 UDP 接收，原始参数 → UE） | [README](../src/VrMocapBox.Adapters.PaperTracker/README.md) |
-| `VrMocapBox.Adapters.VrChat` | VRChat 原生 OSC 格式：VRCFT 面捕输入（自带 UDP 接收，原生面捕 blob → UE） | [README](../src/VrMocapBox.Adapters.VrChat/README.md) |
-| `VrMocapBox.Adapters.Vmt` | SteamVR 输出（VMB 驱动虚拟追踪器）、驱动安装与服务、`steamvr.vrsettings` 编辑 | [README](../src/VrMocapBox.Adapters.Vmt/README.md) |
-| `VrMocapBox.Runtime` | 无 UI 的应用逻辑：适配器注册、`EngineHost`、配置会话、路由 / 收发器 / VMT 服务、设置校验 | [README](../src/VrMocapBox.Runtime/README.md) |
-| `VrMocapBox.App` | Avalonia 图形界面（自定义标题栏外壳、按端点类型可扩展的详情页模块、接收器 / 发射器窗口、截图/冒烟模式；只做展示） | [README](../src/VrMocapBox.App/README.md) |
-| `VrMocapBox.Cli` | 命令行 `vrmocapbox-cli` | [README](../src/VrMocapBox.Cli/README.md) |
+| 项目 | 职责 |
+|---|---|
+| [`VrMocapBox.Core`](../src/VrMocapBox.Core/README.md) | 数据类型与帧、`FrameStore`、路由表、引擎、配置方案；扩展点（`IAdapterFactory`、`IReceiver`/`ITransmitter`/`IProtocol` 等）定义在这里 |
+| [`VrMocapBox.Osc`](../src/VrMocapBox.Osc/README.md) | OSC 编解码、bundle 打包、UDP 收发 |
+| [`VrMocapBox.OscTransport`](../src/VrMocapBox.OscTransport/README.md) | OSC 协议通用的接收器和发射器：一个端口多个输入、一个目标多个输出、每帧收尾、条目冲突检测 |
+| [`VrMocapBox.Adapters.Vmc`](../src/VrMocapBox.Adapters.Vmc/README.md) | VMC 输入和输出（`vmc`、`vmc-tracker`、`vmc-pose`），只用官方协议 |
+| [`VrMocapBox.Adapters.Vmb`](../src/VrMocapBox.Adapters.Vmb/README.md) | VMB 协议的输入和输出（`vmb-tracker`、`vmb-pose`、`vmb-face`） |
+| [`VrMocapBox.Adapters.SteamVR`](../src/VrMocapBox.Adapters.SteamVR/README.md) | SteamVR（OpenVR）输入，共享的 OpenVR 连接 |
+| [`VrMocapBox.Adapters.Vmt`](../src/VrMocapBox.Adapters.Vmt/README.md) | SteamVR 输出（VMB 驱动的虚拟追踪器）、驱动安装、`steamvr.vrsettings` 编辑 |
+| [`VrMocapBox.Adapters.IFacialMocap`](../src/VrMocapBox.Adapters.IFacialMocap/README.md) | iFacialMocap 面捕输入和输出 |
+| [`VrMocapBox.Adapters.PaperTracker`](../src/VrMocapBox.Adapters.PaperTracker/README.md) | PaperTracker 面捕输入 |
+| [`VrMocapBox.Adapters.VrChat`](../src/VrMocapBox.Adapters.VrChat/README.md) | VRChat 原生 OSC 格式：VRCFT 面捕输入 |
+| [`VrMocapBox.Runtime`](../src/VrMocapBox.Runtime/README.md) | 和界面无关的应用逻辑：适配器注册、`EngineHost`、配置会话、路由 / 收发器 / VMT 服务、设置校验 |
+| [`VrMocapBox.App`](../src/VrMocapBox.App/README.md) | Avalonia 图形界面，只做展示 |
+| [`VrMocapBox.Cli`](../src/VrMocapBox.Cli/README.md) | 命令行 `vrmocapbox-cli` |
 
-### 分层
+## 分层
 
 ```
-  App (Avalonia，只做展示)                 Cli (命令行)
-              │                                 │
-              └──────────►  Runtime  ◄──────────┘     应用逻辑；唯一知道“有哪些适配器”
-                               │
-        ┌──────────────┬───────┴───────┬──────────────────┐
-        ▼              ▼               ▼                  ▼
-  Adapters.Vmc   Adapters.Vmb   Adapters.SteamVR ◄─── Adapters.Vmt   Adapters.IFacialMocap   Adapters.PaperTracker   Adapters.VrChat
-        │              │               │                  │
-        └──────┬───────┘               │                  │
-               ▼                       │                  │
-          OscTransport                 │                  │
-               │                       │                  │
-               └───────────┬───────────┴──────────────────┘
-                           ▼
-                     Core        Osc          ← 互不引用的叶子（OscTransport 和适配器只用其中需要的）
+            App                Cli
+             └──────┬───────────┘
+                    ▼
+                 Runtime                       唯一知道“有哪些适配器”的地方
+                    │
+                    ▼
+   Adapters.Vmc  Adapters.Vmb                  多类型协议，挂在接收器 / 发射器上
+          └──────┬──────┘
+                 ▼
+            OscTransport
+
+   Adapters.SteamVR ◄── Adapters.Vmt           自带收发
+   Adapters.IFacialMocap  Adapters.PaperTracker  Adapters.VrChat
+
+                 ▼ 所有适配器只引用这两个叶子中需要的
+            Core        Osc                    互不引用
 ```
 
-箭头 = 项目引用，只能自上而下。`Core` 与 `Osc` 是互不引用的叶子；`OscTransport` 只依赖 `Core`/`Osc`；适配器只依赖 `Core`/`Osc`/`OscTransport`（`Adapters.PaperTracker`、`Adapters.VrChat` 只用 `Core`/`Osc`），且互不引用（`Adapters.Vmt` 例外：复用 `Adapters.SteamVR` 的 OpenVR 连接）；`Runtime` 不引用 `App`/`Cli`，也不引用 Avalonia / `CommunityToolkit` 包。这些规则由 `tests/VrMocapBox.Runtime.Tests/ArchitectureTests.cs` 在 `dotnet test` 中强制检查（`App`/`Cli` 还会直接引用 `Adapters.Vmt`/`Adapters.SteamVR` 的少数类型，用于设置对话框和 `vrsettings`/`driver` 命令）。
+- 引用只能自上而下。`Core` 和 `Osc` 互不引用，也不引用任何其他项目。
+- `OscTransport` 只引用 `Core`、`Osc`。
+- 适配器只引用 `Core`、`Osc`、`OscTransport` 中需要的，并且互不引用；唯一的例外是 `Adapters.Vmt` 复用 `Adapters.SteamVR` 的 OpenVR 连接。
+- `Runtime` 不引用 `App`、`Cli`，也不引用 Avalonia、CommunityToolkit 等界面包。`App`、`Cli` 会直接用到 `Adapters.Vmt`、`Adapters.SteamVR` 的少数类型（设置对话框、`vrsettings`/`driver` 命令）。
+
+这些规则由 `tests/VrMocapBox.Runtime.Tests/ArchitectureTests.cs` 在 `dotnet test` 中检查。
+
+## 新增一种输入或输出
+
+完整步骤见 [Core README](../src/VrMocapBox.Core/README.md#如何添加新的源输出完整步骤)。有两种写法：
+
+- **自带收发**（单一类型的协议，或者不走网络）：参考 `Adapters.SteamVR`（输入）和 `Adapters.Vmt`（输出）。
+- **挂在接收器 / 发射器上**（一个协议承载多种类型）：参考 `Adapters.Vmc`。
+
+新端点不写界面代码也能用：详情页根据设置字段的描述自动生成。需要专门的界面时，在 `App` 里加一个界面模块（见 [App README](../src/VrMocapBox.App/README.md)）。
 
 ## 多语言
 
-界面和命令行文字都放在各项目的 `Locales/<语言>.json`（扁平 JSON，必须有 `_language`；key 形如 `vmc.field.port`，前缀是项目名），以嵌入资源打包，由 `Core` 的 `Loc` 在运行时按语言查询；首批语言为 `zh-CN`、`en-US`，两个文件的 key 必须完全一致（`LocaleFilesTests` 检查）。代码里的文字一律通过 `L.T/F/N`（各项目的 `L` 类）或 XAML 的 `{l:Tr key}` 取用，不要写死。界面里在"选项 → 语言"切换，命令行用 `--lang`。在 exe 旁放 `locales/*.json` 即可覆盖翻译或新增语言，无需重新编译。约定详见 [Core README](../src/VrMocapBox.Core/README.md#如何添加新的源输出完整步骤)。
+界面和命令行的文字都放在各项目的 `Locales/<语言>.json` 里：扁平 JSON，必须有 `_language` 键；key 形如 `vmc.field.port`，前缀是项目名。文件以嵌入资源打包，运行时由 `Core` 的 `Loc` 按语言查找。
 
-## 开发约定
+- 现有语言是 `zh-CN` 和 `en-US`，两个文件的 key 必须完全一致（`LocaleFilesTests` 检查）。
+- 代码里的文字一律通过各项目的 `L.T/F/N` 或 XAML 的 `{l:Tr key}` 取用，不要写死。
+- 数据不翻译：骨骼名、OSC 地址、设备序列号保持原样。
 
-适用于人类和 AI 贡献者：
+## 文档放在哪里
 
-- **文档跟着代码走。** 改动某个项目的职责、公开 API、扩展点或文件布局时，必须在**同一次改动**里更新该项目的 `README.md`（尤其是“要改什么 → 看哪里”表）。新增项目必须带 `README.md`（测试会检查）。
-- **跨模块的设计留在 `docs/`**：整体设计、分层、协议、使用说明放 `docs/`；只属于某个模块的实现细节放那个项目的 `README.md`，不要在两处重复。
-- **遵守分层**：不要为了省事新增违反上图的项目引用；新增适配器的完整步骤（自带收发的和挂在收发器上的两种）见 [Core README](../src/VrMocapBox.Core/README.md#如何添加新的源输出完整步骤)。
-- 改行为就补测试；`dotnet build` 不应引入新警告，`dotnet test` 必须全绿。
-- 不使用 `CLAUDE.md` / `AGENTS.md`；给 AI 的指引就是上面的项目 README 和 `docs/`。
+| 内容 | 位置 |
+|---|---|
+| 用户怎样使用 | `docs/usage.md`（上手和场景）、`docs/reference.md`（完整参考） |
+| 跨模块的设计、VrMocapBox 自己定的协议 | `docs/design.md`、`docs/vmb-protocol.md` |
+| 进度、待核对和待定的事项 | `docs/roadmap.md` |
+| 一个项目的职责、依赖、约定 | 这个项目的 `README.md` |
+| 对外部程序或协议的调查、抓包记录 | 对应适配器目录下的 `<名字>.md`，例如 `Adapters.VrChat/VRCFT.md`、`Adapters.PaperTracker/PaperTracker.md`、`Adapters.Vmt/VMT.md` |
+
+同一件事只写在一个地方，其他地方链接过去。
+
+## 约定
+
+适用于人和 AI：
+
+- **文档跟着代码走**：改动一个项目的职责、公开接口、扩展点或文件布局时，在**同一次改动**里更新它的 `README.md`，尤其是“要改什么 → 看哪里”表。新项目必须带 `README.md`（测试会检查）。设计变了就改 `design.md`，事项有了结论就从 `roadmap.md` 删掉。
+- **遵守分层**：不要为了省事加违反上面规则的项目引用。
+- **改行为就补测试**：`dotnet build` 不引入新警告，`dotnet test` 必须全部通过。
+- 代码注释和 XML 注释用英文；换行用 LF。
+- 不使用 `CLAUDE.md` / `AGENTS.md`，给 AI 的指引就是各项目的 README 和 `docs/`。

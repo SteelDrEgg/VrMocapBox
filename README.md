@@ -2,10 +2,11 @@
 
 English | [简体中文](README.zh-CN.md)
 
-VrMocapBox (VMB) routes motion-capture data between VR tools. It takes poses
-from VMC senders and SteamVR devices, lets you pick which entries (a bone, a
-tracker) go where, and sends them on to VMC receivers, to other VrMocapBox
-instances, or to SteamVR as virtual trackers.
+VrMocapBox (VMB) routes motion-capture data between VR tools. It takes body
+poses, trackers and face tracking from VMC senders, SteamVR devices and face
+tracking apps, lets you pick which entries (a bone, a tracker, an expression)
+go where, and sends them on to VMC receivers, face tracking receivers, other
+VrMocapBox instances, or to SteamVR as virtual trackers.
 
 ![VrMocapBox](docs/screenshots/08-en-US.png)
 
@@ -31,33 +32,18 @@ instances, or to SteamVR as virtual trackers.
 dotnet run --project src/VrMocapBox.App
 ```
 
-## Modules
-
-| Project | Role |
-|---|---|
-| `VrMocapBox.Core` | Data types and frames, routing table, engine, profiles |
-| `VrMocapBox.Osc` | OSC encoding/decoding, UDP |
-| `VrMocapBox.OscTransport` | Generic OSC receiver/transmitter shared by VMC and VMB |
-| `VrMocapBox.Adapters.Vmc` | VMC inputs and outputs (official protocol only) |
-| `VrMocapBox.Adapters.Vmb` | VMB protocol inputs and outputs (VrMocapBox to VrMocapBox) |
-| `VrMocapBox.Adapters.SteamVR` | SteamVR (OpenVR) input |
-| `VrMocapBox.Adapters.IFacialMocap` | iFacialMocap face tracking input and output |
-| `VrMocapBox.Adapters.PaperTracker` | PaperTracker face tracking input (its OSC output extension) |
-| `VrMocapBox.Adapters.VrChat` | VRCFT face tracking input (VRChat native face tracking format) |
-| `VrMocapBox.Adapters.Vmt` | SteamVR virtual tracker output, driver installation |
-| `VrMocapBox.Runtime` | UI-independent application logic |
-| `VrMocapBox.App` / `VrMocapBox.Cli` | Graphical app / command line |
-
-Each project has its own `README.md`; see the [development guide](docs/development.md).
-
 ## Documentation
 
-The documentation is currently in Chinese.
+The documentation is in Chinese.
 
-- [Usage](docs/usage.md)
+- [Usage](docs/usage.md): getting started and common setups
+- [Reference](docs/reference.md): UI, command line, profile format, firewall
 - [Design](docs/design.md)
-- [OSC and protocol reference](docs/osc-api.md)
-- [Development guide](docs/development.md)
+- [VMB protocol](docs/vmb-protocol.md)
+- [Development guide](docs/development.md): build, module map, layering, conventions
+- [Roadmap](docs/roadmap.md)
+
+Each project under `src/` has its own `README.md`.
 
 ## License
 

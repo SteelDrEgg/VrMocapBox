@@ -489,8 +489,6 @@ artifacts/
 !third_party/vmb-driver/**/*.obj
 
 # Development notes (kept locally, not published)
-docs/backlog.md
-docs/ui-redesign-plan.md
 TODOs/
 
 # VRCFT capture logs (tools/vrcft-capture.py)
