@@ -1,0 +1,18 @@
+{
+  "_language": "简体中文",
+  "vrcft.kind": "VRCFT",
+  "vrcft.short": "VRCFT",
+  "vrcft.description": "接收 VRCFaceTracking 发给 VRChat 的原生面捕数据",
+  "vrcft.default_name": "VRCFT 输入",
+  "vrcft.field.listen_port": "监听端口",
+  "vrcft.hint.listen_port": "VRCFT 的 OSC 输出端口（默认 9000）。VRChat 不能同时运行：它占用同一个端口，而且 VRCFT 会按 VRChat 的模型决定发什么。",
+  "vrcft.field.face": "表情",
+  "vrcft.hint.face": "提供表情。VRCFT 没有表情模块时关掉，否则表情全是 0。",
+  "vrcft.field.eyes": "眼睛",
+  "vrcft.hint.eyes": "提供视线、闭眼、瞳孔、眯眼和瞪眼。VRCFT 没有眼追模块时关掉，否则这些全是 0。",
+  "vrcft.status.starting": "正在启动...",
+  "vrcft.status.bind_failed": "无法监听 UDP 端口 {0}: {1}",
+  "vrcft.status.listening": "正在监听端口 {0}，等待 VRCFT 的数据...（检查 VRCFT 的 OSC 输出端口，以及 VRChat 是否在运行）",
+  "vrcft.status.animator_only": "VRCFT 在发模型参数，但没有原生面捕数据：它加载过 VRChat 的模型。关掉 VRChat 后重启 VRCFT。",
+  "vrcft.status.receiving": "正在接收原生面捕数据"
+}

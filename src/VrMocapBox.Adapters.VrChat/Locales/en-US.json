@@ -1,0 +1,18 @@
+{
+  "_language": "English",
+  "vrcft.kind": "VRCFT",
+  "vrcft.short": "VRCFT",
+  "vrcft.description": "Receives VRCFaceTracking's VRChat native face tracking output",
+  "vrcft.default_name": "VRCFT input",
+  "vrcft.field.listen_port": "Listen port",
+  "vrcft.hint.listen_port": "VRCFT's OSC output port (default 9000). VRChat must not be running: it uses the same port, and VRCFT then follows VRChat's avatar.",
+  "vrcft.field.face": "Expressions",
+  "vrcft.hint.face": "Provide the expressions. Turn off when VRCFT has no expression module, otherwise they are all 0.",
+  "vrcft.field.eyes": "Eyes",
+  "vrcft.hint.eyes": "Provide gaze, eye closed, pupil, eye squint and wide. Turn off when VRCFT has no eye tracking module, otherwise they are all 0.",
+  "vrcft.status.starting": "Starting...",
+  "vrcft.status.bind_failed": "Cannot listen on UDP port {0}: {1}",
+  "vrcft.status.listening": "Listening on port {0}, waiting for VRCFT... (check VRCFT's OSC output port, and that VRChat is not running)",
+  "vrcft.status.animator_only": "VRCFT sends avatar parameters but no native face tracking: it has loaded a VRChat avatar. Close VRChat and restart VRCFT.",
+  "vrcft.status.receiving": "Receiving native face tracking"
+}

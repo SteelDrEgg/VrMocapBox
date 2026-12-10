@@ -61,7 +61,7 @@ public class ArchitectureTests
     public void Expected_projects_are_found()
     {
         // Sanity check that discovery works (a broken root lookup would make the other tests vacuous).
-        foreach (var name in new[] { "Core", "Osc", "OscTransport", "Adapters.Vmc", "Adapters.Vmb", "Adapters.SteamVR", "Adapters.Vmt", "Adapters.IFacialMocap", "Adapters.PaperTracker", "Runtime", "App", "Cli" })
+        foreach (var name in new[] { "Core", "Osc", "OscTransport", "Adapters.Vmc", "Adapters.Vmb", "Adapters.SteamVR", "Adapters.Vmt", "Adapters.IFacialMocap", "Adapters.PaperTracker", "Adapters.VrChat", "Runtime", "App", "Cli" })
             Assert.Contains(Projects, p => p.Name == "VrMocapBox." + name);
     }
 

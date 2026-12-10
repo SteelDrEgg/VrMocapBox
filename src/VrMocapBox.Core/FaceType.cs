@@ -24,7 +24,7 @@ public enum FaceKey
     SoftPalateClose, ThroatSwallow, NeckFlexRight, NeckFlexLeft,
 
     // ---- eyes ----
-    /// <summary>Gaze direction, ±1 (as VRCFT Gaze).</summary>
+    /// <summary>Gaze direction as VRCFT Gaze: tangent of the angle (±1 = ±45°, not limited to ±1); X positive = right, Y positive = up.</summary>
     EyeLeftX, EyeLeftY, EyeRightX, EyeRightY,
     /// <summary>0..1, 0 = open (1 − VRCFT Openness).</summary>
     EyeClosedLeft, EyeClosedRight,

@@ -16,6 +16,7 @@
 | `VrMocapBox.Adapters.SteamVR` | SteamVR（OpenVR）输入，共享 OpenVR 连接 | [README](../src/VrMocapBox.Adapters.SteamVR/README.md) |
 | `VrMocapBox.Adapters.IFacialMocap` | iFacialMocap 面捕输入和输出（自带 UDP 收发，ARKit 52 ↔ UE） | [README](../src/VrMocapBox.Adapters.IFacialMocap/README.md) |
 | `VrMocapBox.Adapters.PaperTracker` | PaperTracker 面捕输入（自带 UDP 接收，原始参数 → UE） | [README](../src/VrMocapBox.Adapters.PaperTracker/README.md) |
+| `VrMocapBox.Adapters.VrChat` | VRChat 原生 OSC 格式：VRCFT 面捕输入（自带 UDP 接收，原生面捕 blob → UE） | [README](../src/VrMocapBox.Adapters.VrChat/README.md) |
 | `VrMocapBox.Adapters.Vmt` | SteamVR 输出（VMB 驱动虚拟追踪器）、驱动安装与服务、`steamvr.vrsettings` 编辑 | [README](../src/VrMocapBox.Adapters.Vmt/README.md) |
 | `VrMocapBox.Runtime` | 无 UI 的应用逻辑：适配器注册、`EngineHost`、配置会话、路由 / 收发器 / VMT 服务、设置校验 | [README](../src/VrMocapBox.Runtime/README.md) |
 | `VrMocapBox.App` | Avalonia 图形界面（自定义标题栏外壳、按端点类型可扩展的详情页模块、接收器 / 发射器窗口、截图/冒烟模式；只做展示） | [README](../src/VrMocapBox.App/README.md) |
@@ -30,7 +31,7 @@
                                │
         ┌──────────────┬───────┴───────┬──────────────────┐
         ▼              ▼               ▼                  ▼
-  Adapters.Vmc   Adapters.Vmb   Adapters.SteamVR ◄─── Adapters.Vmt   Adapters.IFacialMocap   Adapters.PaperTracker
+  Adapters.Vmc   Adapters.Vmb   Adapters.SteamVR ◄─── Adapters.Vmt   Adapters.IFacialMocap   Adapters.PaperTracker   Adapters.VrChat
         │              │               │                  │
         └──────┬───────┘               │                  │
                ▼                       │                  │
@@ -41,7 +42,7 @@
                      Core        Osc          ← 互不引用的叶子（OscTransport 和适配器只用其中需要的）
 ```
 
-箭头 = 项目引用，只能自上而下。`Core` 与 `Osc` 是互不引用的叶子；`OscTransport` 只依赖 `Core`/`Osc`；适配器只依赖 `Core`/`Osc`/`OscTransport`（`Adapters.PaperTracker` 只用 `Core`/`Osc`），且互不引用（`Adapters.Vmt` 例外：复用 `Adapters.SteamVR` 的 OpenVR 连接）；`Runtime` 不引用 `App`/`Cli`，也不引用 Avalonia / `CommunityToolkit` 包。这些规则由 `tests/VrMocapBox.Runtime.Tests/ArchitectureTests.cs` 在 `dotnet test` 中强制检查（`App`/`Cli` 还会直接引用 `Adapters.Vmt`/`Adapters.SteamVR` 的少数类型，用于设置对话框和 `vrsettings`/`driver` 命令）。
+箭头 = 项目引用，只能自上而下。`Core` 与 `Osc` 是互不引用的叶子；`OscTransport` 只依赖 `Core`/`Osc`；适配器只依赖 `Core`/`Osc`/`OscTransport`（`Adapters.PaperTracker`、`Adapters.VrChat` 只用 `Core`/`Osc`），且互不引用（`Adapters.Vmt` 例外：复用 `Adapters.SteamVR` 的 OpenVR 连接）；`Runtime` 不引用 `App`/`Cli`，也不引用 Avalonia / `CommunityToolkit` 包。这些规则由 `tests/VrMocapBox.Runtime.Tests/ArchitectureTests.cs` 在 `dotnet test` 中强制检查（`App`/`Cli` 还会直接引用 `Adapters.Vmt`/`Adapters.SteamVR` 的少数类型，用于设置对话框和 `vrsettings`/`driver` 命令）。
 
 ## 多语言
 

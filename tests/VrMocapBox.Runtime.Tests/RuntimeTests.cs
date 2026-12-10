@@ -62,6 +62,8 @@ public class RuntimeTests
         Assert.NotNull(reg.Find("steamvr", true));
         Assert.NotNull(reg.Find("papertracker", true));
         Assert.Null(reg.Find("papertracker", false));
+        Assert.NotNull(reg.Find("vrcft", true));
+        Assert.Null(reg.Find("vrcft", false));
         Assert.NotNull(reg.Find("vmt", false));
         Assert.Null(reg.Find("vmt", true));
         Assert.NotNull(reg.FindProtocol("vmc"));
@@ -332,12 +334,12 @@ public class RuntimeTests
     [Fact]
     public void OnlySelfTransportNetworkSourcesClaimPorts()
     {
-        // Multi-type protocols (VMC, VMB) leave ports to the receivers; only the iFacialMocap and PaperTracker inputs listen themselves.
+        // Multi-type protocols (VMC, VMB) leave ports to the receivers; only the iFacialMocap, PaperTracker and VRCFT inputs listen themselves.
         var reg = RuntimeAdapters.CreateRegistry();
         foreach (var f in reg.Factories)
         {
             bool claims = f is IUdpPortClaim c && c.ListenPort(default) is not null;
-            Assert.Equal(f.Kind is "ifacialmocap" or "papertracker" && f.IsSource, claims);
+            Assert.Equal(f.Kind is "ifacialmocap" or "papertracker" or "vrcft" && f.IsSource, claims);
         }
     }
 

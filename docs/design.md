@@ -123,7 +123,7 @@ SteamVR 输入（自带收发）──[追踪器]──► VMB 追踪器输出 �
 
 - **根节点归入姿态类型**：骨骼都是相对父骨骼的局部旋转，只有加上根节点才能确定 avatar 在空间中的位置。不认识的骨骼名丢弃并计数。
 - **VMC（原始）用于 VMC 之间的透传**：它存的是原始 OSC 消息，连不认识的消息（相机等）也会原样转发。`OK`、`T`、`Blend/Apply` 这类每帧控制消息不存，由发射器的 framer 统一发送。
-- 面捕目前有 iFacialMocap 输入和输出（`Adapters.IFacialMocap`）、PaperTracker 输入（`Adapters.PaperTracker`）。
+- 面捕目前有 iFacialMocap 输入和输出（`Adapters.IFacialMocap`）、PaperTracker 输入（`Adapters.PaperTracker`）、VRCFT 输入（`Adapters.VrChat`，VRChat 原生面捕格式，见 [vrcft-input.md](vrcft-input.md)）。
 - 追踪器的设备类别和显示名放在条目里，随条目一起拷贝。
 
 ### 4.3 面捕类型
@@ -365,7 +365,8 @@ docs/
 | M7 | 第一个面捕适配器：iFacialMocap 输入 + 输出 | 完成（眼睛和头部偏航已用真机核对；头部俯仰、翻滚和位置未核对） |
 | M8 | PaperTracker 面捕输入（OSC 输出扩展，原始参数 → UE，自带参数 JSON） | 完成（普通和同步模式、原始参数的范围和左右已抓包和真机核对；眉毛未核对） |
 | M9 | VMB 面捕输入 + 输出（`/VMB/Face/*`，协议版本仍是 `"1"`） | 完成 |
-| 后续 | 面捕输入和输出（VRCFT、VRM 面捕（VMC））、VRChat OSC、备用源、自定义驱动、多来源空间对齐 | |
+| M10 | VRCFT 面捕输入（VRChat 原生面捕 `/tracking/face/v1`，不握手） | 完成（用 2026-12-09 的抓包回放核对；只有表情或只有眼追的模块组合未核对） |
+| 后续 | 面捕输入和输出（VRM 面捕（VMC））、VRChat 原生面捕输出、VRChat OSC、备用源、自定义驱动、多来源空间对齐 | |
 
 ---
 

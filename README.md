@@ -11,7 +11,7 @@ instances, or to SteamVR as virtual trackers.
 
 ## Features
 
-- Data is typed: trackers, humanoid poses, face tracking (iFacialMocap input and output, PaperTracker input so far); a route only connects inputs and outputs of the same type
+- Data is typed: trackers, humanoid poses, face tracking (iFacialMocap input and output, PaperTracker and VRCFT inputs so far); a route only connects inputs and outputs of the same type
 - Inputs: VMC (raw, tracker, pose), VMB (tracker, pose, face), SteamVR (OpenVR) devices
 - Outputs: VMC (raw, tracker, pose), VMB (tracker, pose, face), SteamVR virtual trackers (bundled VMB driver)
 - Per-entry routing, e.g. pass a VMC stream through and replace a few bones from another input
@@ -43,6 +43,7 @@ dotnet run --project src/VrMocapBox.App
 | `VrMocapBox.Adapters.SteamVR` | SteamVR (OpenVR) input |
 | `VrMocapBox.Adapters.IFacialMocap` | iFacialMocap face tracking input and output |
 | `VrMocapBox.Adapters.PaperTracker` | PaperTracker face tracking input (its OSC output extension) |
+| `VrMocapBox.Adapters.VrChat` | VRCFT face tracking input (VRChat native face tracking format) |
 | `VrMocapBox.Adapters.Vmt` | SteamVR virtual tracker output, driver installation |
 | `VrMocapBox.Runtime` | UI-independent application logic |
 | `VrMocapBox.App` / `VrMocapBox.Cli` | Graphical app / command line |

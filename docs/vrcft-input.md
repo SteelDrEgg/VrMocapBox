@@ -53,6 +53,8 @@ VRCFT 的编码（`Params/Data/UnifiedData.cs`，`UnifiedEyeData.CopyTo` / `Unif
 
 ## 4. 适配器设计
 
+已实现（`src/VrMocapBox.Adapters.VrChat`，见其 [README](../src/VrMocapBox.Adapters.VrChat/README.md)）。
+
 - 新项目 `VrMocapBox.Adapters.VrChat`，这次只放 Kind 为 `vrcft` 的输入，类型面捕（`FaceType`）。以后的 VRChat 原生面捕输出放在同一个项目，共用 102 键的编解码。
 - 单一类型，**自带 UDP 接收**，不挂收发器（与 PaperTracker 相同）。工厂实现 `IUdpPortClaim`（端口冲突检查、防火墙提示）。
 - 设置：
@@ -86,8 +88,6 @@ VRCFT 的编码（`Params/Data/UnifiedData.cs`，`UnifiedEyeData.CopyTo` / `Unif
 
 ## 6. 抓包核对
 
-工具是 [tools/vrcft-capture.py](../tools/vrcft-capture.py)（只用 Python 标准库）：关掉 VRChat 和 VMB（并在关掉 VRChat 后重启 VRCFT），运行 `python tools/vrcft-capture.py`，做动作前在终端输入动作名再回车作为标记，Ctrl+C 结束后按标记分段打印各字节的平均值。日志（`vrcft-capture-*.jsonl`）可以用 `--analyze` 重新分析。
-
 2026-12-09 的结果（VRCFT `3d36379`，唯一的模块是 iFacialMocap，眼睛和表情都由它提供，约 67 秒）：
 
 1. **会发 blob**：发到 `127.0.0.1:9000`，约 91 个/秒（间隔中位数 11 ms），6089 个 blob 全是 102 字节，解码零失败。前提是 VRCFT 这次运行中没见过 VRChat（第 3 节）。
@@ -98,5 +98,7 @@ VRCFT 的编码（`Params/Data/UnifiedData.cs`，`UnifiedEyeData.CopyTo` / `Unif
    - 有几段数值完全不变（例如 18.0–21.5 秒、51.0–54.5 秒），是 iFacialMocap 跟丢脸时保持最后的值，VRCFT 照样以 91 Hz 发送。
 4. **闭眼和左右**：闭左眼时字节 9（`EyeClosedLeft`）中位数 0.82、字节 8 为 0.12。iFacialMocap 发来的数据是镜像的（见 `Adapters.IFacialMocap/README.md`），VRCFT 的 iFacialMocap 模块已经对调过，blob 里的左右是用户自己的左右，VMB 不需要再对调。其他模块按 UE 约定也应如此。睁眼时约 0.07–0.09。iFacialMocap 没有瞳孔，字节 10–13 全为 0（与源码一致）；`EyeWide*` 也一直是 0（模块没有映射 `eyeWide_*`，或者没有触发）。
 5. **只有某类模块时**：没测。VRCFT 只能卸载模块或关闭整个输出，无法单独停用某类。`face`/`eyes` 开关按源码行为设计（没有表情模块时表情字节全 0，没有眼追模块时 Openness 保持默认 1，即闭眼字节为 0）。
+
+实现后用这次抓包回放过适配器：6089 个数据报全部解出 blob，每帧 96 个条目（88 个表情 + 8 个眼部条目），右眼 X 范围 −0.31～+0.35。
 
 另外：这次 `CheekPuffLeft/Right` 全程是 1.00，是 iFacialMocap 模块或 VRCFT 校准的问题，不是协议的问题；VMB 会照原样转发。88 个表情里有 43 个全程为 0（舌头、鼻翼等模块不提供的键），原生格式无法区分"没有"和"0"，只能用 `face` 开关整体控制。
