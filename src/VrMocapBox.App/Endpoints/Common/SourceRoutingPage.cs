@@ -78,9 +78,9 @@ public sealed partial class SourceRoutingPage : DetailPageBase
                 key += "/" + g;
                 if (!_nodes.TryGetValue(key, out var node))
                 {
-                    // groups seen for the first time start expanded when top-level; later rebuilds keep what the user chose
+                    // groups seen for the first time start collapsed; later rebuilds keep what the user chose
                     bool known = _knownGroups.Contains(key);
-                    node = new EntryNodeVm(g, parent) { IsExpanded = known ? _expandedGroups.Contains(key) : parent is null };
+                    node = new EntryNodeVm(g, parent) { IsExpanded = known && _expandedGroups.Contains(key) };
                     _knownGroups.Add(key);
                     _nodes[key] = node;
                     (parent?.Children ?? Roots).Add(node);

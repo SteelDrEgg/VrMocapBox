@@ -12,7 +12,6 @@ public sealed partial class ConflictNodeVm : ObservableObject
     public ConflictNodeVm(string name, ConflictNodeVm? parent, EntryKey? entry = null, string? existingSource = null)
     {
         Name = name; Parent = parent; Entry = entry; ExistingSource = existingSource;
-        _isExpanded = true;
     }
 
     public string Name { get; }

@@ -21,7 +21,6 @@ public sealed partial class OutputNodeVm : ObservableObject
     public OutputNodeVm(OutputRoutingPage owner, string name, OutputNodeVm? parent, EntryKey? entry = null)
     {
         _owner = owner; Name = name; Parent = parent; Entry = entry;
-        _isExpanded = parent is null;
     }
 
     public string Name { get; }
@@ -115,8 +114,8 @@ public sealed partial class OutputRoutingPage : DetailPageBase
                 key += "/" + g;
                 if (!groups.TryGetValue(key, out var node))
                 {
-                    // groups seen for the first time start expanded when top-level; later rebuilds keep what the user chose
-                    node = new OutputNodeVm(this, g, parent) { IsExpanded = _knownGroups.Contains(key) ? _expandedGroups.Contains(key) : parent is null };
+                    // groups seen for the first time start collapsed; later rebuilds keep what the user chose
+                    node = new OutputNodeVm(this, g, parent) { IsExpanded = _knownGroups.Contains(key) && _expandedGroups.Contains(key) };
                     _knownGroups.Add(key);
                     groups[key] = node;
                     (parent?.Children ?? Roots).Add(node);
