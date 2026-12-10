@@ -18,7 +18,7 @@ VMC 协议（OSC over UDP，只按[官方规范](https://protocol.vmc.info/speci
 |---|---|
 | 三种输入（`ISource` + `IOscInput`）、三种输出（`IOutput` + `IOscOutput`） | UDP 收发、bundle 拆分/合并、未知消息统计、冲突检测——`OscTransport` |
 | `VmcRawType`/`VmcRawFrame`（原始类型） | 路由、调度、合并帧——`Core` |
-| `VmcFramer`：每帧末尾的 `Blend/Apply`、`T`、`OK` | 表情（VRM 面捕）——本次不做 |
+| `VmcFramer`：每帧末尾的 `Blend/Apply`、`T`、`OK` | 表情（VRM 面捕）——VMC 端点不做，面捕用单独的面捕端点 |
 | `VmcAddresses`（含控制消息集合 `Control`） | 端口冲突校验——`Runtime` 根据收发器设置检查 |
 
 ## 依赖 / 禁止依赖
