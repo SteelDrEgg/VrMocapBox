@@ -8,6 +8,7 @@ using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.VisualTree;
+using Avalonia.Media.Imaging;
 using Avalonia.Styling;
 using Avalonia.Threading;
 using VrMocapBox.Adapters.Vmt;
@@ -369,7 +370,7 @@ internal static class ScreenshotMode
         Dispatcher.UIThread.RunJobs();
         using var frame = w.CaptureRenderedFrame() ?? throw new InvalidOperationException("no frame for " + file);
         var path = Path.Combine(dir, file);
-        frame.Save(path);
+        frame.Save(path, PngBitmapEncoderOptions.Default);
         Console.WriteLine($"wrote {path} ({frame.PixelSize.Width}x{frame.PixelSize.Height})");
     }
 }

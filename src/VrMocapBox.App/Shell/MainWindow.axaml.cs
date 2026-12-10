@@ -21,9 +21,15 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
-        // The system caption buttons (minimize / maximize / close) are drawn over the right end of the title bar on Windows,
-        // the traffic lights over its left end on macOS. Reserve room for them only while the client area really extends into the chrome.
-        PropertyChanged += (_, e) => { if (e.Property == IsExtendedIntoWindowDecorationsProperty) UpdateCaptionReserve(); };
+        // While the client area extends into the chrome, the title bar is ours: on macOS the native traffic lights still sit over its
+        // left end (reserve room for them), elsewhere Avalonia's drawn title bar is turned off (TitleBarDecorations="None") and our
+        // own caption buttons take its place.
+        PropertyChanged += (_, e) =>
+        {
+            if (e.Property == IsExtendedIntoWindowDecorationsProperty) UpdateCaptionButtons();
+            else if (e.Property == WindowStateProperty) UpdateMaximizeIcon();
+        };
+        Opened += (_, _) => { UpdateCaptionButtons(); UpdateMaximizeIcon(); };
         Body.LayoutUpdated += OnFirstLayout;
         Closing += (_, _) => SaveLayout();
     }
@@ -43,9 +49,9 @@ public partial class MainWindow : Window
     // ---- title bar ----
 
     /// <summary>
-    /// Empty title-bar space drags the window and a double click toggles maximize. With <c>PreferSystemChrome</c> Avalonia leaves the
-    /// hit testing of the extended client area to the client (controls on top, e.g. the menu and buttons, handle their own clicks and
-    /// mark the event handled), so this runs only for presses on the bare bar or its labels.
+    /// Empty title-bar space drags the window and a double click toggles maximize. Controls on top (the menu and buttons, marked with
+    /// the <c>User</c> decoration role) handle their own clicks and mark the event handled, so this runs only for presses on the bare
+    /// bar or its labels.
     /// </summary>
     private void OnTitleBarPointerPressed(object? sender, PointerPressedEventArgs e)
     {
@@ -53,7 +59,7 @@ public partial class MainWindow : Window
         // Presses inside the menu's popups bubble up here through the popup host. Starting a window drag would capture the
         // pointer and swallow the release that clicks the menu item, so only react to presses on this window's own visual tree,
         // and never on a menu item.
-        if (e.Source is not Visual source || source.GetVisualRoot() != this) return;
+        if (e.Source is not Visual source || TopLevel.GetTopLevel(source) != this) return;
         if (source.FindAncestorOfType<MenuItem>(includeSelf: true) is not null) return;
         if (e.ClickCount == 2)
         {
@@ -63,12 +69,24 @@ public partial class MainWindow : Window
         e.Handled = true;
     }
 
-    private void UpdateCaptionReserve()
+    private void UpdateCaptionButtons()
     {
         bool extended = IsExtendedIntoWindowDecorations;
-        CaptionReserveRight.Width = extended && OperatingSystem.IsWindows() ? 140 : 0;
+        CaptionButtons.IsVisible = extended && !OperatingSystem.IsMacOS();
         CaptionReserveLeft.Width = extended && OperatingSystem.IsMacOS() ? 76 : 0;
     }
+
+    private void UpdateMaximizeIcon()
+    {
+        bool maximized = WindowState == WindowState.Maximized;
+        MaximizeIcon.IsVisible = !maximized;
+        RestoreIcon.IsVisible = maximized;
+    }
+
+    private void OnMinimize(object? sender, RoutedEventArgs e) => WindowState = WindowState.Minimized;
+
+    private void OnToggleMaximize(object? sender, RoutedEventArgs e) =>
+        WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
 
     private void OnExit(object? sender, RoutedEventArgs e) => Close();
 

@@ -3,16 +3,43 @@
         xmlns:s="using:VrMocapBox.App.Shell"
         xmlns:d="using:VrMocapBox.App.Detail"
         xmlns:l="using:VrMocapBox.App.Localization"
+        xmlns:chrome="using:Avalonia.Controls.Chrome"
         x:Class="VrMocapBox.App.Shell.MainWindow"
         x:DataType="s:MainViewModel"
         Title="{Binding WindowTitle}" Width="1280" Height="800" MinWidth="1000" MinHeight="560"
         Background="{DynamicResource AppWindowBackgroundBrush}"
-        ExtendClientAreaToDecorationsHint="True" ExtendClientAreaChromeHints="PreferSystemChrome" ExtendClientAreaTitleBarHeightHint="38">
+        ExtendClientAreaToDecorationsHint="True" ExtendClientAreaTitleBarHeightHint="38"
+        chrome:WindowDrawnDecorations.TitleBarDecorations="None">
+  <Window.Styles>
+    <!-- our own caption buttons (Avalonia 12 would otherwise draw its title text and buttons over the title bar) -->
+    <Style Selector="Button.caption">
+      <Setter Property="Width" Value="46" />
+      <Setter Property="Height" Value="38" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="CornerRadius" Value="0" />
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+      <Setter Property="chrome:WindowDecorationProperties.ElementRole" Value="User" />
+    </Style>
+    <Style Selector="Button.caption:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource AppHoverBrush}" />
+    </Style>
+    <Style Selector="Button.caption.close:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="#E81123" />
+      <Setter Property="Foreground" Value="White" />
+    </Style>
+    <Style Selector="Button.caption.close:pressed /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="#F1707A" />
+      <Setter Property="Foreground" Value="White" />
+    </Style>
+    <Style Selector="Button.caption PathIcon"><Setter Property="Width" Value="10" /><Setter Property="Height" Value="10" /></Style>
+  </Window.Styles>
   <Grid RowDefinitions="38,*,Auto">
-    <!-- custom title bar: menu | profile title | (drag space) | run / stop | room for the system caption buttons -->
+    <!-- custom title bar: menu | profile title | (drag space) | run / stop | caption buttons -->
     <Grid x:Name="TitleBar" Background="Transparent" ColumnDefinitions="Auto,Auto,Auto,*,Auto,Auto" PointerPressed="OnTitleBarPointerPressed">
       <Border x:Name="CaptionReserveLeft" Grid.Column="0" Width="0" />
-      <Menu x:Name="MainMenu" Grid.Column="1" Background="Transparent" VerticalAlignment="Center" Margin="6,0,0,0">
+      <Menu x:Name="MainMenu" Grid.Column="1" chrome:WindowDecorationProperties.ElementRole="User" Background="Transparent" VerticalAlignment="Center" Margin="6,0,0,0">
         <MenuItem Header="{l:Tr app.menu.file}">
           <MenuItem Header="{l:Tr app.menu.new}" HotKey="Ctrl+N" Command="{Binding NewProfileCommand}" />
           <MenuItem Header="{l:Tr app.menu.open}" HotKey="Ctrl+O" Command="{Binding OpenProfileCommand}" />
@@ -35,7 +62,7 @@
         </MenuItem>
       </Menu>
       <TextBlock Grid.Column="2" Text="{Binding TitleBarText}" Classes="dim" VerticalAlignment="Center" Margin="14,0,0,0" MaxWidth="260" TextTrimming="CharacterEllipsis" />
-      <Button Grid.Column="4" Command="{Binding ToggleRunCommand}" Classes.accent="{Binding IsRunning}" VerticalAlignment="Center" VerticalContentAlignment="Center" Height="28" MinWidth="92" Padding="12,0" Margin="0,0,10,0">
+      <Button Grid.Column="4" chrome:WindowDecorationProperties.ElementRole="User" Command="{Binding ToggleRunCommand}" Classes.accent="{Binding IsRunning}" VerticalAlignment="Center" VerticalContentAlignment="Center" Height="28" MinWidth="92" Padding="12,0" Margin="0,0,10,0">
         <StackPanel Orientation="Horizontal" Spacing="6" HorizontalAlignment="Center" VerticalAlignment="Center">
           <PathIcon Width="12" Height="12" Data="{StaticResource IconPlay}" IsVisible="{Binding !IsRunning}" />
           <PathIcon Width="12" Height="12" Data="{StaticResource IconStop}" IsVisible="{Binding IsRunning}" />
@@ -43,7 +70,16 @@
           <TextBlock Text="{l:Tr app.run.stop}" IsVisible="{Binding IsRunning}" VerticalAlignment="Center" />
         </StackPanel>
       </Button>
-      <Border x:Name="CaptionReserveRight" Grid.Column="5" Width="0" />
+      <StackPanel x:Name="CaptionButtons" Grid.Column="5" Orientation="Horizontal" VerticalAlignment="Top" IsVisible="False">
+        <Button Classes="caption" Click="OnMinimize"><PathIcon Data="{StaticResource IconCaptionMinimize}" /></Button>
+        <Button Classes="caption" Click="OnToggleMaximize">
+          <Panel>
+            <PathIcon x:Name="MaximizeIcon" Data="{StaticResource IconCaptionMaximize}" />
+            <PathIcon x:Name="RestoreIcon" Data="{StaticResource IconCaptionRestore}" IsVisible="False" />
+          </Panel>
+        </Button>
+        <Button Classes="caption close" Click="OnExit"><PathIcon Data="{StaticResource IconCaptionClose}" /></Button>
+      </StackPanel>
     </Grid>
 
     <!-- body: detail card / splitter / [sources | splitter | outputs] -->

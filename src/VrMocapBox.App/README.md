@@ -13,7 +13,7 @@ Avalonia 图形界面（程序集名 `VrMocapBox`，`WinExe`）。**只做展示
 
 ## 依赖 / 禁止依赖
 
-- 依赖：`Core`、`Runtime`、`Adapters.Vmt`（直接用到 `VmtOutput`、`VmbDriverService`/`VmbDriverInstaller`、`VmtUiLogic`、`VmbDriverUiLogic`、`SteamVrSettingsEditor` 等类型；其余适配器经 `Runtime` 传递引用）；包：Avalonia 11.3（`Avalonia`、`.Desktop`、`.Headless`、`.Skia`、`.Themes.Fluent`）、`CommunityToolkit.Mvvm`。
+- 依赖：`Core`、`Runtime`、`Adapters.Vmt`（直接用到 `VmtOutput`、`VmbDriverService`/`VmbDriverInstaller`、`VmtUiLogic`、`VmbDriverUiLogic`、`SteamVrSettingsEditor` 等类型；其余适配器经 `Runtime` 传递引用）；包：Avalonia 12（`Avalonia`、`.Desktop`、`.Headless`、`.Skia`、`.Themes.Fluent`）、`CommunityToolkit.Mvvm`。
 - 是**唯一**允许引用 Avalonia/MVVM 包的项目；不要在 `Core`/`Osc`/适配器/`Runtime` 里引入它们。
 - 不得被任何其他 `src/` 项目引用（它是应用层的顶端）。
 

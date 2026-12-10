@@ -53,6 +53,11 @@
       <StreamGeometry x:Key="IconTrash">M6,19c0,1.1 0.9,2 2,2h8c1.1,0 2,-0.9 2,-2V7H6V19z M19,4h-3.5l-1,-1h-5l-1,1H5v2h14V4z</StreamGeometry>
       <StreamGeometry x:Key="IconPlay">M8,5v14l11,-7z</StreamGeometry>
       <StreamGeometry x:Key="IconStop">M6,6h12v12H6z</StreamGeometry>
+      <!-- window caption buttons (thin outlines, 24x24 box) -->
+      <StreamGeometry x:Key="IconCaptionMinimize">M2,11.5h20v1H2z M2,2h0.01v0.01z M22,22h-0.01v-0.01z</StreamGeometry>
+      <StreamGeometry x:Key="IconCaptionMaximize">M2,2h20v20H2z M3,3v18h18V3z</StreamGeometry>
+      <StreamGeometry x:Key="IconCaptionRestore">M6,2h16v16h-1V3H6z M2,6h16v16H2z M3,7v14h14V7z</StreamGeometry>
+      <StreamGeometry x:Key="IconCaptionClose">M2.7,2L12,11.3L21.3,2L22,2.7L12.7,12L22,21.3L21.3,22L12,12.7L2.7,22L2,21.3L11.3,12L2,2.7z</StreamGeometry>
     </ResourceDictionary>
   </Application.Resources>
   <Application.Styles>
