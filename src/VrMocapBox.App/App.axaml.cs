@@ -36,6 +36,7 @@ public partial class App : Application
             var prefs = store?.Load() ?? new AppPreferences();
             Loc.AddOverrideDirectory(Path.Combine(AppContext.BaseDirectory, "locales"));
             Loc.Language = smoke ? "zh-CN" : AppPreferences.ResolveLanguage(prefs.Language, CultureInfo.CurrentUICulture, Loc.AvailableLanguages);
+            VrMocapBox.App.Shell.ThemeSupport.Apply(prefs.Theme);
 
             var services = new RuntimeServices(startDriver: true);
             var host = new EngineHost(services, ownsServices: true);
@@ -252,6 +253,10 @@ public partial class App : Application
                     Require(HasText(desktop, "Sources") && vm.Outputs.Title == "Outputs", "panel titles did not switch to en-US");
                     Require(HasText(desktop, "Start") && HasText(desktop, "Stop"), "title bar Tr bindings did not switch to en-US");
                     Require(vm.Languages.Count >= 2 && vm.Languages.Single(l => l.IsCurrent).Code == "en-US", "language menu state");
+                    vm.SetThemeCommand.Execute("dark");
+                    Require(vm.Theme == "dark" && Application.Current!.RequestedThemeVariant == Avalonia.Styling.ThemeVariant.Dark, "theme switches to dark");
+                    vm.SetThemeCommand.Execute("system");
+                    Require(vm.Theme is null && Application.Current!.RequestedThemeVariant == Avalonia.Styling.ThemeVariant.Default, "theme follows the system again");
                     vm.SetLanguageCommand.Execute("zh-CN");
                 }
                 if (step == 14)

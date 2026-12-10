@@ -37,7 +37,7 @@
 | 端点设置字段的读写（保留未知键，如 VMT 的 `trackers`） | `EndpointSettingsCodec.cs` |
 | 表单校验与错误文案（`runtime.validator.*`，字段名用 `Loc.T(field.LabelKey)`）、端口冲突/占用检查 | `EndpointValidator.cs`（`ValidateFields`、`Validate`、`CheckSourcePort`、`FindPortOwner`） |
 | 状态文案、输出目标（发射器别名或 `host:port`）、输入地址（接收器别名）、防火墙端口、输入/接收器/发射器诊断文本、冲突文案 | `EndpointInfo.cs` |
-| 用户偏好（`settings.json`：`language`、`layout.detailHeight/sourcesWidthRatio`）、语言解析 | `AppPreferences.cs`（`AppPreferencesStore.Load/Save`、`AppPreferences.ResolveLanguage`） |
+| 用户偏好（`settings.json`：`language`、`theme`、`layout.detailHeight/sourcesWidthRatio`）、语言解析 | `AppPreferences.cs`（`AppPreferencesStore.Load/Save`、`AppPreferences.ResolveLanguage`） |
 | 新端点的默认名称（自动加 " 2"、" 3"）与默认设置（自带收发输入的端口冲突时递增） | `EndpointDefaults.cs`（`SuggestName`、`SuggestSettings`） |
 | 添加窗口的分类（面捕 / 动捕 / 其他，按 `DataType` 归类） | `EndpointCatalog.cs`（`CategoryOf`、`Group`） |
 | 防火墙判断规则（哪些规则算数、优先级、端口列表、程序路径比较）、判定结果 `FirewallVerdict`、一键修复改什么 | `Firewall.cs`（`FirewallEvaluator.Evaluate`/`IsAllowed`/`PlanFix`，纯逻辑，有单元测试） |
@@ -66,7 +66,7 @@
 - **`EndpointInfo`**：`StateLabel`、`OutputTarget(engine, output)`（挂发射器的输出显示发射器别名，没挂显示“未选择发射器”；自带收发的输出显示设置里的 `host:port` 或空）、`SourceAddress(engine, source, registry)`（挂接收器的输入显示接收器别名，没挂显示“未选择接收器”；声明了 UDP 端口的自带收发输入显示 `地址:端口`）、`ReceiverAddress(r)`/`TransmitterAddress(t)`、`NetworkListenPorts(engine, registry)`、`DescribeSource(source)`（状态行）、`DescribeReceiver(r)` → `ReceiverDiagnostics(Text, UnknownMessageCount, UnknownAddresses)`（未知地址列表取代原来 VMC 输入的“未知地址”页）、`DescribeTransmitter(engine, t)` → `TransmitterDiagnostics(Text, ConflictTexts)`、`DescribeConflict(engine, conflict)`。
 - **设置编解码与校验**：值一律是字符串（Bool 为 `"true"`/`"false"`，选项为选项值）；`BuildSettings(fields, values, original)` 在原设置上覆盖字段，保留未知键，按字段类型写 JSON 类型（`IntChoice` 写数字）。校验：名称非空；Int 必须整数，`IsPort` 字段 1–65535；Double 为 0–1000 的正数；Text 非空。VMC/VMB 的端点没有设置字段（收发器的选择不是字段）。端口冲突只对自带收发、工厂实现了 `IUdpPortClaim` 的输入（现在内置适配器里没有）：先查引擎里的接收器和其他声明同端口的输入（`EndpointValidator.FindPortOwner`），再用 `UdpOscReceiver.IsPortAvailable` 查是否被其他程序占用（编辑时输入自己的端口不算）。接收器的端口检查在 `TransceiverService`。
 - **数据目录**：`RuntimePaths.Default` = `%APPDATA%\VrMocapBox`，`LastProfile` = `last.json`，`Settings` = `settings.json`；测试注入临时目录。
-- **偏好设置**：`settings.json` 的键为 `language`、`layout`。`AppPreferencesStore(paths).Load()` 永不抛异常（文件缺失/损坏/非法布局值 → 默认值）；`Save(prefs, out error)` 先写临时文件再替换，失败返回 false 并给出消息。`AppPreferences.ResolveLanguage(preferred, uiCulture, available)`：偏好语言可用就用它，否则系统语言以 zh 开头用 zh-CN，其余 en-US。
+- **偏好设置**：`settings.json` 的键为 `language`、`theme`（`light`/`dark`，null 或其他值 = 跟随系统，`AppPreferences.NormalizeTheme`）、`layout`。`AppPreferencesStore(paths).Load()` 永不抛异常（文件缺失/损坏/非法布局值 → 默认值）；`Save(prefs, out error)` 先写临时文件再替换，失败返回 false 并给出消息。`AppPreferences.ResolveLanguage(preferred, uiCulture, available)`：偏好语言可用就用它，否则系统语言以 zh 开头用 zh-CN，其余 en-US。
 - **新端点默认值**：`EndpointDefaults.SuggestName` 同一侧重名时追加 " 2"、" 3"…；`SuggestSettings` 按字段默认值生成设置，自带收发输入的 `IsPort` 字段在 `CheckSourcePort` 报冲突时整体加 1（最多 100 次，之后返回最后一次的结果）。
 - **线程**：Runtime 不创建线程也不持有 UI 同步上下文；所有类型假定由“界面线程 + 引擎后台线程”访问，需要线程安全的部分（`EngineHost` 计数器、`Faults`）已处理。回调（观察者、`Engine.Faulted`）可能来自后台线程。
 - **Windows 防火墙**（只在 Windows 上；其他系统 `IsSupported=false`）：

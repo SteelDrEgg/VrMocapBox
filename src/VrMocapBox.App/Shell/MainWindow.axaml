@@ -57,6 +57,11 @@
           <MenuItem Header="{l:Tr app.menu.transmitters}" Command="{Binding OpenTransmittersCommand}" />
           <Separator />
           <MenuItem x:Name="LanguageMenu" Header="{l:Tr app.menu.language}" />
+          <MenuItem Header="{l:Tr app.menu.theme}">
+            <MenuItem x:Name="ThemeSystemItem" Header="{l:Tr app.menu.theme.system}" ToggleType="Radio" GroupName="theme" Command="{Binding SetThemeCommand}" CommandParameter="system" />
+            <MenuItem x:Name="ThemeLightItem" Header="{l:Tr app.menu.theme.light}" ToggleType="Radio" GroupName="theme" Command="{Binding SetThemeCommand}" CommandParameter="light" />
+            <MenuItem x:Name="ThemeDarkItem" Header="{l:Tr app.menu.theme.dark}" ToggleType="Radio" GroupName="theme" Command="{Binding SetThemeCommand}" CommandParameter="dark" />
+          </MenuItem>
           <Separator />
           <MenuItem Header="{l:Tr app.menu.about}" Command="{Binding ShowAboutCommand}" />
         </MenuItem>

@@ -46,6 +46,7 @@ public sealed partial class MainViewModel : ObservableObject, IShellActions, IDi
         Outputs.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(EndpointPanelVm.SelectedCard)) OnPanelSelectionChanged(Outputs, Sources); };
         Languages = BuildLanguages();
         Loc.LanguageChanged += OnLanguageChanged;
+        _theme = AppPreferences.NormalizeTheme(Preferences.Theme);
     }
 
     public EngineHost Host { get; }
@@ -72,6 +73,8 @@ public sealed partial class MainViewModel : ObservableObject, IShellActions, IDi
     /// <summary>Profile name shown in the custom title bar: "name" or "name *" when there are unsaved changes.</summary>
     [ObservableProperty] private string _titleBarText = "";
     [ObservableProperty] private IReadOnlyList<LanguageItemVm> _languages;
+    /// <summary>Options / Theme: <see cref="AppPreferences.ThemeLight"/>, <see cref="AppPreferences.ThemeDark"/> or null = follow the system.</summary>
+    [ObservableProperty] private string? _theme;
 
     public bool HasDetail => Detail is not null;
     partial void OnDetailChanging(DetailHostVm? value)
@@ -105,6 +108,20 @@ public sealed partial class MainViewModel : ObservableObject, IShellActions, IDi
         Outputs.Relabel();
         if (SelectedCard is { } card) Detail = BuildDetail(card);
         UpdateTitles();
+    }
+
+    // ---- theme ----
+
+    /// <summary>Options / Theme: "light", "dark" or "system"; applies it to the application and remembers it in the preferences.</summary>
+    [RelayCommand]
+    private void SetTheme(string? theme)
+    {
+        string? normalized = AppPreferences.NormalizeTheme(theme);
+        ThemeSupport.Apply(normalized);
+        if (normalized == Theme) return;
+        Theme = normalized;
+        Preferences = Preferences with { Theme = normalized };
+        PersistPreferences();
     }
 
     private void PersistPreferences() => _preferencesStore?.Save(Preferences, out _);

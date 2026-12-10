@@ -39,8 +39,13 @@ public partial class MainWindow : Window
     {
         _vm = vm;
         _layout = layout ?? vm.Preferences.LayoutOrDefault;
-        vm.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(MainViewModel.Languages)) RebuildLanguageMenu(); };
+        vm.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(MainViewModel.Languages)) RebuildLanguageMenu();
+            else if (e.PropertyName == nameof(MainViewModel.Theme)) UpdateThemeMenu();
+        };
         RebuildLanguageMenu();
+        UpdateThemeMenu();
         _timer = new DispatcherTimer(TickInterval, DispatcherPriority.Background, (_, _) => vm.Tick());
         _timer.Start();
         Closing += (_, _) => _timer?.Stop();
@@ -107,6 +112,15 @@ public partial class MainWindow : Window
                 Command = _vm.SetLanguageCommand,
                 CommandParameter = lang.Code,
             });
+    }
+
+    /// <summary>Checks the Options / Theme item of the current theme (radio items do not follow a bound value on their own).</summary>
+    private void UpdateThemeMenu()
+    {
+        if (_vm is null) return;
+        ThemeSystemItem.IsChecked = _vm.Theme is null;
+        ThemeLightItem.IsChecked = _vm.Theme == AppPreferences.ThemeLight;
+        ThemeDarkItem.IsChecked = _vm.Theme == AppPreferences.ThemeDark;
     }
 
     // ---- layout (splitter positions) ----

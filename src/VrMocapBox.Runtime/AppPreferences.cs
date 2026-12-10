@@ -9,9 +9,22 @@ namespace VrMocapBox.Runtime;
 public sealed record LayoutPreferences(double? DetailHeight = null, double? SourcesWidthRatio = null);
 
 /// <summary>
-/// Per-user application preferences (<c>settings.json</c>). <see cref="Language"/> null means "follow the system language"./// </summary>
-public sealed record AppPreferences(string? Language = null, LayoutPreferences? Layout = null)
+/// Per-user application preferences (<c>settings.json</c>). <see cref="Language"/> null means "follow the system language";
+/// <see cref="Theme"/> is <see cref="ThemeLight"/>, <see cref="ThemeDark"/> or null ("follow the system theme").
+/// </summary>
+public sealed record AppPreferences(string? Language = null, LayoutPreferences? Layout = null, string? Theme = null)
 {
+    public const string ThemeLight = "light";
+    public const string ThemeDark = "dark";
+
+    /// <summary><paramref name="theme"/> as <see cref="ThemeLight"/> / <see cref="ThemeDark"/>; anything else (null, unknown) is null = follow the system.</summary>
+    public static string? NormalizeTheme(string? theme) => theme?.Trim().ToLowerInvariant() switch
+    {
+        ThemeLight => ThemeLight,
+        ThemeDark => ThemeDark,
+        _ => null,
+    };
+
     public LayoutPreferences LayoutOrDefault => Layout ?? new LayoutPreferences();
 
     /// <summary>The language to use: <paramref name="preferred"/> when it is available, else zh-CN for Chinese system UI cultures, else en-US.</summary>
@@ -49,7 +62,7 @@ public sealed class AppPreferencesStore(RuntimePaths paths)
             // Ignore non-finite or non-positive layout values that a hand edit could introduce.
             var l = prefs.LayoutOrDefault;
             static double? Ok(double? v) => v is { } d && double.IsFinite(d) && d > 0 ? d : null;
-            return prefs with { Layout = new LayoutPreferences(Ok(l.DetailHeight), Ok(l.SourcesWidthRatio)) };
+            return prefs with { Layout = new LayoutPreferences(Ok(l.DetailHeight), Ok(l.SourcesWidthRatio)), Theme = AppPreferences.NormalizeTheme(prefs.Theme) };
         }
         catch (Exception) { return new AppPreferences(); }
     }

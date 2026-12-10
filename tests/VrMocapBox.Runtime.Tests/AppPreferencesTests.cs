@@ -38,6 +38,18 @@ public sealed class AppPreferencesTests : IDisposable
         Assert.Null(Store.Load().Language);
     }
 
+    [Theory]
+    [InlineData("dark", "dark")]
+    [InlineData("Light", "light")]
+    [InlineData("system", null)]
+    [InlineData("purple", null)]
+    [InlineData(null, null)]
+    public void ThemeRoundTripsAndUnknownValuesFollowTheSystem(string? stored, string? expected)
+    {
+        Assert.True(Store.Save(new AppPreferences(Theme: stored), out var err), err);
+        Assert.Equal(expected, Store.Load().Theme);
+    }
+
     [Fact]
     public void FileUsesTheDocumentedShape()
     {
