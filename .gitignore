@@ -492,3 +492,6 @@ artifacts/
 docs/backlog.md
 docs/ui-redesign-plan.md
 TODOs/
+
+# VRCFT capture logs (tools/vrcft-capture.py)
+vrcft-capture-*.jsonl

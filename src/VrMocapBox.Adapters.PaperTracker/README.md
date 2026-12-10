@@ -43,6 +43,6 @@ PaperTracker 没有协议文档，下面的格式来自对 8.0.0.1543 的抓包�
 - **参数名**：只看地址最后一段，前缀和中间路径随意，大小写敏感。浮点以外的参数和不认识的名字（包括 VRCFT v2 参数）忽略，不认识的名字显示在状态里。
 - **映射**：每个 UE 条目只由一个参数写入，没有收到的参数不写（缺失不等于 0）。
   - 面捕（ARKit 风格名）：同名的直接对应（`jawOpen` → `JawOpen`、`mouthPressLeft` → `MouthPressLeft`、`tongueRoll` → `TongueRoll` 等）；`mouthFunnel`/`mouthPucker` → 四个 `LipFunnel*`/`LipPucker*`；`mouthRollUpper/Lower` → `LipSuckUpper/Lower*`；`mouthShrugUpper/Lower` → `MouthRaiserUpper/Lower`；`mouthLeft/Right` → `MouthUpper*` + `MouthLower*`；`mouthClose` → `MouthClosed`；`mouthSmile*` → `MouthCornerPull*` + `MouthCornerSlant*`。
-  - 眼睛和眉毛（UE 名）：`EyeLid*` → `EyeClosed* = 1 − 值`；视线、`EyeWide*`、`EyeSquint*`、`BrowLowerer*`、`BrowInnerUp*`、`BrowOuterUp*` 直接写入。
+  - 眼睛和眉毛（UE 名）：`EyeLid*` → `EyeClosed* = 1 − 值`；视线、`EyeWide*`、`EyeSquint*`、`BrowLowerer*`、`BrowInnerUp*`、`BrowOuterUp*` 直接写入。视线按 VRCFT 的 Gaze（角度的正切）原样使用、不换算：这些参数用的是 UE / VRCFT 的名字，本来就是给 VRCFT 的；±1 实际对应多少度没有核对。
 - **帧**：每个参数保留最后收到的值和时间戳；一批数据报收完（套接字队列为空）才转换并发布，所以普通模式下一批参数是一帧。同步模式按元数据等到最后一块才发布（最多等 50 ms，丢块时照常发布）；元数据本身不当作参数。速率 = 参数更新次数 ÷ 参数个数，即 PaperTracker 的实际帧率。
 - 测试：`tests/VrMocapBox.Adapters.PaperTracker.Tests`（参数 JSON 和映射一致、普通/同步模式的数据报、分块等待、名字识别、映射、bundle、设置容错、本机回环接收）。

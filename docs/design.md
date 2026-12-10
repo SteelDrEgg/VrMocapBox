@@ -133,7 +133,7 @@ SteamVR 输入（自带收发）──[追踪器]──► VMB 追踪器输出 �
 | 条目 | 取值 | 说明 |
 |---|---|---|
 | 88 个 UE 表情，例如 `JawOpen` | 0..1，0 为自然状态 | 名字与 UE 枚举一致 |
-| `EyeLeftX`、`EyeLeftY`、`EyeRightX`、`EyeRightY` | ±1 | 视线方向，与 VRCFT 的 `Gaze` 一致 |
+| `EyeLeftX`、`EyeLeftY`、`EyeRightX`、`EyeRightY` | 角度的正切，±1 = ±45°，不限于 ±1 | 视线方向，与 VRCFT 的 `Gaze` 一致：X = tan(偏航角)，向右为正；Y = tan(俯仰角)，向上为正（VRCFT 用 `atan` 换回角度） |
 | `EyeClosedLeft`、`EyeClosedRight` | 0..1，0 为睁开 | 等于 1 − VRCFT 的 `Openness`，使 0 总是自然状态 |
 | `PupilLeft`、`PupilRight` | −1..1，0 为正常大小 | 归一化的瞳孔大小 |
 | `PupilDiameterLeft`、`PupilDiameterRight` | 毫米 | 可选，输入源只有归一化值时不存在 |

@@ -44,8 +44,19 @@ internal static class ArkitMapping
         ("tongueOut", [TongueOut]),
     ];
 
-    /// <summary>Gaze angle (degrees) that the output writes for a gaze of ±1 in the eye sections.</summary>
+    /// <summary>Gaze angle (degrees) of a full <c>eyeLook*</c> weight (1.0).</summary>
     public const float EyeMaxDegrees = 30f;
+
+    /// <summary>
+    /// <c>eyeLook*</c> axis (−1..1, a weight difference) → face gaze (tangent of the angle, as VRCFT Gaze: ±1 = ±45°).
+    /// </summary>
+    internal static float GazeFromAxis(float axis) => (float)Math.Tan(axis * EyeMaxDegrees * Math.PI / 180);
+
+    /// <summary>Face gaze (tangent) → angle in degrees.</summary>
+    internal static float GazeDegrees(float gaze) => (float)(Math.Atan(gaze) * 180 / Math.PI);
+
+    /// <summary>Face gaze (tangent) → <c>eyeLook*</c> axis, clamped to ±1 (angles past <see cref="EyeMaxDegrees"/> saturate).</summary>
+    internal static float AxisFromGaze(float gaze) => Math.Clamp(GazeDegrees(gaze) / EyeMaxDegrees, -1f, 1f);
 
     /// <summary>Writes the face entries of <paramref name="p"/> into <paramref name="f"/> with timestamp <paramref name="ts"/>.</summary>
     public static void ToFace(IfmPacket p, FaceFrame f, long ts)
@@ -57,11 +68,11 @@ internal static class ArkitMapping
         if (p.TryGet("eyeBlink_L", out float bl)) f.Set(EyeClosedLeft, bl, ts);
         if (p.TryGet("eyeBlink_R", out float br)) f.Set(EyeClosedRight, br, ts);
 
-        // Gaze ±1, positive X = looking to the right, positive Y = up. The left eye looks right when it looks in.
-        if (Axis(p, "eyeLookIn_L", "eyeLookOut_L") is float lx) f.Set(EyeLeftX, lx, ts);
-        if (Axis(p, "eyeLookUp_L", "eyeLookDown_L") is float ly) f.Set(EyeLeftY, ly, ts);
-        if (Axis(p, "eyeLookOut_R", "eyeLookIn_R") is float rx) f.Set(EyeRightX, rx, ts);
-        if (Axis(p, "eyeLookUp_R", "eyeLookDown_R") is float ry) f.Set(EyeRightY, ry, ts);
+        // Positive X = looking to the right, positive Y = up. The left eye looks right when it looks in.
+        if (Axis(p, "eyeLookIn_L", "eyeLookOut_L") is float lx) f.Set(EyeLeftX, GazeFromAxis(lx), ts);
+        if (Axis(p, "eyeLookUp_L", "eyeLookDown_L") is float ly) f.Set(EyeLeftY, GazeFromAxis(ly), ts);
+        if (Axis(p, "eyeLookOut_R", "eyeLookIn_R") is float rx) f.Set(EyeRightX, GazeFromAxis(rx), ts);
+        if (Axis(p, "eyeLookUp_R", "eyeLookDown_R") is float ry) f.Set(EyeRightY, GazeFromAxis(ry), ts);
 
         if (p.HasHead) f.SetHead(IfmProtocol.HeadToUnity(p.HeadRotation, p.HeadPosition), ts);
     }
@@ -90,14 +101,14 @@ internal static class ArkitMapping
 
         bool hlx = f.TryGet(EyeLeftX, out float lx), hly = f.TryGet(EyeLeftY, out float ly);
         bool hrx = f.TryGet(EyeRightX, out float rx), hry = f.TryGet(EyeRightY, out float ry);
-        if (hlx) SplitAxis(p, lx, "eyeLookIn_L", "eyeLookOut_L");
-        if (hly) SplitAxis(p, ly, "eyeLookUp_L", "eyeLookDown_L");
-        if (hrx) SplitAxis(p, rx, "eyeLookOut_R", "eyeLookIn_R");
-        if (hry) SplitAxis(p, ry, "eyeLookUp_R", "eyeLookDown_R");
+        if (hlx) SplitAxis(p, AxisFromGaze(lx), "eyeLookIn_L", "eyeLookOut_L");
+        if (hly) SplitAxis(p, AxisFromGaze(ly), "eyeLookUp_L", "eyeLookDown_L");
+        if (hrx) SplitAxis(p, AxisFromGaze(rx), "eyeLookOut_R", "eyeLookIn_R");
+        if (hry) SplitAxis(p, AxisFromGaze(ry), "eyeLookUp_R", "eyeLookDown_R");
         // Eye sections in degrees (checked on a device): X = pitch, positive = looking down; Y = yaw, positive = looking right.
         // "+ 0f" turns −0 into 0 so absent axes are written as plain zeros.
-        p.LeftEye = new(-ly * EyeMaxDegrees + 0f, lx * EyeMaxDegrees + 0f, 0);
-        p.RightEye = new(-ry * EyeMaxDegrees + 0f, rx * EyeMaxDegrees + 0f, 0);
+        p.LeftEye = new(-GazeDegrees(ly) + 0f, GazeDegrees(lx) + 0f, 0);
+        p.RightEye = new(-GazeDegrees(ry) + 0f, GazeDegrees(rx) + 0f, 0);
         p.HasLeftEye = hlx || hly;
         p.HasRightEye = hrx || hry;
 

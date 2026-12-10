@@ -80,7 +80,7 @@ public class IfmTests
         Assert.Equal(0.4f, Get(f, FaceKey.CheekPuffLeft), 4);
         // The wire is mirrored: eyeBlink_L is the user's right eye, eyeLookOut_L the right eye looking out (= right).
         Assert.Equal(1f, Get(f, FaceKey.EyeClosedRight), 4);
-        Assert.Equal(0.12f, Get(f, FaceKey.EyeRightX), 4);
+        Assert.Equal(MathF.Tan(0.12f * 30f * MathF.PI / 180), Get(f, FaceKey.EyeRightX), 4);   // weight 0.12 → 3.6°, stored as tan
         Assert.False(f.TryGet(FaceKey.EyeRightY, out _));   // no up/down weights: absent, not zero
         Assert.False(f.TryGet(FaceKey.EyeClosedLeft, out _));
         Assert.False(f.TryGet(FaceKey.MouthClosed, out _));
@@ -117,6 +117,22 @@ public class IfmTests
     }
 
     [Fact]
+    public void GazeIsTheTangentOfTheAngleAndSaturatesOnOutput()
+    {
+        var face = new FaceFrame();
+        face.Set(FaceKey.EyeRightX, 1f, 1);     // 45°: past EyeMaxDegrees, the weight saturates
+        face.Set(FaceKey.EyeRightY, -MathF.Tan(10f * MathF.PI / 180), 1);   // 10° down
+        var p = new IfmPacket();
+        ArkitMapping.FromFace(face, p);
+        Assert.True(p.TryGet("eyeLookOut_R", out float outR));
+        Assert.Equal(1f, outR, 5);
+        Assert.True(p.TryGet("eyeLookDown_R", out float down));
+        Assert.Equal(10f / ArkitMapping.EyeMaxDegrees, down, 4);
+        Assert.Equal(10f, p.RightEye.X, 3);   // eye section: X = pitch, positive = down
+        Assert.Equal(45f, p.RightEye.Y, 3);   // Y = yaw, positive = right
+    }
+
+    [Fact]
     public void OutputSkipsAbsentEntries()
     {
         var face = new FaceFrame();
@@ -136,8 +152,8 @@ public class IfmTests
                        "=head#6.913882,-16.789532,1.5519278,-0.051900495,0.004331888,0.022671144|rightEye#5.767949,30.833189,3.432992|leftEye#6.1192,27.809898,3.2181187|");
         Assert.Equal(0.84f, Get(f, FaceKey.EyeClosedLeft), 4);
         Assert.Equal(0f, Get(f, FaceKey.EyeClosedRight), 4);
-        Assert.True(Get(f, FaceKey.EyeLeftX) > 0.8f);   // looking right
-        Assert.True(Get(f, FaceKey.EyeRightX) > 0.7f);
+        Assert.True(Get(f, FaceKey.EyeLeftX) > 0.45f);   // looking right: weight 0.87 → 26°, tan ≈ 0.49
+        Assert.True(Get(f, FaceKey.EyeRightX) > 0.4f);   // weight 0.78 → 23°, tan ≈ 0.43
         Assert.Equal(0.03f, Get(f, FaceKey.JawRight), 4);
         Assert.True(f.TryGetHead(out var head));
         Assert.True(PoseFrame.ToEuler(head.Rotation).Y < -10); // turned left = negative yaw in Unity

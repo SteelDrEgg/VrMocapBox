@@ -151,7 +151,7 @@ interface IFrame<TSelf>
 | 条目 | 取值 | 说明 |
 |---|---|---|
 | 88 个 UE 表情，例如 `JawOpen` | 0..1，0 表示自然状态 | 名字与 UE 枚举完全一致 |
-| `EyeLeftX`、`EyeLeftY`、`EyeRightX`、`EyeRightY` | ±1 | 视线方向，含义与 VRCFT 的 `Gaze` 一致 |
+| `EyeLeftX`、`EyeLeftY`、`EyeRightX`、`EyeRightY` | 角度的正切，±1 = ±45°，不限于 ±1 | 视线方向，与 VRCFT 的 `Gaze` 一致：X = tan(偏航角)，向右为正；Y = tan(俯仰角)，向上为正（VRCFT 用 `atan` 换回角度） |
 | `EyeClosedLeft`、`EyeClosedRight` | 0..1，0 表示睁开 | 等于 1 − VRCFT 的 `Openness`。这样和其他表情一样，0 表示自然状态 |
 | `PupilLeft`、`PupilRight` | −1..1，0 表示正常大小，正数表示放大 | 归一化的瞳孔大小 |
 | `PupilDiameterLeft`、`PupilDiameterRight` | 毫米 | 可选。输入源只有归一化值时，这两个条目不存在 |
