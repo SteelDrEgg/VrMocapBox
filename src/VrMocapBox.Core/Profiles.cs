@@ -207,7 +207,11 @@ public static class ProfileSerializer
             var keys = new List<EntryKey>();
             foreach (var r in g)
             {
-                if (r.Entry is not null && o.InputType.TryGetKey(r.Entry, out var k)) keys.Add(k);
+                if (r.Entry is not null && o.InputType.TryGetKey(r.Entry, out var k))
+                {
+                    if (o.AcceptsEntry(k)) keys.Add(k);
+                    else warn.Add(L.F("core.profile.route_not_accepted", r.Entry, r.OutputId));
+                }
                 else warn.Add(L.F("core.profile.route_unknown_entry", r.Entry, r.OutputId));
             }
             engine.Routes.Apply(oid, sid, keys, ConflictResolution.ReplaceAll);

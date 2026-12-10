@@ -210,5 +210,31 @@ public sealed class RoutingServiceTests : IDisposable
         Assert.Equal(0, _routing.CountOutputsFedBy(_b.Id));
     }
 
+    [Fact]
+    public void EntriesTheOutputDoesNotAcceptAreNeverRouted()
+    {
+        var face = new FakeSource<FaceFrame>("face", "Phone", FaceType.Instance, "fake-face");
+        long now = System.Diagnostics.Stopwatch.GetTimestamp();
+        face.Store.Working.Set(FaceKey.JawOpen, 0.5f, now);
+        face.Store.Working.SetHead(RigidTransform.Identity, now);
+        face.Store.Publish();
+        _host.Engine.AddSource(face);
+        var vmcFace = _host.AddOutput("vmc-face", "Warudo", Fakes.J("{}"));
+        EntryKey jaw = new(nameof(FaceKey.JawOpen), (int)FaceKey.JawOpen), head = FaceType.HeadKey;
+
+        // the head cell is disabled, a group containing it counts only the rest
+        Assert.False(_routing.GetCell(face.Id, vmcFace, [head]).Enabled);
+        Assert.Equal(1, _routing.GetCell(face.Id, vmcFace, [jaw, head]).Total);
+
+        // routing the whole face skips the head; Resolve and ChangeSource do too
+        Assert.True(_routing.Apply(face.Id, vmcFace.Id, [jaw, head]).Applied);
+        _routing.Resolve(face.Id, vmcFace.Id, [head], ConflictResolution.ReplaceAll);
+        _routing.ChangeSource(vmcFace.Id, head, face.Id);
+        Assert.Equal(face.Id, _routing.GetRoutedSource(vmcFace.Id, jaw));
+        Assert.Null(_routing.GetRoutedSource(vmcFace.Id, head));
+        Assert.Equal(1, _routing.GetCell(face.Id, vmcFace, [jaw, head]).Routed);
+        Assert.True(_routing.GetCell(face.Id, vmcFace, [jaw, head]).State);
+    }
+
     private static string L(string key, params object[] args) => Loc.F(key, args);
 }

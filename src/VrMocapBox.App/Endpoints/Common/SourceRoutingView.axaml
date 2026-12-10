@@ -4,6 +4,13 @@
              xmlns:c="using:VrMocapBox.App.Endpoints.Common"
              x:Class="VrMocapBox.App.Endpoints.Common.SourceRoutingView"
              x:DataType="c:SourceRoutingPage">
+  <UserControl.Styles>
+    <Style Selector="CheckBox.unavailable">
+      <Setter Property="Opacity" Value="0" />
+      <Setter Property="IsHitTestVisible" Value="False" />
+      <Setter Property="Focusable" Value="False" />
+    </Style>
+  </UserControl.Styles>
   <DockPanel>
     <StackPanel DockPanel.Dock="Top" Spacing="2" Margin="0,0,0,6">
       <TextBlock Text="{Binding EntrySummary}" Classes="dim" />
@@ -39,9 +46,14 @@
               <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
               <ItemsControl.ItemTemplate>
                 <DataTemplate x:DataType="c:RouteCellVm">
-                  <Border Width="72">
-                    <CheckBox HorizontalAlignment="Center" MinWidth="0" Padding="0" IsThreeState="True"
-                              IsChecked="{Binding IsChecked}" IsEnabled="{Binding IsEnabled}" ToolTip.Tip="{Binding Tip}" />
+                  <Border Width="72" Background="Transparent" ToolTip.Tip="{Binding Tip}">
+                    <Panel>
+                      <!-- kept in the layout when unavailable (transparent, inert) so the row keeps the checkbox height -->
+                      <CheckBox HorizontalAlignment="Center" MinWidth="0" Padding="0" IsThreeState="True"
+                                IsChecked="{Binding IsChecked}" IsEnabled="{Binding IsEnabled}" Classes.unavailable="{Binding !IsEnabled}" />
+                      <!-- the output does not accept any entry of this row (IOutput.AcceptsEntry) -->
+                      <TextBlock Text="✕" Classes="dim" HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding !IsEnabled}" />
+                    </Panel>
                   </Border>
                 </DataTemplate>
               </ItemsControl.ItemTemplate>

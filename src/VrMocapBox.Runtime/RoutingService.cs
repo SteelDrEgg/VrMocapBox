@@ -30,7 +30,8 @@ public sealed record RouteApplyResult(bool Applied, IReadOnlyList<RouteConflict>
 
 /// <summary>
 /// Routing operations on the engine's routing table: apply with conflict detection/resolution, removal and queries for route views.
-/// Routes exist per entry and only between a source and an output of the same <see cref="DataType"/> (<see cref="CanRoute"/>).
+/// Routes exist per entry and only between a source and an output of the same <see cref="DataType"/> (<see cref="CanRoute"/>), and
+/// only for entries the output accepts (<see cref="IOutput.AcceptsEntry"/>): others are skipped silently.
 /// </summary>
 public sealed class RoutingService(EngineHost host)
 {
@@ -41,7 +42,7 @@ public sealed class RoutingService(EngineHost host)
 
     // ---- types ----
 
-    /// <summary>True when both exist and have the same <see cref="DataType"/>.</summary>
+    /// <summary>True when both exist and have the same <see cref="DataType"/> (entries the output does not accept still cannot be routed).</summary>
     public bool CanRoute(string sourceId, string outputId) => host.Engine.CanRoute(sourceId, outputId);
 
     /// <summary>The outputs a source can be routed to (same type), in engine order. Views show columns for exactly these.</summary>
@@ -58,7 +59,7 @@ public sealed class RoutingService(EngineHost host)
     /// <exception cref="ArgumentException">Source or output unknown, or their types differ.</exception>
     public RouteApplyResult Apply(string sourceId, string outputId, IReadOnlyList<EntryKey> entries)
     {
-        Check(sourceId, outputId);
+        entries = Accepted(Check(sourceId, outputId), entries);
         var conflicts = Routes.FindConflicts(outputId, sourceId, entries);
         if (conflicts.Count > 0) return new(false, conflicts);
         Routes.Apply(outputId, sourceId, entries, ConflictResolution.ReplaceAll);
@@ -68,7 +69,7 @@ public sealed class RoutingService(EngineHost host)
     /// <summary>Applies after the user decided about the conflicts of <see cref="Apply"/>. <paramref name="replaceSet"/> = entry names taken over with <see cref="ConflictResolution.Manual"/>.</summary>
     public void Resolve(string sourceId, string outputId, IReadOnlyList<EntryKey> entries, ConflictResolution resolution, IReadOnlySet<string>? replaceSet = null)
     {
-        Check(sourceId, outputId);
+        entries = Accepted(Check(sourceId, outputId), entries);
         Routes.Apply(outputId, sourceId, entries, resolution, replaceSet);
     }
 
@@ -83,18 +84,27 @@ public sealed class RoutingService(EngineHost host)
     /// <exception cref="ArgumentException">Source or output unknown, or their types differ.</exception>
     public void ChangeSource(string outputId, EntryKey entry, string sourceId)
     {
-        Check(sourceId, outputId);
+        if (!Check(sourceId, outputId).AcceptsEntry(entry)) return;
         Routes.Apply(outputId, sourceId, [entry], ConflictResolution.ReplaceAll);
     }
 
     public void Remove(string outputId, EntryKey entry) => Routes.Remove(outputId, entry);
 
-    private void Check(string sourceId, string outputId)
+    /// <returns>The output.</returns>
+    private IOutput Check(string sourceId, string outputId)
     {
         var e = host.Engine;
         if (e.FindSource(sourceId) is null) throw new ArgumentException(L.T("runtime.engine.source_missing"), nameof(sourceId));
-        if (e.FindOutput(outputId) is null) throw new ArgumentException(L.T("runtime.engine.output_missing"), nameof(outputId));
-        if (!e.CanRoute(sourceId, outputId)) throw new ArgumentException(L.F("runtime.routing.type_mismatch", SourceName(sourceId), e.FindOutput(outputId)!.Name), nameof(outputId));
+        var o = e.FindOutput(outputId) ?? throw new ArgumentException(L.T("runtime.engine.output_missing"), nameof(outputId));
+        if (!e.CanRoute(sourceId, outputId)) throw new ArgumentException(L.F("runtime.routing.type_mismatch", SourceName(sourceId), o.Name), nameof(outputId));
+        return o;
+    }
+
+    private static IReadOnlyList<EntryKey> Accepted(IOutput output, IReadOnlyList<EntryKey> entries)
+    {
+        foreach (var k in entries)
+            if (!output.AcceptsEntry(k)) return entries.Where(output.AcceptsEntry).ToList();
+        return entries;
     }
 
     // ---- queries ----
@@ -104,7 +114,7 @@ public sealed class RoutingService(EngineHost host)
     /// <summary>Number of outputs that have at least one route from the source.</summary>
     public int CountOutputsFedBy(string sourceId) => Routes.GetRoutesForSource(sourceId).Select(r => r.OutputId).Distinct().Count();
 
-    /// <summary>Routing state of the given entries (the leaves of one tree node) of <paramref name="sourceId"/> for <paramref name="output"/>.</summary>
+    /// <summary>Routing state of the given entries (the leaves of one tree node) of <paramref name="sourceId"/> for <paramref name="output"/>; entries the output does not accept are not counted.</summary>
     public RouteCellInfo GetCell(string sourceId, IOutput output, IEnumerable<EntryKey> entries)
     {
         if (!host.Engine.CanRoute(sourceId, output.Id)) return new(0, 0, 0, null);
@@ -112,6 +122,7 @@ public sealed class RoutingService(EngineHost host)
         string? otherName = null;
         foreach (var e in entries)
         {
+            if (!output.AcceptsEntry(e)) continue;
             total++;
             var src = Routes.GetSource(output.Id, e);
             if (src == sourceId) routed++;

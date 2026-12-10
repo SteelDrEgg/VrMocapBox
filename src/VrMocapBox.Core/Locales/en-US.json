@@ -13,5 +13,6 @@
   "core.profile.create_transceiver_failed": "Could not create transceiver '{0}': {1}",
   "core.profile.attachment_skipped": "'{0}' uses transceiver '{1}', which does not exist or has another protocol; none is selected now.",
   "core.profile.route_type_mismatch": "Route {0} -> {1} skipped: the two ends have different types.",
+  "core.profile.route_not_accepted": "Output '{1}' does not accept entry '{0}', skipped.",
   "core.profile.route_unknown_entry": "Entry '{0}' (output '{1}') does not belong to the type, skipped."
 }

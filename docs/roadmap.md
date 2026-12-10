@@ -7,10 +7,10 @@
 | 功能 | 说明 |
 |---|---|
 | 核心 | 类型与帧、按条目路由与合并、冲突检测、两种调度、配置方案 |
-| VMC | 原始、追踪器、姿态的输入和输出；多路合并；透传并替换部分骨骼 |
+| VMC | 原始、追踪器、姿态、面捕（Perfect Sync）的输入和输出；多路合并；透传并替换部分骨骼 |
 | VMB 协议 | 追踪器（含速度和设备信息）、姿态、面捕的输入和输出，跨机器转发 |
 | SteamVR | 设备输入；虚拟追踪器输出（附带的 VMB 驱动，自动下发房间矩阵）；`steamvr.vrsettings` 无头显选项 |
-| 面捕 | iFacialMocap 输入和输出、PaperTracker 输入、VRCFT 输入 |
+| 面捕 | iFacialMocap 输入和输出、VMC Perfect Sync 输入和输出、PaperTracker 输入、VRCFT 输入 |
 | 界面 | Avalonia 图形界面（中文、英文）、命令行 `vrmocapbox-cli` |
 
 ## 待实机核对
@@ -35,6 +35,5 @@
 ## 以后的功能
 
 - 实现 VRChat 的 OSCQuery（mDNS + HTTP），扮演 VRChat 完成握手，更稳定地从 VRCFT 取数据，不再依赖 VRCFT 现在的启动行为（见 [Adapters.VrChat/VRCFT.md](../src/VrMocapBox.Adapters.VrChat/VRCFT.md) 第 4 节）
-- VRM 0.x 和 1.0 的面捕输入和输出（作为单独的面捕端点，需要 UE ↔ VRM 表情的映射表）
 - 追踪器空间对齐校准：把多个来源的追踪器对齐到同一个空间
 - 修改 OpenVR 驱动，让虚拟追踪器能接受速度

@@ -21,6 +21,7 @@
   "app.routing.no_data": "(无数据)",
   "app.routing.routed_count.one": "{0} 个条目已路由",
   "app.routing.routed_count.other": "{0} 个条目已路由",
+  "app.routing.cell_not_accepted": "「{0}」不接收这一项",
   "app.routing.cell_taken": "{0} 个条目已被其他输入占用（如「{1}」）",
   "app.routing.current_value": "当前值（位置 m / 旋转 °）",
   "app.routing.current_source": "当前来源（可更改）",

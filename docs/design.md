@@ -144,6 +144,7 @@ SteamVR 输入（自带收发）──[追踪器]──► VMB 追踪器输出 �
 ### 5.1 路由
 
 - 路由只能在类型相同的输入和输出之间建立（`Engine.CanRoute`）。
+- 输出可以拒收自己类型里的某些条目（`IOutput.AcceptsEntry`，默认全收），例如 VMC 面捕不收 `Head`（头部在 VMC 里是姿态的骨骼）。拒收的条目永远不会路由过去：转发页里那一格不能勾，全选时跳过，读配置时丢掉并给出警告，`--route-all` 也跳过。
 - 路由**逐条目**记录：“输出 + 条目名 ← 输入”。没有“整个输入”或“整个分组”这种通配写法，所以冲突都在添加路由的时候检查。
 - 界面上可以一次**全选**一个输入（或一个分组）的所有条目。全选只选中当时已有的条目，之后新出现的（例如新开的追踪器）需要再选一次。
 - 配置文件里条目用名字保存（`"Hips"`、`"JawOpen"`、序列号等）。条目集合固定的类型在路由变化时把名字解析成数组下标并缓存，每一拍只按下标拷贝（`RoutingTable.GetPlan`）。
@@ -211,7 +212,7 @@ SteamVR 输入（自带收发）──[追踪器]──► VMB 追踪器输出 �
 |---|---|---|---|---|
 | `steamvr` | 输入 | 追踪器 | 自带（OpenVR） | [Adapters.SteamVR](../src/VrMocapBox.Adapters.SteamVR/README.md) |
 | `vmt` | 输出 | 追踪器 | 自带（本机 VMB 驱动） | [Adapters.Vmt](../src/VrMocapBox.Adapters.Vmt/README.md) |
-| `vmc`、`vmc-tracker`、`vmc-pose` | 输入 / 输出 | VMC（原始）/ 追踪器 / 姿态 | VMC 接收器 / 发射器 | [Adapters.Vmc](../src/VrMocapBox.Adapters.Vmc/README.md) |
+| `vmc`、`vmc-tracker`、`vmc-pose`、`vmc-face` | 输入 / 输出 | VMC（原始）/ 追踪器 / 姿态 / 面捕 | VMC 接收器 / 发射器 | [Adapters.Vmc](../src/VrMocapBox.Adapters.Vmc/README.md) |
 | `vmb-tracker`、`vmb-pose`、`vmb-face` | 输入 / 输出 | 追踪器 / 姿态 / 面捕 | VMB 接收器 / 发射器 | [Adapters.Vmb](../src/VrMocapBox.Adapters.Vmb/README.md) |
 | `ifacialmocap` | 输入 / 输出 | 面捕 | 自带（UDP） | [Adapters.IFacialMocap](../src/VrMocapBox.Adapters.IFacialMocap/README.md) |
 | `papertracker` | 输入 | 面捕 | 自带（UDP） | [Adapters.PaperTracker](../src/VrMocapBox.Adapters.PaperTracker/README.md) |
@@ -222,7 +223,7 @@ SteamVR 输入（自带收发）──[追踪器]──► VMB 追踪器输出 �
 - **SteamVR 输入的回环过滤**：忽略 VMT / VMB 驱动创建的虚拟设备（按驱动名或序列号前缀识别），避免把自己输出的设备读回来。
 - **VMT 输出**：每个被路由的设备对应一个虚拟追踪器。身体部位由用户在 SteamVR 里分配，本程序只分配追踪器编号和设备类型。VMT 驱动不接受速度，所以 SteamVR 输出不上报速度。
 - **VMC 只用官方协议**：VMC 端点只收发 [VMC 规范](https://protocol.vmc.info/specification)里定义的消息，不加自定义消息，也不把 VMB 内部的命名映射进 VMC。默认端口：接收 39540，发送 39539。
-- **VMC 不是内部协议**：VMC 传的是**一个 VRM 模型当前的状态**（骨骼、根节点、模型自己的 blendshape），用来和别的程序集成。它装不下速度、设备类别、显示名这些信息；`Blend/Val` 是模型自己的 blendshape，也不等于面捕。所以 VMB 之间通信用自己的 VMB 协议；现在只有 VMC（原始）能透传 `Blend/Val`。VMC 端点不输出面捕，面捕用单独的面捕输出发送。
+- **VMC 不是内部协议**：VMC 传的是**一个 VRM 模型当前的状态**（骨骼、根节点、模型自己的 blendshape），用来和别的程序集成。它装不下速度、设备类别、显示名这些信息；`Blend/Val` 是模型自己的 blendshape，一般不等于面捕。所以 VMB 之间通信用自己的 VMB 协议。唯一的例外是 Perfect Sync：模型带有以 ARKit 52 个表情命名的剪辑时，`Blend/Val` 就是面捕，`vmc-face` 只收发这 52 个名字（仍是标准消息，不加自定义消息）。VRM 预设表情（`Blink`、`A` 等）不做映射，需要时用 VMC（原始）透传。
 
 ### 7.3 跨机器转发
 

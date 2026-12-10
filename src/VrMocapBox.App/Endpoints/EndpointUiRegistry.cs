@@ -28,7 +28,7 @@ public sealed class EndpointUiRegistry
     {
         var r = new EndpointUiRegistry();
         // protocol families share a badge color: VMC green, VMB teal (both sides of every kind)
-        foreach (var kind in new[] { "vmc", "vmc-tracker", "vmc-pose" })
+        foreach (var kind in new[] { "vmc", "vmc-tracker", "vmc-pose", "vmc-face" })
             foreach (bool isSource in new[] { true, false })
                 r.Register(new DefaultEndpointUi(kind, isSource, VmcColor));
         foreach (var kind in new[] { "vmb-tracker", "vmb-pose", "vmb-face" })

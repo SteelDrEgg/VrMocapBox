@@ -98,7 +98,7 @@ public abstract class VmcInput<TFrame> : ISource, IOscInput where TFrame : Frame
 
     public void EndPacket(long nowTicks)
     {
-        if (_dirty) { Store.Publish(); _dirty = false; }
+        if (_dirty) { BeforePublish(nowTicks); Store.Publish(); _dirty = false; }
         if (_handledInPacket) { _meter.Add(Clock()); _handledInPacket = false; }
     }
 
@@ -107,6 +107,9 @@ public abstract class VmcInput<TFrame> : ISource, IOscInput where TFrame : Frame
     /// malformed or ignored); <paramref name="changed"/> is true when the working frame was modified.
     /// </summary>
     protected abstract bool Handle(OscMessage m, long now, out bool changed);
+
+    /// <summary>Called once per packet that changed something, right before the working frame is published.</summary>
+    protected virtual void BeforePublish(long now) { }
 
     /// <summary>Notes of the subclass for the status message (e.g. dropped bone names).</summary>
     protected virtual IEnumerable<string> StatusNotes() => [];
@@ -242,4 +245,32 @@ public sealed class VmcRawInput : VmcInput<VmcRawFrame>
     }
 
     protected override void ResetCounters() => Interlocked.Exchange(ref _dropped, 0);
+}
+
+/// <summary>
+/// Kind <c>vmc-face</c>: Perfect Sync. <c>/VMC/Ext/Blend/Val</c> messages named after the 52 ARKit blendshapes (case ignored, so Unity
+/// and Apple spellings both match) → face (<see cref="PerfectSync"/>). Other names (VRM presets, custom clips) are ignored.
+/// The latest value of every received shape is kept; the face is rebuilt from them once per packet.
+/// </summary>
+public sealed class VmcFaceInput : VmcInput<FaceFrame>
+{
+    public const string KindName = "vmc-face";
+    private readonly float[] _values = new float[PerfectSync.Count];
+    private readonly bool[] _present = new bool[PerfectSync.Count];
+
+    public VmcFaceInput(string id, string name) : base(id, name, KindName, FaceType.Instance) { }
+
+    protected override bool Handle(OscMessage m, long now, out bool changed)
+    {
+        changed = false;
+        if (m.Address != VmcAddresses.BlendVal) return false;
+        if (!m.TryGetString(0, out var shape) || !m.TryGetFloat(1, out float v) || !float.IsFinite(v)) { CountMalformed(); return true; }
+        if (!PerfectSync.TryIndex(shape, out int i)) return true;
+        _values[i] = v;
+        _present[i] = true;
+        changed = true;
+        return true;
+    }
+
+    protected override void BeforePublish(long now) => PerfectSync.ToFace(_values, _present, Store.Working, now);
 }

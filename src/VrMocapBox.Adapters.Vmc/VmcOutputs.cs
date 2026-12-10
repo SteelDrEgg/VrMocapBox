@@ -39,7 +39,8 @@ public abstract class VmcOutput : IOutput, IOscOutput
 
     public void Start() => _running = true;
     public void Stop() => _running = false;
-    public JsonElement GetSettings() => VmcCodec.EmptySettings();
+    public virtual JsonElement GetSettings() => VmcCodec.EmptySettings();
+    public virtual bool AcceptsEntry(EntryKey entry) => true;
     public void Dispose() => Stop();
 
     public void Encode(Frame frame, IOscSink sink)
@@ -133,6 +134,55 @@ public sealed class VmcRawOutput : VmcOutput
             if (!raw.TryGet(key.Name, out var m)) continue;
             sink.Add(m);
             n++;
+        }
+        return n;
+    }
+}
+
+/// <summary>Settings of <see cref="VmcFaceOutput"/>: the spelling of the ARKit names.</summary>
+public sealed record VmcFaceOutputSettings(PerfectSyncNaming Naming = PerfectSyncNaming.Unity)
+{
+    public const string NamingKey = "naming";
+
+    public static VmcFaceOutputSettings FromJson(JsonElement e)
+    {
+        if (e.ValueKind == JsonValueKind.Object && e.TryGetProperty(NamingKey, out var n) && n.ValueKind == JsonValueKind.String
+            && Enum.TryParse<PerfectSyncNaming>(n.GetString(), ignoreCase: true, out var naming) && Enum.IsDefined(naming))
+            return new VmcFaceOutputSettings(naming);
+        return new VmcFaceOutputSettings();
+    }
+
+    public JsonElement ToJson() => JsonSerializer.SerializeToElement(new Dictionary<string, object> { [NamingKey] = Naming.ToString().ToLowerInvariant() });
+}
+
+/// <summary>
+/// Kind <c>vmc-face</c>: Perfect Sync. One <c>/VMC/Ext/Blend/Val</c> per ARKit blendshape derivable from the face (<see cref="PerfectSync"/>),
+/// spelled as <see cref="VmcFaceOutputSettings.Naming"/>; the framer adds <c>Blend/Apply</c>. The head is not accepted (that is a pose bone):
+/// <see cref="AcceptsEntry"/> keeps it from being routed here.
+/// </summary>
+public sealed class VmcFaceOutput : VmcOutput
+{
+    private readonly float[] _values = new float[PerfectSync.Count];
+    private readonly bool[] _present = new bool[PerfectSync.Count];
+    private readonly OscArg[] _args = new OscArg[2];
+
+    public VmcFaceOutput(string id, string name, JsonElement settings) : base(id, name, VmcFaceInput.KindName, FaceType.Instance)
+        => Settings = VmcFaceOutputSettings.FromJson(settings);
+
+    public VmcFaceOutputSettings Settings { get; }
+    public override JsonElement GetSettings() => Settings.ToJson();
+
+    public override bool AcceptsEntry(EntryKey entry) => entry.Name != FaceType.HeadName;
+
+    protected override int EncodeEntries(Frame frame, IOscSink sink)
+    {
+        int n = PerfectSync.FromFace((FaceFrame)frame, _values, _present);
+        for (int i = 0; i < _values.Length; i++)
+        {
+            if (!_present[i]) continue;
+            _args[0] = OscArg.String(PerfectSync.NameOf(i, Settings.Naming));
+            _args[1] = OscArg.Float(_values[i]);
+            sink.Add(VmcAddresses.BlendVal, _args);
         }
         return n;
     }

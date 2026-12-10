@@ -36,6 +36,9 @@ internal static class Fakes
 internal sealed class FakeOutput : IScheduledOutput
 {
     public FakeOutput(string id, DataType type, double rate = 100) { Id = id; Name = id; InputType = type; RateHz = rate; }
+    /// <summary>Entry names <see cref="AcceptsEntry"/> refuses.</summary>
+    public HashSet<string> Rejected { get; } = [];
+    public bool AcceptsEntry(EntryKey entry) => !Rejected.Contains(entry.Name);
     public string Id { get; }
     public string Name { get; }
     public string Kind => "fake";
@@ -122,7 +125,7 @@ internal sealed class FakeProtocol(string id = "p") : IProtocol
     public ITransmitter CreateTransmitter(string id, TransmitterSettings settings) => new FakeTransmitter(id, Id, settings: settings);
 }
 
-internal sealed class FakeFactory(string kind, bool isSource, DataType type, string? protocol = null) : IAdapterFactory
+internal sealed class FakeFactory(string kind, bool isSource, DataType type, string? protocol = null, params string[] rejected) : IAdapterFactory
 {
     public string Kind { get; } = kind;
     public bool IsSource { get; } = isSource;
@@ -137,5 +140,11 @@ internal sealed class FakeFactory(string kind, bool isSource, DataType type, str
          : DataType == FaceType.Instance ? new FakeSource<FaceFrame>(id, FaceType.Instance, ProtocolId, Kind)
          : new FakeSource<TrackerFrame>(id, TrackerType.Instance, ProtocolId, Kind);
     public IOutput CreateOutput(string id, string name, JsonElement settings)
-        => ProtocolId is null ? new FakeOutput(id, DataType) : new FakeAttachedOutput(id, DataType, ProtocolId);
+        => ProtocolId is null ? WithRejected(new FakeOutput(id, DataType)) : new FakeAttachedOutput(id, DataType, ProtocolId);
+
+    private FakeOutput WithRejected(FakeOutput o)
+    {
+        o.Rejected.UnionWith(rejected);
+        return o;
+    }
 }

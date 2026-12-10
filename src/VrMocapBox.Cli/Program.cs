@@ -340,7 +340,7 @@ public sealed class AutoRouter(Engine engine)
                 {
                     if (!engine.CanRoute(s.Id, o.Id)) continue;
                     var keys = s.Frames.Entries
-                        .Where(e => engine.Routes.GetSource(o.Id, e.Key) is null)
+                        .Where(e => o.AcceptsEntry(e.Key) && engine.Routes.GetSource(o.Id, e.Key) is null)
                         .Select(e => e.Key).ToList();
                     if (keys.Count > 0) engine.Routes.Apply(o.Id, s.Id, keys, ConflictResolution.SkipAll);
                 }

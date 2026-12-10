@@ -24,7 +24,7 @@ dotnet run --project src/VrMocapBox.App -- --screenshots docs/screenshots   # �
 | [`VrMocapBox.Core`](../src/VrMocapBox.Core/README.md) | 数据类型与帧、`FrameStore`、路由表、引擎、配置方案；扩展点（`IAdapterFactory`、`IReceiver`/`ITransmitter`/`IProtocol` 等）定义在这里 |
 | [`VrMocapBox.Osc`](../src/VrMocapBox.Osc/README.md) | OSC 编解码、bundle 打包、UDP 收发 |
 | [`VrMocapBox.OscTransport`](../src/VrMocapBox.OscTransport/README.md) | OSC 协议通用的接收器和发射器：一个端口多个输入、一个目标多个输出、每帧收尾、条目冲突检测 |
-| [`VrMocapBox.Adapters.Vmc`](../src/VrMocapBox.Adapters.Vmc/README.md) | VMC 输入和输出（`vmc`、`vmc-tracker`、`vmc-pose`），只用官方协议 |
+| [`VrMocapBox.Adapters.Vmc`](../src/VrMocapBox.Adapters.Vmc/README.md) | VMC 输入和输出（`vmc`、`vmc-tracker`、`vmc-pose`、`vmc-face`），只用官方协议 |
 | [`VrMocapBox.Adapters.Vmb`](../src/VrMocapBox.Adapters.Vmb/README.md) | VMB 协议的输入和输出（`vmb-tracker`、`vmb-pose`、`vmb-face`） |
 | [`VrMocapBox.Adapters.SteamVR`](../src/VrMocapBox.Adapters.SteamVR/README.md) | SteamVR（OpenVR）输入，共享的 OpenVR 连接 |
 | [`VrMocapBox.Adapters.Vmt`](../src/VrMocapBox.Adapters.Vmt/README.md) | SteamVR 输出（VMB 驱动的虚拟追踪器）、驱动安装、`steamvr.vrsettings` 编辑 |

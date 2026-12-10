@@ -477,6 +477,7 @@ public class ProfileTests
         r.Register(new FakeFactory("fake", true, PoseType.Instance));
         r.Register(new FakeFactory("fake", false, PoseType.Instance));
         r.Register(new FakeFactory("fake-face", true, FaceType.Instance));
+        r.Register(new FakeFactory("fake-face", false, FaceType.Instance, null, FaceType.HeadName));
         r.Register(new FakeFactory("fake-attached", true, PoseType.Instance, "p"));
         r.Register(new FakeFactory("fake-attached", false, PoseType.Instance, "p"));
         r.RegisterProtocol(new FakeProtocol());
@@ -537,6 +538,21 @@ public class ProfileTests
         Assert.NotNull(e.FindSource("s1"));
         Assert.Null(e.ReceiverOf("s1"));
         Assert.Equal("s1", e.Routes.GetSource("o", "Root"));
+    }
+
+    [Fact]
+    public void Build_skips_routes_of_entries_the_output_does_not_accept()
+    {
+        var cfg = new ProfileConfig
+        {
+            Sources = [new("f", "fake-face", "Face", default)],
+            Outputs = [new("o", "fake-face", "NoHead", default)],
+            Routes = [new("o", "JawOpen", "f"), new("o", FaceType.HeadName, "f")],
+        };
+        using var e = ProfileSerializer.Build(cfg, Registry(), out var warnings);
+        Assert.Single(warnings);
+        Assert.Equal("f", e.Routes.GetSource("o", "JawOpen"));
+        Assert.Null(e.Routes.GetSource("o", FaceType.HeadName));
     }
 
     [Fact]

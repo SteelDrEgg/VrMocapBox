@@ -61,6 +61,11 @@ public interface IOutput : IDisposable
     DataType InputType { get; }
     /// <summary>Protocol whose transmitter drives this output (e.g. "vmc"), or null for an <see cref="IScheduledOutput"/>.</summary>
     string? ProtocolId => null;
+    /// <summary>
+    /// False for an entry of <see cref="InputType"/> this output cannot send (e.g. the head of a VMC face output). Such entries are never
+    /// routed to it: the routing service, profile loading and auto-routing skip them. Default: every entry.
+    /// </summary>
+    bool AcceptsEntry(EntryKey entry) => true;
     OutputStatus Status { get; }
     /// <summary>Starts the output. May throw (the engine reports <see cref="Engine.Faulted"/>).</summary>
     void Start();

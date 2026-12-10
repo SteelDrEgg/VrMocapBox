@@ -21,6 +21,7 @@
   "app.routing.no_data": "(no data)",
   "app.routing.routed_count.one": "{0} entry routed",
   "app.routing.routed_count.other": "{0} entries routed",
+  "app.routing.cell_not_accepted": "\"{0}\" does not accept this",
   "app.routing.cell_taken": "{0} entries are already taken by another source (e.g. \"{1}\")",
   "app.routing.current_value": "Current value (position m / rotation °)",
   "app.routing.current_source": "Current source (changeable)",

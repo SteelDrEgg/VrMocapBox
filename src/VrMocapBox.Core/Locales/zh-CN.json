@@ -13,5 +13,6 @@
   "core.profile.create_transceiver_failed": "创建收发器“{0}”失败: {1}",
   "core.profile.attachment_skipped": "“{0}”使用的收发器“{1}”不存在或协议不符，已改为未选择。",
   "core.profile.route_type_mismatch": "路由 {0} -> {1} 已跳过：两端的类型不同。",
+  "core.profile.route_not_accepted": "输出“{1}”不接收条目“{0}”，已跳过。",
   "core.profile.route_unknown_entry": "条目“{0}”（输出“{1}”）不属于该类型，已跳过。"
 }

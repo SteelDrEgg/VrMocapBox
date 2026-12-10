@@ -133,7 +133,8 @@ public sealed partial class SourceRoutingPage : DetailPageBase
             foreach (var cell in node.Cells)
             {
                 var info = _routing.GetCell(Source.Id, cell.Output, node.Leaves().Select(l => l.Entry!.Key));
-                string? tip = info.OtherCount > 0 ? L.F("app.routing.cell_taken", info.OtherCount, info.OtherSourceName) : null;
+                string? tip = !info.Enabled ? L.F("app.routing.cell_not_accepted", cell.Output.Name)
+                    : info.OtherCount > 0 ? L.F("app.routing.cell_taken", info.OtherCount, info.OtherSourceName) : null;
                 cell.Update(info.State, info.Enabled, tip);
             }
         }
