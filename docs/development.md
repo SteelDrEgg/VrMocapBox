@@ -101,3 +101,39 @@ dotnet run --project src/VrMocapBox.App -- --screenshots docs/screenshots   # �
 - **改行为就补测试**：`dotnet build` 不引入新警告，`dotnet test` 必须全部通过。
 - 代码注释和 XML 注释用英文；换行用 LF。
 - 不使用 `CLAUDE.md` / `AGENTS.md`，给 AI 的指引就是各项目的 README 和 `docs/`。
+
+## 提交信息
+
+采用 [Conventional Commits](https://www.conventionalcommits.org/)。发布时的 changelog 由 git-cliff 从提交信息生成，所以 type 决定一条提交会不会出现在 changelog 里、出现在哪一组。
+
+```
+<type>(<scope>)!: <summary>
+
+[body]
+
+[BREAKING CHANGE: <说明>]
+```
+
+- **summary**：英文祈使句，小写开头，不加句号，不超过 72 字符。例如 `feat(vmc): add Perfect Sync face output`。
+- **scope**：可选，填项目或适配器的短名：`core`、`runtime`、`app`、`cli`、`osc`、`osc-transport`、`vmc`、`vmb`、`vmt`、`steamvr`、`vrchat`、`ifacialmocap`、`papertracker`。改动跨多个模块时省略。
+- **`!`** 或 `BREAKING CHANGE:` 脚注：不兼容的变更（协议、配置格式、公开接口），在 changelog 里单独列出。
+- **body**：可选，说明为什么改，不重复 diff 里能看到的内容。
+
+| type | 用途 | changelog 分组 |
+|---|---|---|
+| `feat` | 新功能、新的输入或输出 | Added |
+| `fix` | 修复 bug | Fixed |
+| `perf` | 性能改进 | Changed |
+| `refactor` | 重构，行为不变 | Changed |
+| `deps` | 升级或替换依赖 | Dependencies |
+| `docs` | 文档、README、roadmap | 不出现 |
+| `test` | 测试 | 不出现 |
+| `build` | 构建脚本、项目文件 | 不出现 |
+| `ci` | GitHub Actions 工作流 | 不出现 |
+| `chore` | 其他杂项 | 不出现 |
+
+功能分支里的每个提交都按上面的规则写。合并时保留 `Merge <分支>: <说明>` 形式的 merge 提交；生成 changelog 时会跳过 merge 提交，避免同一项改动出现两次。
+
+采用这套规范之前的提交（`v0.0.1-alpha` 及之后几次）不改写历史，由 git-cliff 配置里的兜底规则按开头的动词（`Add`、`Fix`、`Upgrade` 等）归组。
+
+发布：推送 `v*` tag（例如 `v0.1.0`，带 `-` 的视为预发布）。CI 构建、测试后，按 [`cliff.toml`](../cliff.toml) 生成这个 tag 与上一个 tag 之间的说明，连同 win-x64 压缩包一起创建 GitHub Release。本地预览下一版的说明：`git-cliff --unreleased`。

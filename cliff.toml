@@ -1,0 +1,64 @@
+# git-cliff configuration: https://git-cliff.org/docs/configuration
+# Commit message rules: docs/development.md#提交信息
+#
+# Preview locally:
+#   git-cliff --unreleased        # changes since the last tag
+#   git-cliff --current           # the release at the tag HEAD points to (what CI publishes)
+
+[changelog]
+header = ""
+body = """
+{% if version %}\
+## {{ version | trim_start_matches(pat="v") }} - {{ timestamp | date(format="%Y-%m-%d") }}
+{% else %}\
+## Unreleased
+{% endif %}\
+{% set breaking = commits | filter(attribute="breaking", value=true) %}\
+{% if breaking | length > 0 %}
+### Breaking changes
+{% for commit in breaking %}
+- {% if commit.scope %}**{{ commit.scope }}**: {% endif %}\
+{% if commit.breaking_description %}{{ commit.breaking_description | upper_first }}\
+{% else %}{{ commit.message | split(pat="\n") | first | trim | upper_first }}{% endif %}\
+{% endfor %}
+{% endif %}\
+{% for group, commits in commits | group_by(attribute="group") %}
+### {{ group | striptags | trim }}
+{% for commit in commits %}
+- {% if commit.scope %}**{{ commit.scope }}**: {% endif %}\
+{{ commit.message | split(pat="\n") | first | trim | upper_first }}\
+{% endfor %}
+{% endfor %}
+{% if previous and previous.version %}\
+**Full changelog**: https://github.com/SteelDrEgg/VrMocapBox/compare/{{ previous.version }}...{{ version | default(value="HEAD") }}
+{% endif %}
+"""
+footer = ""
+trim = true
+
+[git]
+conventional_commits = true
+# Keep commits written before the convention; the legacy parsers below group them.
+filter_unconventional = false
+protect_breaking_commits = true
+filter_commits = false
+tag_pattern = "v[0-9].*"
+sort_commits = "oldest"
+
+# First match wins. The HTML comments only order the groups and are stripped from the output.
+commit_parsers = [
+  { message = "^Merge ", skip = true },
+
+  { message = "^feat", group = "<!-- 1 -->Added" },
+  { message = "^fix", group = "<!-- 2 -->Fixed" },
+  { message = "^(perf|refactor)", group = "<!-- 3 -->Changed" },
+  { message = "^deps", group = "<!-- 4 -->Dependencies" },
+  { message = "^(docs|test|build|ci|chore|style)", skip = true },
+
+  # Commits from before the convention (v0.0.1-alpha and the few after it).
+  { message = "^Add", group = "<!-- 1 -->Added" },
+  { message = "^Fix", group = "<!-- 2 -->Fixed" },
+  { message = "^Upgrade", group = "<!-- 4 -->Dependencies" },
+  { message = "^(Update|Initial)", skip = true },
+  { message = ".*", group = "<!-- 3 -->Changed" },
+]

@@ -48,10 +48,22 @@ jobs:
   release:
     needs: build
     if: startsWith(github.ref, 'refs/tags/v')
-    runs-on: windows-latest
+    runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # git-cliff 需要完整历史和 tag
+
+      - name: Generate release notes
+        uses: orhun/git-cliff-action@v4
+        with:
+          config: cliff.toml
+          args: --current --strip header
+        env:
+          OUTPUT: RELEASE_NOTES.md
+
       - uses: actions/download-artifact@v4
         with:
           name: VrMocapBox-win-x64
@@ -65,6 +77,6 @@ jobs:
           $tag = "${{ github.ref_name }}"
           $zip = "VrMocapBox-$($tag.TrimStart('v'))-win-x64.zip"
           Compress-Archive -Path VrMocapBox -DestinationPath $zip
-          $flags = @("--generate-notes", "--title", $tag)
+          $flags = @("--notes-file", "RELEASE_NOTES.md", "--title", $tag)
           if ($tag -match '-') { $flags += "--prerelease" }
           gh release create $tag $zip --repo "${{ github.repository }}" @flags
