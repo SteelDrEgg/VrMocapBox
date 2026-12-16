@@ -1,0 +1,118 @@
+using System;
+using System.IO;
+using System.IO.Compression;
+using UnityEditor;
+using UnityEngine;
+
+namespace VrMocapBox
+{
+    public static class FaceInstaller
+    {
+        const string Id = "io.dregg.vmb.face";
+        const string Target = "Packages/" + Id;
+        const string Version = "__VERSION__";
+        const string Data = "__DATA__";
+        static string Dismissed => "VMB.FaceInstaller.Uninstalled." + Application.dataPath + "/" + Version;
+
+        [Serializable]
+        sealed class Manifest { public string name = ""; public string version = ""; }
+
+        static Version ReadVersion(string folder)
+        {
+            if ((File.GetAttributes(folder) & FileAttributes.ReparsePoint) != 0)
+                throw new IOException("Linked directory. Manage it manually: " + folder);
+            var manifest = JsonUtility.FromJson<Manifest>(File.ReadAllText(Path.Combine(folder, "package.json")));
+            if (manifest == null || manifest.name != Id || !System.Version.TryParse(manifest.version, out var version))
+                throw new InvalidDataException("Unrecognized package in " + folder);
+            return version;
+        }
+
+        [InitializeOnLoadMethod]
+        static void Prompt()
+        {
+            if (Application.isBatchMode || EditorPrefs.GetBool(Dismissed, false)) return;
+            EditorApplication.delayCall += () =>
+            {
+                const string key = "VMB.FaceInstaller." + Target + Version;
+                if (SessionState.GetBool(key, false)) return;
+                SessionState.SetBool(key, true);
+                Run(false, true);
+            };
+        }
+
+        [MenuItem("Tools/VMB/Install FT Exporter")]
+        public static void Install() => Run(false, false);
+
+        [MenuItem("Tools/VMB/Uninstall FT Exporter")]
+        public static void Uninstall() => Run(true, false);
+
+        [MenuItem("Tools/VMB/Uninstall FT Exporter", true)]
+        static bool CanUninstall() => Directory.Exists(Target);
+
+        static void Run(bool remove, bool automatic)
+        {
+            try
+            {
+                if (!remove && (Directory.Exists("Packages/dev.vrmocapbox.face") || Directory.Exists("Assets/VrMocapBox/Face")))
+                    throw new IOException("Remove the legacy FT Exporter installation first.");
+                var current = Directory.Exists(Target) ? ReadVersion(Target) : null;
+                if (current == null && UnityEditor.PackageManager.PackageInfo.FindForAssetPath(Target + "/package.json") != null)
+                    throw new IOException("Manage the existing FT Exporter via Package Manager.");
+                if (remove && current == null) return;
+                if (!remove && current != null && current >= new Version(Version))
+                {
+                    if (!automatic) Debug.Log("[VMB] Already installed: " + current + ". No files changed.");
+                    return;
+                }
+                var action = remove ? "Uninstall" : current == null ? "Install" : "Upgrade";
+                var message = remove
+                    ? "Remove VMB FT Exporter components from avatars first to avoid Missing Script. Scenes and prefabs will not be edited."
+                    : action + " FT Exporter " + (current == null ? "" : current + " to ") + Version + "?";
+                if (current != null) message += "\nThe current package will be moved to VmbFaceBackups/.";
+                if (!Application.isBatchMode && !EditorUtility.DisplayDialog("VMB FT Exporter", message, action, "Cancel")) return;
+
+                string stage = Path.GetFullPath("Temp/VmbFace-" + Guid.NewGuid().ToString("N"));
+                try
+                {
+                    if (!remove)
+                    {
+                        Directory.CreateDirectory(stage);
+                        using (var archive = new ZipArchive(new MemoryStream(Convert.FromBase64String(Data))))
+                            archive.ExtractToDirectory(stage);
+                        if (ReadVersion(stage) != new Version(Version)) throw new InvalidDataException("Unexpected package version.");
+                    }
+                    string backup = null;
+                    if (current != null)
+                    {
+                        Directory.CreateDirectory("VmbFaceBackups");
+                        backup = "VmbFaceBackups/" + Id + "-" + current + "-" + Guid.NewGuid().ToString("N");
+                        Directory.Move(Target, backup);
+                        Debug.Log("[VMB] Backup: " + backup);
+                    }
+                    if (!remove)
+                    {
+                        try { Directory.Move(stage, Target); }
+                        catch
+                        {
+                            if (backup != null && !Directory.Exists(Target)) Directory.Move(backup, Target);
+                            throw;
+                        }
+                    }
+                }
+                finally
+                {
+                    if (Directory.Exists(stage)) Directory.Delete(stage, true);
+                }
+                EditorPrefs.SetBool(Dismissed, remove);
+                Debug.Log(remove ? "[VMB] Uninstalled FT Exporter" : "[VMB] Installed FT Exporter " + Version);
+                UnityEditor.PackageManager.Client.Resolve();
+            }
+            catch (Exception error)
+            {
+                if (Application.isBatchMode) throw;
+                Debug.LogWarning("[VMB] " + error.Message);
+                if (!automatic) EditorUtility.DisplayDialog("VMB FT Exporter", error.Message, "OK");
+            }
+        }
+    }
+}

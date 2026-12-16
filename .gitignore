@@ -80,6 +80,7 @@ StyleCopReport.xml
 *_h.h
 *.ilk
 *.meta
+!integrations/unity/io.dregg.vmb.face/**/*.meta
 *.obj
 *.iobj
 *.pch
@@ -241,6 +242,7 @@ _pkginfo.txt
 ClientBin/
 ~$*
 *~
+!integrations/unity/io.dregg.vmb.face/Tests~/
 *.dbmdl
 *.dbproj.schemaview
 *.jfm

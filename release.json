@@ -1,0 +1,22 @@
+{
+  "components": {
+    "vmb": {
+      "version": "0.0.2"
+    },
+    "warudo": {
+      "version": "0.1.0",
+      "workshopId": "3857134932",
+      "sourceHash": "47A860EF9CA168B807838936CCE8ABEA2B4D9B0E61BA45EB92EA004EC290506E",
+      "sha256": "0ED83334904F3FE143486D69A442803E6589207B6EDD88F79D664FD583AFEA1A"
+    },
+    "unity": {
+      "version": "0.1.0",
+      "zipHash": "65F01FD71D7F0294F246591554D355EEF779EED9010767A37CAAA7ADBD19D444",
+      "installerHash": "6B7A6BAAF2CD94979EC18002EAC01212F62A2C6CF425F7C8C41611426CBDC44B"
+    }
+  },
+  "compatibility": {
+    "faceProfile": 1,
+    "vmbProtocol": 1
+  }
+}

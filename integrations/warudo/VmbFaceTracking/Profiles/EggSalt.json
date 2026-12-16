@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "eyeBones": { "inward": 33.6, "outward": 50, "up": 29.57, "down": 29.57 },
+  "rules": [
+    { "target": "FT/v2/JawOpen", "terms": [{ "key": "JawOpen" }] },
+    { "target": "FT/v2/EyeLidLeft", "offset": 0.75, "terms": [
+      { "key": "EyeClosedLeft", "weight": -0.75 },
+      { "key": "EyeWideLeft", "weight": 0.25 }
+    ] },
+    { "target": "FT/v2/SmileFrownLeft", "terms": [
+      { "key": "MouthCornerPullLeft", "weight": 0.8 },
+      { "key": "MouthCornerSlantLeft", "weight": 0.2 },
+      { "key": "MouthFrownLeft", "weight": -1 }
+    ] },
+    { "target": "FT/v2/SmileFrownRight", "terms": [
+      { "key": "MouthCornerPullRight", "weight": 0.8 },
+      { "key": "MouthCornerSlantRight", "weight": 0.2 },
+      { "key": "MouthFrownRight", "weight": -1 }
+    ] },
+    { "mesh": "Body", "target": "FT_JawLeft", "terms": [{ "key": "JawLeft" }] },
+    { "target": "FT/v2/EyeLidRight", "offset": 0.75, "terms": [
+      { "key": "EyeClosedRight", "weight": -0.75 },
+      { "key": "EyeWideRight", "weight": 0.25 }
+    ] },
+    { "target": "FT/v2/EyeLeftX", "terms": [
+      { "key": "EyeLeftX", "direction": 1 },
+      { "key": "EyeLeftX", "direction": -1, "weight": -1 }
+    ] },
+    { "target": "FT/v2/EyeRightX", "terms": [
+      { "key": "EyeRightX", "direction": 1 },
+      { "key": "EyeRightX", "direction": -1, "weight": -1 }
+    ] },
+    { "target": "FT/v2/EyeY", "terms": [
+      { "key": "EyeLeftY", "direction": 1, "weight": 0.5 },
+      { "key": "EyeRightY", "direction": 1, "weight": 0.5 },
+      { "key": "EyeLeftY", "direction": -1, "weight": -0.5 },
+      { "key": "EyeRightY", "direction": -1, "weight": -0.5 }
+    ] },
+    { "target": "FT/v2/EyeSquintLeft", "terms": [{ "key": "EyeSquintLeft" }] },
+    { "target": "FT/v2/EyeSquintRight", "terms": [{ "key": "EyeSquintRight" }] },
+    { "target": "FT/v2/PupilConstrict", "terms": [
+      { "key": "PupilLeft", "direction": -1, "weight": 0.5 },
+      { "key": "PupilRight", "direction": -1, "weight": 0.5 },
+      { "key": "PupilLeft", "direction": 1, "weight": -0.5 },
+      { "key": "PupilRight", "direction": 1, "weight": -0.5 }
+    ] }
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "en": {
+    "Mirror Tracking": "Mirror Tracking",
+    "VMB Face Tracking": "VMB Face Tracking",
+    "Open Profile Folder": "Open Profile Folder"
+  },
+  "zh": {
+    "Mirror Tracking": "镜像追踪",
+    "VMB Face Tracking": "VMB 面部追踪",
+    "Open Profile Folder": "打开配置文件夹"
+  }
+}

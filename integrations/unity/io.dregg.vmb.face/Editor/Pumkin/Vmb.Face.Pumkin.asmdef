@@ -1,0 +1,11 @@
+{
+  "name": "Vmb.Face.Pumkin",
+  "references": ["Vmb.Face.Runtime","Vmb.Face.Editor","nadena.dev.ndmf","Pumkin.WarudoExporter.Runtime"],
+  "includePlatforms": ["Editor"],
+  "defineConstraints": ["VMB_VRC","VMB_NDMF","VMB_PUMKIN"],
+  "versionDefines": [
+    {"name":"com.vrchat.avatars","expression":"3.10.7","define":"VMB_VRC"},
+    {"name":"nadena.dev.ndmf","expression":"1.8.0","define":"VMB_NDMF"},
+    {"name":"io.github.rurre.warudo-exporter","expression":"1.6.2","define":"VMB_PUMKIN"}
+  ]
+}

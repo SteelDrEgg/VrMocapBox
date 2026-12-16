@@ -1,0 +1,63 @@
+name: Release
+
+on:
+  push:
+    tags: ['release-*']
+
+concurrency: vmb-release
+permissions:
+  contents: read
+
+jobs:
+  prepare:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - name: Verify components and assemble release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          $previous = gh release list --repo $env:GITHUB_REPOSITORY --exclude-drafts --exclude-pre-releases --limit 1 --json tagName --jq '.[0].tagName // empty'
+          ./scripts/PrepareRelease.ps1 -Tag $env:GITHUB_REF_NAME -Repository $env:GITHUB_REPOSITORY -PreviousTag "$previous"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: distribution
+          path: |
+            artifacts/downloads.md
+            artifacts/${{ github.ref_name }}/*
+          if-no-files-found: error
+
+  publish:
+    needs: prepare
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: orhun/git-cliff-action@v4
+        with:
+          config: cliff.toml
+          args: --current --strip header
+        env:
+          OUTPUT: CHANGELOG.md
+      - uses: actions/download-artifact@v4
+        with:
+          name: distribution
+          path: distribution
+      - name: Publish verified files
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cat distribution/downloads.md CHANGELOG.md > RELEASE_NOTES.md
+          gh release create "$GITHUB_REF_NAME" "distribution/$GITHUB_REF_NAME/"* \
+            --verify-tag --title "VMB Release ${GITHUB_REF_NAME#release-}" --notes-file RELEASE_NOTES.md --latest

@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <Nullable>disable</Nullable>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../../../src/VrMocapBox.Adapters.Vmb/VrMocapBox.Adapters.Vmb.csproj" />
+    <Compile Include="../FaceStream.cs" />
+    <Compile Include="../../../unity/io.dregg.vmb.face/Editor/Shared/FaceProfile.cs" />
+    <Compile Include="../../../unity/io.dregg.vmb.face/Editor/Expression.cs" />
+    <Compile Include="../../../unity/io.dregg.vmb.face/Editor/ShapeCompiler.cs" />
+    <None Include="../Profiles/EggSalt.json" Link="EggSalt.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

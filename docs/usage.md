@@ -105,7 +105,11 @@ VMC 的骨骼是局部旋转，所以手指会跟着身体的手走。`Root` 和
 | **VRCFT** | 输入的端口填 VRCFT 的 OSC 输出端口（默认 9000）。VRChat 不能同时运行；如果 VRCFT 这次运行时连过 VRChat，先关掉 VRChat 再重启 VRCFT。VRCFT 没有表情或眼追模块时，在设置里关掉对应的“表情”或“眼睛” |
 | **iFacialMocap** | 设置里填手机的 IP。程序会让手机开始发送数据 |
 
-面捕输出目前有 **iFacialMocap** 输出（ARKit 52）和 **VMB 面捕**输出。例如发给 Warudo：添加 iFacialMocap 输出，目标填 Warudo 所在的电脑，然后在 Warudo 里把 iPhone 地址填成运行 VrMocapBox 的电脑。同一台电脑上，iFacialMocap 输入和输出不能同时使用端口 49983。
+根据接收端选择面捕输出。
+
+- **VMB 面捕**适用于 VMB Face Tracking 插件。使用支持 VRChat 原生面捕的角色时，参见 [Warudo 面捕指南](warudo.md)。
+- **iFacialMocap** 输出 ARKit 52。发给 Warudo 时，目标填 Warudo 所在的电脑，在 Warudo 里把 iPhone 地址填成运行 VrMocapBox 的电脑。同一台电脑上的 iFacialMocap 输入和输出不能同时使用端口 49983。
+- **VMC 面捕**使用 Perfect Sync 形态键，详见 [VMC 适配器](../src/VrMocapBox.Adapters.Vmc/README.md)。
 
 ## 命令行
 

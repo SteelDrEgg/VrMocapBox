@@ -136,4 +136,41 @@ dotnet run --project src/VrMocapBox.App -- --screenshots docs/screenshots   # �
 
 采用这套规范之前的提交（`v0.0.1-alpha` 及之后几次）不改写历史，由 git-cliff 配置里的兜底规则按开头的动词（`Add`、`Fix`、`Upgrade` 等）归组。
 
-发布：推送 `v*` tag（例如 `v0.1.0`，带 `-` 的视为预发布）。CI 构建、测试后，按 [`cliff.toml`](../cliff.toml) 生成这个 tag 与上一个 tag 之间的说明，连同 win-x64 压缩包一起创建 GitHub Release。本地预览下一版的说明：`git-cliff --unreleased`。
+## 发行
+
+GitHub Release 使用 `release-YYYY.MM.N`，月份补零，月内序号从 1 开始。旧 `v*` 标签只用于历史记录。推送合法的新发行标签会**直接公开正式版**。当前流程不处理预发布标签。日常 push 和 PR 运行 [CI](../.github/workflows/ci.yml)，产物带 `-dev`，无需 Unity。
+
+### 准备组件
+
+在仓库根目录使用 PowerShell 7.4+。只更新发生变化的组件，保持其余预构建文件原样。重新导出 ZIP 也会改变文件哈希。
+
+- **VMB**　同步修改 [Directory.Build.props](../Directory.Build.props) 的 `VersionPrefix` 和 [release.json](../release.json) 的 `components.vmb.version`。源码、内置驱动和本体构建配置变化时递增版本。用 `./build.ps1 -Official` 验证正式版。
+- **Warudo**　同步修改 `VmbFaceTracking.cs` 的 Version 和 `BuildReceiver.cs` 的 ModVersion，按照 [Mod 构建说明](../integrations/warudo/VmbFaceTracking/README.md) 使用独立 SDK 工程。
+- **Unity**　修改 `integrations/unity/io.dregg.vmb.face/package.json` 的 version。按 [Unity 构建说明](../integrations/unity/README.md) 导出安装器和 ZIP。
+- **共享代码**　修改 FaceProfile.cs 时同时更新两个 FT 组件。协议或 Profile 格式变更时同步核对清单的 compatibility 和实机兼容性。
+
+以下示例同时更新两个本地组件。单独更新时只运行对应构建命令，并只传对应的入库参数。禁止使用测试包或探针。
+
+```powershell
+$sdk = "$HOME/Warudo/VmbModBuild"
+./integrations/warudo/VmbFaceTracking/Build.ps1 -Sdk $sdk
+./integrations/unity/BuildUnityPackage.ps1
+
+# 用上面的原始产物实机验收，验收后不再重建
+./scripts/Prebuilt.ps1 -WarudoSdk $sdk -StageUnity
+```
+
+[Prebuilt.ps1](../scripts/Prebuilt.ps1) 将验收产物复制到 `prebuilt/`，写入版本和 SHA-256。无参数执行仅校验。Steam Workshop 单独手动上传同一份 Mod，首次取得物品 ID 后填入 `components.warudo.workshopId`，下载表会自动增加订阅链接。
+
+### 发布前检查
+
+1. 运行 `./scripts/Prebuilt.ps1` 和 `./build.ps1`。确认源码、清单和预构建文件均已提交，主分支 CI 通过。
+2. 用 `git-cliff --unreleased` 预览说明。使用 `fix(warudo): ...`、`feat(unity): ...` 等提交范围区分组件。
+3. 确认目标提交和发行序号后创建标签，例如 `git tag release-2026.12.1`，再执行 `git push origin release-2026.12.1`。等待本次发布结束再推送下一个标签。
+4. [Release 工作流](../.github/workflows/release.yml) 对比上次正式发行。首次或本体升级时构建正式 ZIP，否则下载上次的 ZIP 并与 GitHub 提供的附件摘要核对 SHA-256。复用失败会中止，避免同版本重新构建。FT 直接使用仓库内的验收文件。检查 GitHub 下载表和四个附件，并检查 Workshop 订阅安装。
+
+仅在本地预览首次发行时，可在正式构建后运行以下命令。输出目录须不存在，示例不会推送标签或发布。
+
+```powershell
+./scripts/PrepareRelease.ps1 -Tag release-2026.12.1 -Repository SteelDrEgg/VrMocapBox -UseLocalBuild
+```

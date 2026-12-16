@@ -34,6 +34,7 @@ dotnet run --project src/VrMocapBox.App
 ## 文档
 
 - [使用说明](docs/usage.md)：上手和常见场景
+- [Warudo 面捕](docs/warudo.md) · 导出支持 VRChat 原生面捕的角色并连接 VMB
 - [参考](docs/reference.md)：界面、命令行、配置文件、防火墙
 - [设计](docs/design.md)
 - [VMB 协议](docs/vmb-protocol.md)

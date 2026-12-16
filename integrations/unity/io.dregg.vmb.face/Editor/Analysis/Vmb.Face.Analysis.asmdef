@@ -1,0 +1,10 @@
+{
+  "name": "Vmb.Face.Analysis",
+  "references": ["Vmb.Face.Editor","Vmb.Face.Runtime","nadena.dev.ndmf"],
+  "includePlatforms": ["Editor"],
+  "defineConstraints": ["VMB_VRC","VMB_NDMF"],
+  "versionDefines": [
+    {"name":"com.vrchat.avatars","expression":"3.10.7","define":"VMB_VRC"},
+    {"name":"nadena.dev.ndmf","expression":"1.15.3","define":"VMB_NDMF"}
+  ]
+}

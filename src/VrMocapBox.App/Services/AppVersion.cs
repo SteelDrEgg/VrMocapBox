@@ -3,7 +3,7 @@ using System.Reflection;
 namespace VrMocapBox.App.Services;
 
 /// <summary>
-/// The application version, as MinVer stamped it from the nearest git tag: the informational version is
+/// The application version, from Directory.Build.props: the informational version is
 /// <c>1.2.0+&lt;commit sha&gt;</c>, shown as <c>1.2.0 (abc1234)</c>.
 /// </summary>
 public static class AppVersion

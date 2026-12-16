@@ -1,0 +1,8 @@
+{
+  "name": "Vmb.Face.Editor",
+  "references": ["Vmb.Face.Runtime"],
+  "includePlatforms": ["Editor"],
+  "versionDefines": [
+    {"name":"com.vrchat.avatars","expression":"3.10.7","define":"VMB_VRC"}
+  ]
+}

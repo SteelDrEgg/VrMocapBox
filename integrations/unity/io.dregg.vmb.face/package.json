@@ -1,0 +1,8 @@
+{
+  "name": "io.dregg.vmb.face",
+  "displayName": "VMB Face Profile Exporter",
+  "version": "0.1.0",
+  "unity": "2021.3",
+  "description": "Bake VMB face profiles into Warudo characters manually or during Pumkin export.",
+  "dependencies": { "com.unity.nuget.newtonsoft-json": "3.2.1" }
+}
