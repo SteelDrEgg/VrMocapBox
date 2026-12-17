@@ -46,7 +46,8 @@ namespace VrMocapBox.Integrations
                 var source = Package.FindForAssembly(typeof(WarudoBuild).Assembly).resolvedPath;
                 Directory.CreateDirectory(scripts);
                 foreach (var file in new[] { "Editor/ManualBake.cs", "Editor/FaceTrackingInspector.cs",
-                    "Editor/Shared/FaceProfile.cs", "BuildIncluded/VmbFaceTracking.cs" })
+                    "Editor/Shared/FaceProfile.cs", "Editor/Shared/Vrcft.cs", "Editor/VrcftTargets.cs",
+                    "BuildIncluded/VmbFaceTracking.cs" })
                     File.Copy(Path.Combine(source, file), Path.Combine(scripts, Path.GetFileName(file)));
                 File.Copy(Path.Combine(source, "Editor/WarudoWorker.cs.txt"), Path.Combine(scripts, "VmbWarudoWorker.cs"));
                 if (Directory.Exists(folder)) throw new IOException("Build directory already exists.");

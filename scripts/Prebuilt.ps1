@@ -33,6 +33,7 @@ function Get-SourceHash($Paths) {
 }
 $inputs = foreach ($name in 'VmbFaceTracking.cs','FaceAsset.cs','FaceStream.cs','FaceDriver.cs','VmbFaceTracking.json','BuildReceiver.cs','Build.ps1') { "$warudo/$name" }
 $inputs += $shared
+$inputs += "$package/Editor/Shared/Vrcft.cs"
 $sourceHash = Get-SourceHash $inputs
 $mod = "$dest/VmbFaceTracking.warudo"
 if ($WarudoSdk) {

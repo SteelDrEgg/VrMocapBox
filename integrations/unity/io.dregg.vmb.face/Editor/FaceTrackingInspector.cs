@@ -2,7 +2,6 @@ using System;
 using System.IO;
 using System.Linq;
 using UnityEditor;
-using UnityEditor.SceneManagement;
 using UnityEngine;
 
 namespace VrMocapBox.Integrations
@@ -55,17 +54,15 @@ namespace VrMocapBox.Integrations
             severity = MessageType.None;
         }
 
-        internal static Func<GameObject, string, bool> BuildCopy;
-
         private string Analyze(out FaceProfile profile)
         {
             profile = null;
-            if (BuildCopy == null) return "Source\n" + Preview(((VmbFaceTracking)target).gameObject, out profile);
+            var source = ((VmbFaceTracking)target).gameObject;
+            if (AvatarBuild.BuildCopy == null) return "Source\n" + Preview(source, out profile);
             try
             {
                 FaceProfile result = null;
-                var report = WithBuildCopy(((VmbFaceTracking)target).gameObject,
-                    (copy, _) => Preview(copy, out result));
+                var report = AvatarBuild.WithBuildCopy(source, (copy, _) => Preview(copy, out result));
                 profile = result;
                 return "NDMF preview\n" + report;
             }
@@ -74,71 +71,32 @@ namespace VrMocapBox.Integrations
                 Debug.LogException(ex);
                 preview = null;
                 severity = MessageType.Error;
-                return "Analysis failed.";
-            }
-        }
-
-        // Consume generated assets synchronously. The preview scene and NDMF container
-        // are both destroyed before this method returns.
-        internal static T WithBuildCopy<T>(GameObject source, Func<GameObject, string, T> consume)
-        {
-            var scene = EditorSceneManager.NewPreviewScene();
-            string assets = null;
-            try
-            {
-                // Some NDMF passes add sub-assets to the build container. Keep it alive through Bind.
-                var guid = AssetDatabase.CreateFolder("Assets", "VmbAnalysis_" + Guid.NewGuid().ToString("N"));
-                assets = AssetDatabase.GUIDToAssetPath(guid);
-                if (string.IsNullOrEmpty(assets)) throw new IOException("Cannot create analysis folder.");
-                var parent = EditorUtility.CreateGameObjectWithHideFlags("Analysis", HideFlags.HideAndDontSave);
-                UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(parent, scene);
-                var copy = Instantiate(source, parent.transform);
-                copy.transform.SetParent(null, true);
-                copy.SetActive(true);
-                if (BuildCopy != null && !BuildCopy(copy, assets)) throw new InvalidOperationException("NDMF build failed.");
-                return consume(copy, assets);
-            }
-            finally
-            {
-                EditorSceneManager.ClosePreviewScene(scene);
-                if (!string.IsNullOrEmpty(assets) && AssetDatabase.IsValidFolder(assets) && !AssetDatabase.DeleteAsset(assets))
-                    Debug.LogWarning("[VMB] Could not remove analysis folder: " + assets);
+                return "Analysis failed. " + ex.Message;
             }
         }
 
         private string Preview(GameObject root, out FaceProfile profile)
         {
-            profile = null;
+            var snapshot = preview = new DescriptorSnapshot { Preview = true };
             try
             {
-                var source = (VmbFaceTracking)target;
-                severity = MessageType.Error;
-                var snapshot = preview = new DescriptorSnapshot { Preview = true };
-                var descriptor = root.GetComponent<VRC.SDK3.Avatars.Components.VRCAvatarDescriptor>();
-                var reason = DescriptorSnapshot.Diagnose(root, descriptor);
-                if (reason != null)
-                {
-                    severity = MessageType.Warning;
-                    return reason;
-                }
-                snapshot.Capture(descriptor);
-                snapshot.ResolvePaths(root);
-                profile = snapshot.Bind(root, source.IncludeInactiveMeshes);
-                int shapes = profile.rules.Count(x => !string.IsNullOrEmpty(x.mesh));
-                if (profile.rules.Length == 0)
-                    return DescriptorSnapshot.InvalidMappings;
+                profile = FaceAnalysis.Analyze(root, (VmbFaceTracking)target, snapshot);
                 severity = snapshot.Warnings.Count == 0 ? MessageType.None : MessageType.Warning;
-                return $"Animator targets: {profile.rules.Length - shapes}\n" +
-                    $"Direct blendshapes: {shapes}\nCustom expressions: {snapshot.Expressions}\n" +
-                    $"Eye bones: {(profile.eyeBones != null ? "On" : profile.optionalEyeBones != null ? "Optional in Warudo" : "Off")}";
+                if (profile.IsVrcft) return snapshot.Report.Split('\n')[0];
+                return $"Native · {snapshot.Report.Split('\n')[0]}\nCustom expressions: {snapshot.Expressions}";
             }
-            catch (Exception e) { profile = null; Debug.LogException(e); return "Preview failed."; }
+            catch (Exception e)
+            {
+                profile = null;
+                severity = MessageType.Error;
+                return "Analysis failed. " + e.Message;
+            }
         }
 
         internal void ExportProfile(Func<string, string> choosePath)
         {
             summary = Analyze(out var profile);
-            if (profile == null || profile.rules.Length == 0) return;
+            if (profile == null) return;
             var json = ProfileJson.Serialize(profile);
             string name = string.Concat(target.name.Select(c => Path.GetInvalidFileNameChars().Contains(c) ? '_' : c));
             string path = choosePath(name);
@@ -150,23 +108,17 @@ namespace VrMocapBox.Integrations
             Debug.Log("[VMB] Exported " + path);
         }
 #endif
-        private bool HasDescriptor
-        {
-            get
-            {
-#if VMB_VRC
-                var d = ((VmbFaceTracking)target).GetComponent<VRC.SDK3.Avatars.Components.VRCAvatarDescriptor>();
-                return d && d.enableFaceTracking;
-#else
-                return false;
-#endif
-            }
-        }
-
         public override void OnInspectorGUI()
         {
-            bool native = HasDescriptor;
 #if VMB_VRC
+            var source = (VmbFaceTracking)target;
+            serializedObject.Update();
+            EditorGUILayout.PropertyField(serializedObject.FindProperty(nameof(VmbFaceTracking.Mode)));
+            if (serializedObject.ApplyModifiedProperties()) Invalidate();
+            if (!source.enabled)
+                EditorGUILayout.HelpBox("Warudo Exporter will export this avatar without face tracking.", MessageType.Info);
+            var descriptor = source.GetComponent<VRC.SDK3.Avatars.Components.VRCAvatarDescriptor>();
+            bool native = source.Mode != FaceTrackingMode.VRCFT && descriptor && descriptor.enableFaceTracking;
             using (new EditorGUI.DisabledScope(EditorApplication.isCompiling || EditorApplication.isPlayingOrWillChangePlaymode))
             {
                 if (GUILayout.Button("Analyze"))
@@ -175,9 +127,9 @@ namespace VrMocapBox.Integrations
                     GUIUtility.ExitGUI();
                 }
             }
-            if (summary == null && native) summary = "Source\n" + Preview(((VmbFaceTracking)target).gameObject, out _);
-            EditorGUILayout.HelpBox(summary ?? "Source has no FT mappings.", severity);
-            var enableFx = EnableFx?.Invoke(((VmbFaceTracking)target).gameObject);
+            if (summary == null && native) summary = "Source\n" + Preview(source.gameObject, out _);
+            EditorGUILayout.HelpBox(summary ?? "Analyze to check face tracking on the built avatar.", severity);
+            var enableFx = source.Mode == FaceTrackingMode.VRCFT ? null : EnableFx?.Invoke(source.gameObject);
             if (enableFx != null)
             {
                 EditorGUILayout.HelpBox("Pumkin FX assignment is off.", MessageType.Warning);
@@ -208,10 +160,11 @@ namespace VrMocapBox.Integrations
 #if VMB_VRC
             if (!(advanced = EditorGUILayout.Foldout(advanced, "Advanced", true))) return;
             serializedObject.Update();
-            EditorGUILayout.PropertyField(serializedObject.FindProperty(nameof(VmbFaceTracking.IncludeInactiveMeshes)));
+            if (source.Mode != FaceTrackingMode.VRCFT)
+                EditorGUILayout.PropertyField(serializedObject.FindProperty(nameof(VmbFaceTracking.IncludeInactiveMeshes)));
             if (serializedObject.ApplyModifiedProperties()) Invalidate();
             if (EnableFx != null)
-                EditorGUILayout.LabelField("Pumkin bakes automatically.", EditorStyles.miniLabel);
+                EditorGUILayout.LabelField("Pumkin auto-bake supports Native profiles only.", EditorStyles.miniLabel);
 #endif
             using (new EditorGUI.DisabledScope(EditorApplication.isCompiling || EditorApplication.isPlayingOrWillChangePlaymode))
             {
@@ -228,14 +181,13 @@ namespace VrMocapBox.Integrations
 #if VMB_VRC
                 if (native)
                 {
-                    var source = (VmbFaceTracking)target;
                     var snapshot = new DescriptorSnapshot();
-                    snapshot.Capture(source.GetComponent<VRC.SDK3.Avatars.Components.VRCAvatarDescriptor>());
+                    snapshot.Capture(descriptor);
                     snapshot.ResolvePaths(source.gameObject);
                     var profile = snapshot.Bind(prefab, source.IncludeInactiveMeshes);
                     report = snapshot.Report;
                     Debug.Log("[VMB] " + report);
-                    if (profile.rules.Length == 0) throw new FormatException(report);
+                    if (profile.TargetCount == 0) throw new FormatException(report);
                     json = ProfileJson.Serialize(profile);
                     if (!EditorUtility.DisplayDialog("Bake Profile", snapshot.Report.Split('\n')[0] +
                         "\n\nUpdate " + folder + "/Character.prefab?", "Bake", "Cancel")) return;

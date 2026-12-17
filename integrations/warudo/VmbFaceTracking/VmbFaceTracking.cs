@@ -10,7 +10,7 @@ using Warudo.Core.Plugins;
 namespace VrMocapBox.Integrations
 {
     [PluginType(Id = "877c5ef1-e01d-4514-b035-ff4560772967", Name = "VMB Face Tracking",
-        Description = "VMB face tracking", Author = "VrMocapBox", Version = "0.1.0",
+        Description = "VMB face tracking", Author = "VrMocapBox", Version = "0.2.0",
 #if VMB_PROBE
         NodeTypes = new[] { typeof(VmbProbeNode) },
 #endif

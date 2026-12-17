@@ -47,7 +47,7 @@ namespace VrMocapBox.Integrations
             profile.Validate();
             string name = Prefix + AssetDatabase.AssetPathToGUID(prefab);
             var job = new Job { prefab = prefab, script = folder + "/" + name + ".cs",
-                json = json, report = report ?? $"External JSON: {profile.rules.Length} rules. Prefab targets were not checked.", hash = AssetDatabase.GetAssetDependencyHash(prefab).ToString() };
+                json = json, report = report ?? $"External JSON: {profile.TargetCount} targets. Prefab targets were not checked.", hash = AssetDatabase.GetAssetDependencyHash(prefab).ToString() };
             if (File.Exists(job.script))
             {
                 Apply(job);

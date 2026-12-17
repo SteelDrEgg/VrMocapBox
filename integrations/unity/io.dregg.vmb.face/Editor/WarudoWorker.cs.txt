@@ -49,23 +49,39 @@ public static class VmbWarudoWorker
             if (task == null)
             {
                 task = JObject.Parse(File.ReadAllText(Input + "/.vmb-task.json"));
-                if ((int)task["schema"] != 1 || (string)task["id"] != File.ReadAllText(Output + "/task"))
+                if ((int)task["schema"] != 2 || (string)task["id"] != File.ReadAllText(Output + "/task"))
                     throw new IOException("Task changed before build.");
                 var name = (string)task["modName"];
                 if (string.IsNullOrWhiteSpace(name) || name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
                     throw new IOException("Invalid mod name.");
-                json = File.ReadAllText(Input + "/.profile.json");
+                var mode = (string)task["profileMode"];
+                var path = (string)task["profile"];
+                if (mode == "none")
+                {
+                    if (path != null) throw new IOException("Unexpected face profile in task.");
+                }
+                else
+                {
+                    if ((mode != "native" && mode != "vrcft") || path != Input + "/.profile.json")
+                        throw new IOException("Invalid task face profile.");
+                    if (new FileInfo(path).Length > 1048576) throw new IOException("Face profile exceeds 1 MiB.");
+                    json = File.ReadAllText(path);
+                }
             }
             if (phase == "prepare")
             {
                 File.WriteAllText(Output + "/phase", "Migration / validation");
                 Prepare();
-                SessionState.SetString(Key + ".phase", "bake");
-                File.WriteAllText(Output + "/phase", "Profile bake");
-                ManualBake.Bake(Mod, json);
-                return;
+                if (json != null)
+                {
+                    SessionState.SetString(Key + ".phase", "bake");
+                    File.WriteAllText(Output + "/phase", "Profile bake");
+                    ManualBake.Bake(Mod, json);
+                    return;
+                }
+                Debug.Log("[VMB] Exporting without a face profile.");
             }
-            if (phase == "bake")
+            else if (phase == "bake")
             {
                 if (ManualBake.IsPending) return;
                 var root = AssetDatabase.LoadAssetAtPath<GameObject>(Mod + "/Character.prefab");
@@ -74,6 +90,9 @@ public static class VmbWarudoWorker
                 if ((string)carrier.GetType().GetField("ProfileJson").GetValue(carrier) != json)
                     throw new IOException("Embedded profile mismatch.");
                 Debug.Log("[VMB] Verified embedded profile.");
+            }
+            if (phase == "prepare" || phase == "bake")
+            {
                 phase = "sdk";
                 SessionState.SetString(Key + ".phase", phase);
                 File.WriteAllText(Output + "/phase", "Warudo SDK / UMod");
@@ -152,28 +171,44 @@ public static class VmbWarudoWorker
                     .OfType<AnimatorController>().Single(c => Matches(c, "additive"));
                 a.runtimeAnimatorController = fx ? Merge((AnimatorController)fx, add) : add;
             }
-            var rules = JsonConvert.DeserializeObject<FaceProfile>(json).rules;
-            a.Rebind();
-            foreach (var rule in rules)
+            if (json != null) ValidateProfile(a);
+            FixHelpers(a);
+            PrefabUtility.SaveAsPrefabAsset(root, Mod + "/Character.prefab", out var saved);
+            if (!saved) throw new IOException("Cannot save character.");
+        }
+        finally { Object.DestroyImmediate(root); }
+    }
+
+    static void ValidateProfile(Animator animator)
+    {
+        var profile = JsonConvert.DeserializeObject<FaceProfile>(json);
+        if (profile == null || profile.mode != (string)task["profileMode"])
+            throw new IOException("Face profile does not match the staged task.");
+        profile.Validate();
+        if (profile.IsVrcft)
+            VrcftTargets.Validate(animator.runtimeAnimatorController as AnimatorController, profile,
+                message => Debug.Log("[VMB] " + message), task["trackingDefaults"]?.ToObject<FaceParameter[]>());
+        if (animator.runtimeAnimatorController) animator.Rebind();
+        if (!profile.IsVrcft)
+        {
+            var parameters = animator.runtimeAnimatorController ? animator.parameters : Array.Empty<AnimatorControllerParameter>();
+            foreach (var rule in profile.rules)
             {
                 if (string.IsNullOrEmpty(rule.mesh))
                 {
-                    if (!a.parameters.Any(p => p.name == rule.target && p.type == AnimatorControllerParameterType.Float))
+                    if (!parameters.Any(p => p.name == rule.target && p.type == AnimatorControllerParameterType.Float))
                         throw new IOException("Missing float: " + rule.target);
                 }
                 else
                 {
-                    var mesh = root.transform.Find(rule.mesh)?.GetComponent<SkinnedMeshRenderer>()?.sharedMesh;
+                    var node = rule.mesh == "." ? animator.transform : animator.transform.Find(rule.mesh);
+                    var mesh = node?.GetComponent<SkinnedMeshRenderer>()?.sharedMesh;
                     if (!mesh || mesh.GetBlendShapeIndex(rule.target) < 0)
                         throw new IOException("Missing blendshape: " + rule.mesh + "/" + rule.target);
                 }
             }
-            FixHelpers(a);
-            PrefabUtility.SaveAsPrefabAsset(root, Mod + "/Character.prefab", out var saved);
-            if (!saved) throw new IOException("Cannot save character.");
-            Debug.Log("[VMB] Verified " + rules.Length + " targets.");
         }
-        finally { Object.DestroyImmediate(root); }
+        Debug.Log($"[VMB] Verified {profile.TargetCount} {profile.mode} targets.");
     }
 
     static bool Matches(RuntimeAnimatorController c, string key) =>

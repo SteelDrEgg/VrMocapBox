@@ -6,18 +6,33 @@ namespace VrMocapBox.Integrations
 
     public sealed class FaceProfile
     {
-        public const int CurrentVersion = 1;
+        public const int CurrentVersion = 2;
         public int version;
+        public string mode;
         public FaceRule[] rules;
+        public FaceParameter[] parameters;
         public EyeLimits eyeBones;
         public EyeLimits optionalEyeBones;
 
+        // Keep computed values out of the JSON shared by the Editor and Warudo.
+        internal bool IsVrcft => mode == "vrcft";
+        internal int TargetCount => (IsVrcft ? parameters?.Length : rules?.Length) ?? 0;
+
         public void Validate()
         {
-            if (version != CurrentVersion || rules == null || rules.Length == 0 || rules.Length > 2048)
-                throw new FormatException("Invalid profile version or rule count");
+            if (version != 1 && version != CurrentVersion)
+                throw new FormatException("Unsupported face profile version " + version);
+            if (version == 1 ? mode != null : mode != "native" && !IsVrcft)
+                throw new FormatException("Invalid face profile mode for v" + version);
+            if (TargetCount == 0 || TargetCount > 2048 || (IsVrcft ? rules != null : parameters != null))
+                throw new FormatException("Missing, mixed or excessive face profile targets");
             eyeBones?.Validate();
             optionalEyeBones?.Validate();
+            if (IsVrcft)
+            {
+                ValidateParameters();
+                return;
+            }
             int instructions = 0;
             var targets = new HashSet<string>();
             foreach (var rule in rules)
@@ -42,7 +57,60 @@ namespace VrMocapBox.Integrations
             }
         }
 
+        private void ValidateParameters()
+        {
+            var names = new HashSet<string>(StringComparer.Ordinal);
+            var groups = new Dictionary<string, FaceParameter.Bits>(StringComparer.Ordinal);
+            bool expression = false;
+            foreach (var p in parameters)
+            {
+                if (p == null || string.IsNullOrWhiteSpace(p.name) || !names.Add(p.name) ||
+                    !Vrcft.TryParse(p.name, out p.Key, out p.Bit))
+                    throw new FormatException("Unknown or duplicate VRCFT input: " + p?.name);
+                bool active = Vrcft.IsSwitch(p.Key);
+                if (p.type != "Float" && p.type != "Bool" ||
+                    !active && (p.type == "Bool") != (p.Bit != 0) ||
+                    !Finite(p.defaultValue) || p.type == "Bool" && p.defaultValue != 0 && p.defaultValue != 1)
+                    throw new FormatException("Invalid VRCFT type or default: " + p.name);
+                expression |= !active;
+                p.Group = null;
+                if (p.Bit == 0) continue;
+
+                // Quantization is per fully qualified input. Different prefixes may
+                // declare the same expression at different resolutions.
+                string path = p.name.Substring(0, p.name.LastIndexOf('/') + 1) + p.Key;
+                if (!groups.TryGetValue(path, out var bits))
+                    groups.Add(path, bits = new FaceParameter.Bits());
+                if (p.Bit < 0) bits.Signed = true;
+                else bits.Mask |= p.Bit;
+                p.Group = bits;
+            }
+            foreach (var pair in groups)
+            {
+                int mask = pair.Value.Mask;
+                if (mask == 0 || (mask & (mask + 1)) != 0)
+                    throw new FormatException("Incomplete VRCFT binary group: " + pair.Key);
+            }
+            if (!expression) throw new FormatException("No VRCFT expressions");
+        }
+
         private static bool Finite(float value) => !float.IsInfinity(value) && !float.IsNaN(value);
+    }
+
+    public sealed class FaceParameter
+    {
+        public string name, type;
+        public float defaultValue = float.NaN;
+
+        internal sealed class Bits
+        {
+            internal int Mask;
+            internal bool Signed;
+        }
+
+        internal string Key;
+        internal int Bit;
+        internal Bits Group;
     }
 
     // Optional for normalized humanoids whose FX does not rotate the eyes in Warudo.

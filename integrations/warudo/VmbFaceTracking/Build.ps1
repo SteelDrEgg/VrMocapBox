@@ -7,8 +7,8 @@ param(
 $ErrorActionPreference = 'Stop'
 if ($Test009 -and $EmbedProbe) { throw 'Use -Test009 only for the receiver.' }
 function Set-TestVersion([string]$Source, [string]$Field) {
-    $original = $Field + ' = "0.1.0"'
-    if (!$Source.Contains($original)) { throw "Expected 0.1.0 in $Field. Review the upgrade fixture." }
+    $original = $Field + ' = "0.2.0"'
+    if (!$Source.Contains($original)) { throw "Expected 0.2.0 in $Field. Review the upgrade fixture." }
     $Source.Replace($original, $Field + ' = "0.0.9"')
 }
 $Sdk = (Resolve-Path $Sdk).Path
@@ -23,7 +23,7 @@ $name = if ($EmbedProbe) { 'VmbEmbedTest' } else { 'VmbFaceTracking' }
 $mod = "$assets/$name"
 New-Item -ItemType Directory -Force "$mod/Localizations","$assets/Editor" | Out-Null
 Copy-Item "$PSScriptRoot/VmbFaceTracking.json" "$mod/Localizations/"
-$parts = @('VmbFaceTracking.cs','FaceStream.cs','../../unity/io.dregg.vmb.face/Editor/Shared/FaceProfile.cs','FaceDriver.cs','FaceAsset.cs')
+$parts = @('VmbFaceTracking.cs','FaceStream.cs','../../unity/io.dregg.vmb.face/Editor/Shared/FaceProfile.cs','../../unity/io.dregg.vmb.face/Editor/Shared/Vrcft.cs','FaceDriver.cs','FaceAsset.cs')
 if ($EmbedProbe) { $parts += 'EmbedProbe.cs' }
 foreach ($part in $parts) {
     $source = [IO.File]::ReadAllText("$PSScriptRoot/$part")

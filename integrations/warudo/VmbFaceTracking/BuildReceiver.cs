@@ -15,7 +15,7 @@ public static class BuildReceiver
         profile.ModName = name;
         profile.ModAuthor = "VrMocapBox";
         profile.ModDescription = "VMB Face Tracking";
-        profile.ModVersion = "0.1.0";
+        profile.ModVersion = "0.2.0";
         profile.ModAssetsPath = "Assets/" + name;
         profile.ModExportPath = Directory.CreateDirectory("Output").FullName;
         // Unity builds the SDK stubs with split modules. uMod's AssemblyBuilder

@@ -14,47 +14,8 @@ namespace VrMocapBox.Integrations
     internal sealed class DescriptorSnapshot
     {
         internal const string InvalidMappings = "No valid FT mappings.";
-        // Parameter names are only a hint. Native Forward to Animator can use the same names.
-        private static readonly HashSet<string> LegacyNames = new HashSet<string>(StringComparer.Ordinal)
-        {
-            "JawOpen", "JawForward", "JawX", "MouthClosed", "MouthX", "MouthUpperUp",
-            "MouthLowerDown", "MouthStretch", "MouthDimple", "MouthRaiserLower", "LipFunnel",
-            "LipPucker", "LipSuck", "SmileFrown", "CheekPuffSuck", "TongueOut", "TongueX",
-            "TongueY", "TongueRoll", "NoseSneer", "EyeLid", "EyeSquint", "EyeX", "EyeY",
-            "PupilDilation", "BrowExpression"
-        };
-
-        internal static string Diagnose(GameObject root, Descriptor descriptor)
-        {
-            if (descriptor && descriptor.enableFaceTracking) return null;
-            var matches = new HashSet<string>(StringComparer.Ordinal);
-            void Check(string name)
-            {
-                const string prefix = "FT/v2/";
-                if (name == null || !name.StartsWith(prefix, StringComparison.Ordinal)) return;
-                string key = name.Substring(prefix.Length);
-                if (key.EndsWith("Left", StringComparison.Ordinal)) key = key.Substring(0, key.Length - 4);
-                else if (key.EndsWith("Right", StringComparison.Ordinal)) key = key.Substring(0, key.Length - 5);
-                if (LegacyNames.Contains(key)) matches.Add(name);
-            }
-            void Scan(RuntimeAnimatorController controller)
-            {
-                while (controller is AnimatorOverrideController wrapper) controller = wrapper.runtimeAnimatorController;
-                if (controller is AnimatorController fx)
-                    foreach (var parameter in fx.parameters) Check(parameter.name);
-            }
-            if (descriptor)
-            {
-                if (descriptor.expressionParameters && descriptor.expressionParameters.parameters != null)
-                    foreach (var parameter in descriptor.expressionParameters.parameters) Check(parameter?.name);
-                if (descriptor.baseAnimationLayers != null)
-                    foreach (var layer in descriptor.baseAnimationLayers)
-                        if (layer.type == Descriptor.AnimLayerType.FX && !layer.isDefault) Scan(layer.animatorController);
-            }
-            var animator = root.GetComponent<Animator>();
-            if (animator) Scan(animator.runtimeAnimatorController);
-            return matches.Count >= 2 ? "Legacy VRCFT detected. Unsupported." : "No face tracking detected.";
-        }
+        internal static string Diagnose(Descriptor descriptor) =>
+            descriptor && descriptor.enableFaceTracking ? null : "Native face tracking is disabled on the Avatar Descriptor.";
 
         private readonly List<FaceRule> parameters = new List<FaceRule>();
         private readonly List<(string set, string shape, ShapeCompiler.Part part)> shapes =
@@ -68,11 +29,13 @@ namespace VrMocapBox.Integrations
         public bool Active;
 
         internal bool Preview;
+        internal FaceParameter[] TrackingDefaults;
         internal int Expressions { get; private set; }
         internal readonly List<string> Warnings = new List<string>();
         internal readonly List<string> Information = new List<string>();
-        private void Warn(string message) { Warnings.Add(message); notes.Add(message); }
-        private void Info(string message) { Information.Add(message); notes.Add(message); }
+        internal void Warn(string message) { Warnings.Add(message); notes.Add(message); }
+        internal void Info(string message) { Information.Add(message); notes.Add(message); }
+        internal void Summary(string message) => notes.Insert(0, message);
 
         public void Capture(Descriptor d)
         {
@@ -103,7 +66,7 @@ namespace VrMocapBox.Integrations
                     var rule = Parameter(b, keys, target);
                     rule.min = rule.program != null && b.targetMode == Mode.ForwardToAnimator ? -1 : 0;
                     rule.max = 1;
-                    new FaceProfile { version = FaceProfile.CurrentVersion, rules = new[] { rule } }.Validate();
+                    new FaceProfile { version = FaceProfile.CurrentVersion, mode = "native", rules = new[] { rule } }.Validate();
                     if (rule.program != null) Expressions++;
                     switch (b.targetMode)
                     {
@@ -294,17 +257,34 @@ namespace VrMocapBox.Integrations
                 if (!found) Warn($"Missing shape: {group.First().set}/{group.Key}");
             }
             foreach (var pair in skipped) Info($"Skipped inactive mesh {pair.Key}: {pair.Value} shapes");
+            var profile = new FaceProfile { version = FaceProfile.CurrentVersion, mode = "native", rules = rules.ToArray() };
+            BindEyes(animator, profile);
+            if (!Preview && rules.Count == 0) Warn("No valid mappings. Check the exported Animator and mesh paths.");
+            Summary($"Bound {count} Animator floats, {rules.Count - count} shapes, eyes=" +
+                (eyes == null ? "off" : optionalEyes ? "optional" : "on"));
+            return profile;
+        }
+
+        internal void BindVrcftEyes(Descriptor descriptor, FaceProfile profile, bool gazeInputs)
+        {
+            if (!descriptor.enableEyeLook) return;
+            // A controller with gaze inputs can already animate the eyes. Keep its
+            // rotation unless the user explicitly requests eye bone compensation.
+            optionalEyes = gazeInputs || descriptor.customEyeLookSettings.eyeGazeMode == Gaze.FaceTracking;
+            CaptureLimits(descriptor);
+            BindEyes(descriptor.GetComponent<Animator>(), profile);
+        }
+
+        private void BindEyes(Animator animator, FaceProfile profile)
+        {
             if (eyes != null && (!animator || !animator.isHuman || !animator.GetBoneTransform(HumanBodyBones.LeftEye)
                 || !animator.GetBoneTransform(HumanBodyBones.RightEye)))
             {
                 eyes = null;
                 Warn("Skipped eye bones: missing humanoid eyes");
             }
-            if (!Preview && rules.Count == 0) Warn("No valid mappings. Check the exported Animator and mesh paths.");
-            notes.Insert(0, $"Bound {count} Animator floats, {rules.Count - count} shapes, eyes=" +
-                (eyes == null ? "off" : optionalEyes ? "optional" : "on"));
-            return new FaceProfile { version = FaceProfile.CurrentVersion, rules = rules.ToArray(),
-                eyeBones = optionalEyes ? null : eyes, optionalEyeBones = optionalEyes ? eyes : null };
+            if (optionalEyes) profile.optionalEyeBones = eyes;
+            else profile.eyeBones = eyes;
         }
 
         public string Report => string.Join("\n", notes);

@@ -43,13 +43,19 @@ namespace VrMocapBox.Integrations
                     if (!SessionState.GetBool("Pumkin.IsWarudoBuild", false)) return;
                     ProfileWriter.Pending = null;
                     var root = ctx.AvatarRootObject;
-                    if (!root.GetComponent<VmbFaceTracking>()) return;
+                    var component = root.GetComponent<VmbFaceTracking>();
+                    if (!component || !component.enabled) return;
+                    if (component.Mode == FaceTrackingMode.VRCFT)
+                    {
+                        FaceTrackingInspector.RecordSkipped(root.name, "Use VMB Warudo Exporter for VRCFT.");
+                        return;
+                    }
                     var exporter = root.GetComponent<PumkinsWarudoExporter>();
                     var descriptor = root.GetComponent<VRCAvatarDescriptor>();
                     if (!exporter || exporter.doNotExportOrBuild) return;
                     try
                     {
-                        var reason = DescriptorSnapshot.Diagnose(root, descriptor);
+                        var reason = DescriptorSnapshot.Diagnose(descriptor);
                         if (reason != null)
                         {
                             FaceTrackingInspector.RecordSkipped(root.name, reason);
@@ -99,7 +105,7 @@ namespace VrMocapBox.Integrations
                 string file = Path.Combine(dir.FullName, name);
                 File.WriteAllText(file + ".txt", path + "\n" + snapshot.Report);
 
-                if (profile.rules.Length == 0)
+                if (profile.TargetCount == 0)
                 {
                     FaceTrackingInspector.RecordSkipped(snapshot.Name, DescriptorSnapshot.InvalidMappings);
                     return;

@@ -193,7 +193,7 @@ namespace VrMocapBox.Integrations
 
         private void OnInspectorUpdate()
         {
-            if (WarudoBuild.Current != null) Repaint();
+            if (WarudoBuild.Current != null || avatar) Repaint();
         }
 
         private void OnGUI()
@@ -235,6 +235,9 @@ namespace VrMocapBox.Integrations
                 icon = null;
                 version = "1.0.0";
             }
+            if (avatar && !EditorUtility.IsPersistent(avatar) &&
+                avatar.GetComponent<VRC.SDK3.Avatars.Components.VRCAvatarDescriptor>())
+                DrawFaceTracking();
             modName = EditorGUILayout.TextField("Mod name", modName);
             author = EditorGUILayout.TextField("Author", author);
             version = EditorGUILayout.TextField("Version", version);
@@ -263,6 +266,24 @@ namespace VrMocapBox.Integrations
                 {
                     EditorGUILayout.HelpBox("Replace staged input without running Unity 2021. Only use trusted assets.", MessageType.Info);
                     if (GUILayout.Button("Stage Warudo Task")) Stage(false);
+                }
+            }
+        }
+
+        private void DrawFaceTracking()
+        {
+            var component = avatar.GetComponent<VmbFaceTracking>();
+            using (new EditorGUILayout.HorizontalScope())
+            {
+                EditorGUILayout.PrefixLabel("Face tracking");
+                GUILayout.Label(!component ? "None" : component.enabled ? component.Mode.ToString() : "Disabled");
+                using (new EditorGUI.DisabledScope(EditorApplication.isCompiling || EditorApplication.isPlayingOrWillChangePlaymode))
+                {
+                    if (!GUILayout.Button(component ? "Edit" : "Add", GUILayout.Width(75))) return;
+                    if (!component) component = Undo.AddComponent<VmbFaceTracking>(avatar);
+                    if (component) UnityEditorInternal.InternalEditorUtility.SetIsInspectorExpanded(component, true);
+                    Selection.activeGameObject = avatar;
+                    EditorGUIUtility.PingObject(avatar);
                 }
             }
         }
@@ -304,8 +325,11 @@ namespace VrMocapBox.Integrations
                         step == "Publishing input" ? 0.9f : step == "Migration" ? 0.5f : 0.1f))
                         throw new OperationCanceledException();
                 }, version.Trim(), icon);
-                status = $"Staged {task.modName} ({task.id})\n{task.animatorTargets} Animator targets, " +
-                    $"{task.shapeTargets} blendshapes, {task.dependencies.Count} assets.";
+                var tracking = task.profileMode == "none" ? "No face profile" :
+                    task.profileMode == "vrcft" ? $"VRCFT · {task.animatorTargets} inputs" :
+                    $"Native · {task.animatorTargets} Animator targets, {task.shapeTargets} blendshapes";
+                var summary = $"{tracking} · {task.dependencies.Count} assets.";
+                status = $"Staged {task.modName} ({task.id})\n{summary}";
                 EditorPrefs.SetString(Key + "editor", editor);
                 phase = "Unity 2021 launch";
                 if (build) WarudoBuild.Start(editor, project, task, message =>
@@ -328,6 +352,7 @@ namespace VrMocapBox.Integrations
                             UnityEngine.Debug.LogWarning(message);
                         }
                         EditorPrefs.SetString(Key + "output", file);
+                        message += "\n" + summary;
                     }
                     status = message;
                     if (this) Repaint();

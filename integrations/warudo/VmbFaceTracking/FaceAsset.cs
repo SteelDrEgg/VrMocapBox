@@ -163,7 +163,7 @@ namespace VrMocapBox.Integrations
                 {
                     driver = new FaceDriver(animator, profile, EyeBones);
                     appliedEyeMode = EyeBones;
-                    binding = "Ready: " + profile.rules.Length + " targets";
+                    binding = "Ready: " + profile.TargetCount + (profile.IsVrcft ? " VRCFT inputs" : " targets");
                     if (EmbeddedJson != null) binding += " (embedded)";
                     Debug.Log($"[VMB] {binding}" + (EmbeddedJson == null ? $" ({Profile})" : ""));
                 }

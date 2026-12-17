@@ -18,12 +18,13 @@ namespace VrMocapBox.Integrations
         private const string Lil = "Packages/jp.lilxyzw.liltoon";
         private const string Marker = ".vmb-task.json";
 
-        public int schema = 1;
+        public int schema = 2;
         public string id = Guid.NewGuid().ToString("N");
         public string icon;
         public string avatar, modName, author, modVersion = "1.0.0", description = "";
         public string character = Input + "/Character.prefab";
-        public string profile = Input + "/.profile.json";
+        public string profile, profileMode = "none";
+        public FaceParameter[] trackingDefaults;
         public string fx, additive, lilToonVersion;
         public long fxLocalId, additiveLocalId;
         public int animatorTargets, shapeTargets, materialSlots, clips;
@@ -56,8 +57,9 @@ namespace VrMocapBox.Integrations
             var error = InputError(source, name, author, version, icon);
             if (error != null) throw new ArgumentException(error);
             var task = new WarudoTask { avatar = source.name, modName = name, author = author, modVersion = version };
+            // NDMF may strip the component. A disabled avatar in a scene can still be exported.
             var component = source.GetComponent<VmbFaceTracking>();
-            bool inactive = component && component.IncludeInactiveMeshes;
+            if (component && !component.enabled) component = null;
             using (WarudoProject.Acquire(project))
             {
                 var stage = Path.Combine(project, ".stage-" + task.id);
@@ -71,11 +73,11 @@ namespace VrMocapBox.Integrations
                         File.Copy(Physical(path), Path.Combine(stage, "ModIcon" + ext));
                         task.icon = Input + "/ModIcon" + ext;
                     }
-                    progress?.Invoke(FaceTrackingInspector.BuildCopy == null ? "Avatar copy" : "NDMF");
-                    FaceTrackingInspector.WithBuildCopy(source, (copy, dir) =>
+                    progress?.Invoke(AvatarBuild.BuildCopy == null ? "Avatar copy" : "NDMF");
+                    AvatarBuild.WithBuildCopy(source, (copy, dir) =>
                     {
                         progress?.Invoke("Migration");
-                        task.Capture(copy, dir, inactive, project, stage);
+                        task.Capture(copy, dir, component, project, stage);
                         return true;
                     });
                     progress?.Invoke("Publishing input");
@@ -96,7 +98,8 @@ namespace VrMocapBox.Integrations
                 return;
             }
             var old = Newtonsoft.Json.Linq.JObject.Parse(File.ReadAllText(Path.Combine(current, Marker)));
-            if ((int?)old["schema"] != 1 || !Guid.TryParseExact((string)old["id"], "N", out _) ||
+            var schema = (int?)old["schema"];
+            if ((schema != 1 && schema != 2) || !Guid.TryParseExact((string)old["id"], "N", out _) ||
                 (string)old["character"] != Input + "/Character.prefab" ||
                 (File.GetAttributes(current) & FileAttributes.ReparsePoint) != 0)
                 throw new IOException("Unrecognized VMB input directory.");
@@ -108,26 +111,43 @@ namespace VrMocapBox.Integrations
             catch (IOException e) { Debug.LogWarning("Old task outside Assets: " + e.Message); }
         }
 
-        private void Capture(GameObject copy, string dir, bool inactive, string project, string stage)
+        private void CaptureProfile(GameObject copy, VmbFaceTracking component, string stage)
+        {
+            var snapshot = new DescriptorSnapshot { Preview = true };
+            FaceProfile data;
+            string json;
+            try
+            {
+                data = FaceAnalysis.Analyze(copy, component, snapshot);
+                json = ProfileJson.Serialize(data);
+            }
+            catch (Exception e)
+            {
+                throw new InvalidOperationException("VMB FT Exporter: " + e.Message +
+                    " Fix the component or disable it to export without face tracking.", e);
+            }
+            Debug.Log("[VMB] " + snapshot.Report);
+            foreach (var warning in snapshot.Warnings) Debug.LogWarning("[VMB] " + warning);
+            profile = Input + "/.profile.json";
+            profileMode = data.mode;
+            trackingDefaults = snapshot.TrackingDefaults;
+            shapeTargets = data.IsVrcft ? 0 : data.rules.Count(x => !string.IsNullOrEmpty(x.mesh));
+            animatorTargets = data.TargetCount - shapeTargets;
+            File.WriteAllText(Path.Combine(stage, ".profile.json"), json);
+        }
+
+        private void Capture(GameObject copy, string dir, VmbFaceTracking component, string project, string stage)
         {
             var descriptor = copy.GetComponent<Descriptor>();
-            var reason = DescriptorSnapshot.Diagnose(copy, descriptor);
-            if (reason != null) throw new InvalidOperationException(reason);
-            var snapshot = new DescriptorSnapshot { Preview = true };
-            snapshot.Capture(descriptor);
-            snapshot.ResolvePaths(copy);
-            var data = snapshot.Bind(copy, inactive);
-            if (data.rules.Length == 0) throw new InvalidOperationException(DescriptorSnapshot.InvalidMappings);
-            animatorTargets = data.rules.Count(x => string.IsNullOrEmpty(x.mesh));
-            shapeTargets = data.rules.Length - animatorTargets;
-            File.WriteAllText(Path.Combine(stage, ".profile.json"), ProfileJson.Serialize(data));
-
+            if (!descriptor) throw new InvalidOperationException("Missing VRChat descriptor on the built avatar.");
             var animator = copy.GetComponent<Animator>();
-            if (!animator || !animator.avatar) throw new InvalidOperationException("Missing Animator or Avatar.");
+            if (!animator || !animator.avatar || !animator.isHuman)
+                throw new InvalidOperationException("Expected a Humanoid Animator on the built avatar.");
+            if (component) CaptureProfile(copy, component, stage);
             // Some prefabs serialize an eye-look preview pose. Warudo uses the
             // exported local rotations as rest, including when tracking is off.
             Action restoreEyes = null;
-            if (data.eyeBones != null || data.optionalEyeBones != null)
+            if (descriptor.enableEyeLook)
             {
                 var eyes = descriptor.customEyeLookSettings;
                 var rest = eyes.eyesLookingStraight;
@@ -136,14 +156,14 @@ namespace VrMocapBox.Integrations
                 bool Matches(Quaternion l, Quaternion r) =>
                     Quaternion.Angle(left.localRotation, l) < 0.1f &&
                     Quaternion.Angle(right.localRotation, r) < 0.1f;
-                if (left && right && left != right && animator.isHuman &&
+                if (left && right && left != right && rest != null &&
                     left == animator.GetBoneTransform(HumanBodyBones.LeftEye) &&
                     right == animator.GetBoneTransform(HumanBodyBones.RightEye) &&
                     Mathf.Abs(Quaternion.Dot(rest.left, rest.left) - 1) < 0.001f &&
                     Mathf.Abs(Quaternion.Dot(rest.right, rest.right) - 1) < 0.001f &&
                     !Matches(rest.left, rest.right) &&
                     new[] { eyes.eyesLookingDown, eyes.eyesLookingUp, eyes.eyesLookingLeft, eyes.eyesLookingRight }
-                        .Any(pose => Matches(pose.left, pose.right)))
+                        .Any(pose => pose != null && Matches(pose.left, pose.right)))
                 {
                     var l = rest.left;
                     var r = rest.right;
@@ -156,9 +176,11 @@ namespace VrMocapBox.Integrations
                 }
             }
             RuntimeAnimatorController Layer(Descriptor.AnimLayerType type) =>
-                descriptor.baseAnimationLayers.FirstOrDefault(l => l.type == type && !l.isDefault).animatorController;
+                descriptor.baseAnimationLayers?.FirstOrDefault(l => l.type == type && !l.isDefault).animatorController;
             var controller = animator.runtimeAnimatorController = Layer(Descriptor.AnimLayerType.FX);
             var add = Layer(Descriptor.AnimLayerType.Additive);
+            if (profileMode == "vrcft")
+                VrcftSwitches.Bake(controller as UnityEditor.Animations.AnimatorController, descriptor, dir);
             fx = AssetDatabase.GetAssetPath(controller);
             additive = AssetDatabase.GetAssetPath(add);
             clips = controller ? controller.animationClips.Length : 0;

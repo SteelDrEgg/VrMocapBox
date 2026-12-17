@@ -3,14 +3,16 @@ param(
     [string]$Sdk,
     [switch]$Smoke,
     [switch]$EmbedProbe,
-    [switch]$EyeProbe
+    [switch]$EyeProbe,
+    [switch]$MatrixProbe
 )
 $ErrorActionPreference = 'Stop'
-$parts = @('VmbFaceTracking.cs','FaceStream.cs','../../unity/io.dregg.vmb.face/Editor/Shared/FaceProfile.cs','FaceDriver.cs','FaceAsset.cs')
+$parts = @('VmbFaceTracking.cs','FaceStream.cs','../../unity/io.dregg.vmb.face/Editor/Shared/FaceProfile.cs','../../unity/io.dregg.vmb.face/Editor/Shared/Vrcft.cs','FaceDriver.cs','FaceAsset.cs')
 if ($Smoke) { $parts += 'AssetSmoke.cs' }
-if (@($Smoke, $EmbedProbe, $EyeProbe).Where({ $_ }).Count -gt 1) { throw 'Choose one probe' }
+if (@($Smoke, $EmbedProbe, $EyeProbe, $MatrixProbe).Where({ $_ }).Count -gt 1) { throw 'Choose one probe' }
 if ($EmbedProbe) { $parts += 'EmbedProbe.cs' }
 if ($EyeProbe) { $parts += 'EyeProbe.cs' }
+if ($MatrixProbe) { $parts += 'MatrixProbe.cs' }
 $files = $parts | ForEach-Object { Join-Path $PSScriptRoot $_ }
 if ($Sdk) {
     $assets = Join-Path $Sdk Assets

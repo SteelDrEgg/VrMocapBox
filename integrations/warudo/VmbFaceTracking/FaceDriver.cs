@@ -12,6 +12,7 @@ namespace VrMocapBox.Integrations
         private readonly Animator animator;
         private readonly RuntimeAnimatorController controller;
         private readonly List<Binding> bindings = new List<Binding>();
+        private readonly VrcftDriver vrcft;
         private bool driven;
         private Eye leftEye, rightEye;
         public string EyeNote { get; private set; }
@@ -96,6 +97,11 @@ namespace VrMocapBox.Integrations
             controller = animator.runtimeAnimatorController;
             ConfigureEyes(profile, mode);
             var parameters = animator.parameters;
+            if (profile.IsVrcft)
+            {
+                vrcft = new VrcftDriver(animator, parameters, profile.parameters);
+                return;
+            }
             // VRChat's built-in availability flag can gate eye and brow layers.
             userEyeTracking = parameters.FirstOrDefault(p => p.name == "UserEyeTracking" &&
                 p.type == AnimatorControllerParameterType.Bool)?.nameHash;
@@ -138,6 +144,7 @@ namespace VrMocapBox.Integrations
         {
             if (!late && animator && animator.runtimeAnimatorController == controller)
             {
+                vrcft?.Apply(values);
                 if (userEyeTracking.HasValue)
                     SetTracking(userEyeTracking.Value, TrackingInputs.Eyes(values), ref previousEyeTracking);
                 if (userFaceTracking.HasValue)
@@ -166,6 +173,7 @@ namespace VrMocapBox.Integrations
         {
             if (!driven) return;
             driven = false;
+            vrcft?.Reset(animator && animator.runtimeAnimatorController == controller);
             if (previousEyeTracking.HasValue && animator && animator.runtimeAnimatorController == controller)
                 animator.SetBool(userEyeTracking.Value, previousEyeTracking.Value);
             previousEyeTracking = null;
@@ -188,6 +196,101 @@ namespace VrMocapBox.Integrations
                 float weight = 100f * value;
                 b.Renderer.SetBlendShapeWeight(b.Id, float.IsInfinity(weight) ? 0f : weight);
             }
+        }
+    }
+
+    // Bind the declared external inputs once. FX owns decoder outputs and smoothing.
+    internal sealed class VrcftDriver
+    {
+        private sealed class Output
+        {
+            internal int Id;
+            internal bool Bool;
+            internal FaceParameter Input;
+            internal float Previous;
+
+            internal void Write(Animator animator, float value)
+            {
+                if (Bool) animator.SetBool(Id, value != 0);
+                else animator.SetFloat(Id, value);
+            }
+        }
+
+        private sealed class ExpressionGroup
+        {
+            internal string Key;
+            internal readonly List<Output> Outputs = new List<Output>();
+        }
+
+        private readonly Animator animator;
+        private readonly List<ExpressionGroup> groups = new List<ExpressionGroup>();
+        private readonly Vrcft.PupilRange pupils = new Vrcft.PupilRange();
+        private bool driving;
+
+        internal VrcftDriver(Animator animator, AnimatorControllerParameter[] parameters, FaceParameter[] inputs)
+        {
+            this.animator = animator;
+            var targets = parameters.ToDictionary(p => p.name, StringComparer.Ordinal);
+            var expressions = new Dictionary<string, ExpressionGroup>(StringComparer.Ordinal);
+            void Bind(AnimatorControllerParameter target, string key, FaceParameter input)
+            {
+                if (!expressions.TryGetValue(key, out var group))
+                {
+                    group = new ExpressionGroup { Key = key };
+                    expressions.Add(key, group);
+                    groups.Add(group);
+                }
+                group.Outputs.Add(new Output { Id = target.nameHash, Input = input,
+                    Bool = target.type == AnimatorControllerParameterType.Bool });
+            }
+            if (targets.TryGetValue("IsLocal", out var local) && local.type == AnimatorControllerParameterType.Bool)
+                Bind(local, "IsLocal", null);
+            foreach (var input in inputs)
+            {
+                if (!targets.TryGetValue(input.name, out var target))
+                    throw new ArgumentException("Missing VRCFT input: " + input.name);
+                if (target.type != AnimatorControllerParameterType.Float &&
+                    !(target.type == AnimatorControllerParameterType.Bool && input.type == "Bool"))
+                    throw new ArgumentException("Incompatible VRCFT input: " + input.name);
+                Bind(target, input.Key, input);
+            }
+        }
+
+        internal void Apply(IReadOnlyDictionary<string, float> values)
+        {
+            foreach (var group in groups)
+            {
+                float value;
+                switch (group.Key)
+                {
+                    case "IsLocal": value = 1; break;
+                    case "EyeTrackingActive": value = TrackingInputs.Eyes(values) ? 1 : 0; break;
+                    case "LipTrackingActive":
+                    case "ExpressionTrackingActive": value = TrackingInputs.Face(values) ? 1 : 0; break;
+                    default: value = Vrcft.Evaluate(group.Key, values, pupils); break;
+                }
+                if (float.IsNaN(value) || float.IsInfinity(value)) value = 0;
+                foreach (var output in group.Outputs)
+                {
+                    if (!driving)
+                        output.Previous = output.Bool ? (animator.GetBool(output.Id) ? 1 : 0) : animator.GetFloat(output.Id);
+                    var input = output.Input;
+                    output.Write(animator, input?.Group == null ? value :
+                        Vrcft.Encode(value, input.Bit, input.Group.Mask, input.Group.Signed));
+                }
+            }
+            driving = true;
+        }
+
+        internal void Reset(bool sameController)
+        {
+            if (!driving) return;
+            driving = false;
+            pupils.Reset();
+            if (!sameController) return;
+            foreach (var group in groups)
+                foreach (var output in group.Outputs)
+                    output.Write(animator, output.Previous);
         }
     }
 }

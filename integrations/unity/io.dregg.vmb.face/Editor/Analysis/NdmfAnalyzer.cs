@@ -10,7 +10,7 @@ namespace VrMocapBox.Integrations
     {
         static NdmfAnalyzer()
         {
-            FaceTrackingInspector.BuildCopy = (root, assets) =>
+            AvatarBuild.BuildCopy = (root, assets) =>
             {
                 using (new OverrideTemporaryDirectoryScope(assets))
                     return AvatarProcessor.ProcessAvatar(root, AmbientPlatform.CurrentPlatform).Successful;
