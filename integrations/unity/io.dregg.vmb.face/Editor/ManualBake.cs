@@ -12,6 +12,7 @@ namespace VrMocapBox.Integrations
     {
         private const string Pending = "io.dregg.vmb.face.pending";
         private const string Prefix = "VmbProfile_";
+        internal static bool IsPending => SessionState.GetString(Pending, "") != "";
 
         [Serializable]
         private class Job
@@ -31,7 +32,7 @@ namespace VrMocapBox.Integrations
 
         internal static void Bake(string folder, string json, string report)
         {
-            if (SessionState.GetString(Pending, "") != "")
+            if (IsPending)
                 throw new InvalidOperationException("A VMB bake is waiting for script compilation.");
             if (!folder.StartsWith("Assets/", StringComparison.Ordinal) || !AssetDatabase.IsValidFolder(folder)
                 || Path.GetFullPath(folder).Replace('\\', '/') != Application.dataPath + folder.Substring(6))

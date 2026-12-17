@@ -8,9 +8,19 @@ VMB FT Exporter 从角色的 VRChat Avatar Descriptor 提取面捕规则，生�
 
 从 [Unity 安装包](../prebuilt/io.dregg.vmb.face.unitypackage) 下载原始文件，在角色工程中导入。等待编译完成，选择 **Install**。如果没有弹窗，打开 **Tools → VMB → Install FT Exporter**。安装、升级和卸载详见 [Unity 包说明](../integrations/unity/README.md)。
 
-在角色根节点添加 **VMB FT Exporter**。根据导出工具选择下面一条路径。
+### Unity 直接导出（推荐）
+
+在 Windows 上使用 Unity 2022 打开装有 VRChat Avatars SDK 3.10.7 或更高版本的工程。确认角色为 Humanoid，已按作者说明安装原生面捕及其依赖。此路径无需 Pumkin，也无需给角色添加组件。
+
+1. 打开 **Tools → VMB → Warudo Exporter**，确认 Unity 2021.3.45f2 的路径。首次使用时选择 **Initialize from SDK ZIP**，打开官方 Warudo SDK 0.14.5.1 原版 ZIP。工具会创建独立的打包工程。
+2. 将场景中的角色根节点拖入 **Avatar**，填写名称、作者和版本，按需选择图标和输出目录。保存源资源后点击 **Export Warudo Mod**。等待后台构建完成，期间保持 Unity 2022 打开。
+3. 点击 **Show last successful export** 找到生成的 `.warudo` 文件，放入 Warudo 数据目录的 `Characters` 文件夹，然后[连接 Warudo](#连接-warudo)。
+
+首次导出可能需要联网下载依赖。初始化、构建日志和失败恢复详见[导出器说明](../integrations/unity/io.dregg.vmb.face/README.md#warudo-exporter)。
 
 ### Pumkin 自动导出
+
+使用这条路径时，在角色根节点添加 **VMB FT Exporter**。
 
 1. 确认模型使用 VRChat 原生面捕。若安装器在构建时才生成配置，点击 **Analyze** 检查构建副本。源角色的 **Source** 统计可能为空。
 2. 若配置依赖 Animator 参数，在 Pumkin 中开启 **Assign FX Controller to Avatar Animator**。保留原有形态键名称。
@@ -19,6 +29,8 @@ VMB FT Exporter 从角色的 VRChat Avatar Descriptor 提取面捕规则，生�
 已测试 VRChat Avatars SDK 3.10.7、NDMF 1.15.3 和 Pumkin 1.6.2。移除根组件即可跳过后续自动嵌入。
 
 ### Warudo 官方 SDK 手动烘焙（实验性）
+
+在角色根节点添加 **VMB FT Exporter**，通过组件面板执行以下操作。
 
 1. 准备好 Mod 目录下的 `Character.prefab`，保存并退出 Prefab 编辑模式。若 SDK 工程没有原生 Descriptor，先在 VRChat 工程中通过 **Export Profile** 保存该角色的 JSON。
 2. 点击 **Bake Profile**，选择直接包含 `Character.prefab` 的目录。安装了 VRChat SDK 时，按钮位于 **Advanced**。按提示选择 JSON 或核对源角色与目标 prefab 的绑定。
@@ -45,6 +57,6 @@ VMB FT Exporter 从角色的 VRChat Avatar Descriptor 提取面捕规则，生�
 |---|---|
 | Analyze 显示 `Legacy VRCFT detected. Unsupported.` | 确认模型是否提供原生 FT 版本。传统 VRCFT 模型的参数映射不受支持。VRCFT 仍可作为 VMB 的面捕输入。 |
 | 接收器没有数据 | 核对输出类型、路由和端口，检查是否有其他接收器占用同一端口。开启 **Monitor UE Values** 查看原始输入。 |
-| 有数据但表情不动 | 查看 **Mapping**。核对 FX 控制器、Animator Float、网格路径和形态键名称，检查其他蓝图是否覆盖同一目标。 |
+| 有数据但表情不动 | 查看 **Mapping**。导出器保留模型参数默认值。Hash 需要将两个 Float 参数 `EyeTrackingActive`、`LipTrackingActive` 都设为 `1`。核对 FX 控制器、网格路径和形态键名称，检查其他蓝图是否覆盖同一目标。 |
 | 眨眼正常但眼球不转 | 将 **Eye Bone Tracking** 从 **Profile** 改为 **On**，确认角色具备 Humanoid 双眼。若视线幅度过大或重复转动，改回 **Profile** 或选择 **Off**。 |
 | 表情和 VRChat 内不同 | 使用模型默认值或已烘焙的校准。Warudo 不运行 VRChat 的交互校准流程，部分权重和重叠规则的计算结果也可能不同。 |

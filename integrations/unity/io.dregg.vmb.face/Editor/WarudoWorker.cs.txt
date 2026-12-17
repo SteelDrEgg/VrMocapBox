@@ -1,0 +1,216 @@
+using System;
+using System.IO;
+using System.Linq;
+using UMod.Shared;
+using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
+using UnityEditor;
+using UnityEditor.Animations;
+using UnityEngine;
+using Object = UnityEngine.Object;
+using VrMocapBox.Integrations;
+
+// Compiled only in the dedicated Warudo SDK project.
+[InitializeOnLoad]
+public static class VmbWarudoWorker
+{
+    const string Key = "VMB.Warudo.Run";
+    const string Input = "Assets/VmbInput";
+    static string Run => SessionState.GetString(Key, "");
+    static string Mod => Input + "/Mod" + Run;
+    static string Output => "VmbBuilds/" + Run;
+    static JObject task;
+    static string json;
+    static bool success, failed;
+
+    static VmbWarudoWorker()
+    {
+        if (Run != "") EditorApplication.update += Update;
+    }
+
+    public static void Start()
+    {
+        var args = Environment.GetCommandLineArgs();
+        var index = Array.IndexOf(args, "-vmbRun");
+        var id = index >= 0 && index + 1 < args.Length ? args[index + 1] : null;
+        if (!Guid.TryParseExact(id, "N", out _) || !Application.isBatchMode)
+            throw new ArgumentException("Invalid worker invocation.");
+        SessionState.SetString(Key, id);
+        SessionState.SetString(Key + ".phase", "prepare");
+        EditorApplication.update += Update;
+    }
+
+    static void Update()
+    {
+        if (EditorApplication.isCompiling || EditorApplication.isUpdating) return;
+        var phase = SessionState.GetString(Key + ".phase", "");
+        try
+        {
+            if (task == null)
+            {
+                task = JObject.Parse(File.ReadAllText(Input + "/.vmb-task.json"));
+                if ((int)task["schema"] != 1 || (string)task["id"] != File.ReadAllText(Output + "/task"))
+                    throw new IOException("Task changed before build.");
+                var name = (string)task["modName"];
+                if (string.IsNullOrWhiteSpace(name) || name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
+                    throw new IOException("Invalid mod name.");
+                json = File.ReadAllText(Input + "/.profile.json");
+            }
+            if (phase == "prepare")
+            {
+                File.WriteAllText(Output + "/phase", "Migration / validation");
+                Prepare();
+                SessionState.SetString(Key + ".phase", "bake");
+                File.WriteAllText(Output + "/phase", "Profile bake");
+                ManualBake.Bake(Mod, json);
+                return;
+            }
+            if (phase == "bake")
+            {
+                if (ManualBake.IsPending) return;
+                var root = AssetDatabase.LoadAssetAtPath<GameObject>(Mod + "/Character.prefab");
+                var carrier = root.GetComponents<MonoBehaviour>().SingleOrDefault(c => c && c.GetType().Namespace == "VrMocapBox.Baked");
+                if (!carrier) throw new IOException("ManualBake did not create the profile carrier.");
+                if ((string)carrier.GetType().GetField("ProfileJson").GetValue(carrier) != json)
+                    throw new IOException("Embedded profile mismatch.");
+                Debug.Log("[VMB] Verified embedded profile.");
+                phase = "sdk";
+                SessionState.SetString(Key + ".phase", phase);
+                File.WriteAllText(Output + "/phase", "Warudo SDK / UMod");
+                Build();
+                return;
+            }
+            if (failed) throw new IOException("UMod build failed.");
+            if (!success) return;
+            var file = Output + "/" + (string)task["modName"] + ".warudo";
+            using (var reader = new BinaryReader(File.OpenRead(file)))
+                if (reader.BaseStream.Length <= 12 || new string(reader.ReadChars(4)) != "UMOD")
+                    throw new IOException("Invalid UMod output.");
+            File.WriteAllText(Output + "/complete", (string)task["id"]);
+            Finish(0);
+        }
+        catch (Exception e)
+        {
+            Debug.LogError("[VMB] " + phase + ": " + e);
+            try { File.WriteAllText(Output + "/error", e.Message); }
+            finally { Finish(1); }
+        }
+    }
+
+    static void Finish(int code)
+    {
+        EditorApplication.update -= Update;
+        Application.logMessageReceived -= Result;
+        SessionState.EraseString(Key);
+        EditorApplication.Exit(code);
+    }
+
+    static void Result(string message, string trace, LogType type)
+    {
+        if (message.Trim() == "BUILD SUCCEEDED!" && trace.Contains("UMod.BuildEngine")) success = true;
+        if (message.StartsWith("BUILD FAILED")) failed = true;
+    }
+
+    static void Build()
+    {
+        Unity.CodeEditor.CodeEditor.CurrentEditor.SyncAll();
+        var settings = UMod.ModTools.Export.ExportSettings.Active.LoadOrCreate(null);
+        if (!settings) throw new IOException("Cannot initialize Warudo Mod Tool export settings.");
+        var profile = settings.CreateNewExportProfile();
+        profile.ModName = (string)task["modName"];
+        profile.ModAuthor = (string)task["author"];
+        profile.ModDescription = (string)task["description"];
+        profile.ModVersion = (string)task["modVersion"];
+        var icon = (string)task["icon"];
+        profile.ModIcon = icon == null ? null : AssetDatabase.LoadAssetAtPath<Texture2D>(icon);
+        if (icon != null && !profile.ModIcon) throw new IOException("Cannot load mod icon: " + icon);
+        profile.ModAssetsPath = Mod;
+        profile.ModExportPath = Path.GetFullPath(Output);
+        if (Directory.GetFiles(Output, "*.warudo").Length != 0) throw new IOException("Output already exists.");
+        Application.logMessageReceived += Result;
+        UMod.BuildEngine.ModToolsUtil.StartBuild(settings);
+    }
+
+    static void Prepare()
+    {
+        foreach (var entry in ((JObject)task["dependencies"]).Properties())
+            if (AssetDatabase.GUIDToAssetPath(entry.Name) != (string)entry.Value)
+                throw new IOException("Dependency mismatch: " + entry.Value);
+        AssetDatabase.CreateFolder(Input, "Mod" + Run);
+        var root = Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>(Input + "/Character.prefab"));
+        try
+        {
+            root.name = "Character";
+            var a = root.GetComponent<Animator>();
+            if (!a || !a.isHuman) throw new IOException("Expected a Humanoid Animator.");
+            var fx = a.runtimeAnimatorController;
+            if ((string)task["fx"] != null && (!fx || !Matches(fx, "fx") ||
+                fx.animationClips.Length != (int)task["clips"])) throw new IOException("FX import mismatch.");
+            if ((string)task["additive"] != null)
+            {
+                var add = AssetDatabase.LoadAllAssetsAtPath((string)task["additive"])
+                    .OfType<AnimatorController>().Single(c => Matches(c, "additive"));
+                a.runtimeAnimatorController = fx ? Merge((AnimatorController)fx, add) : add;
+            }
+            var rules = JsonConvert.DeserializeObject<FaceProfile>(json).rules;
+            a.Rebind();
+            foreach (var rule in rules)
+            {
+                if (string.IsNullOrEmpty(rule.mesh))
+                {
+                    if (!a.parameters.Any(p => p.name == rule.target && p.type == AnimatorControllerParameterType.Float))
+                        throw new IOException("Missing float: " + rule.target);
+                }
+                else
+                {
+                    var mesh = root.transform.Find(rule.mesh)?.GetComponent<SkinnedMeshRenderer>()?.sharedMesh;
+                    if (!mesh || mesh.GetBlendShapeIndex(rule.target) < 0)
+                        throw new IOException("Missing blendshape: " + rule.mesh + "/" + rule.target);
+                }
+            }
+            FixHelpers(a);
+            PrefabUtility.SaveAsPrefabAsset(root, Mod + "/Character.prefab", out var saved);
+            if (!saved) throw new IOException("Cannot save character.");
+            Debug.Log("[VMB] Verified " + rules.Length + " targets.");
+        }
+        finally { Object.DestroyImmediate(root); }
+    }
+
+    static bool Matches(RuntimeAnimatorController c, string key) =>
+        AssetDatabase.TryGetGUIDAndLocalFileIdentifier(c, out string guid, out long local) &&
+        AssetDatabase.GUIDToAssetPath(guid) == (string)task[key] && local == (long)task[key + "LocalId"];
+
+    static AnimatorController Merge(AnimatorController fx, AnimatorController add)
+    {
+        var merged = new AnimatorController();
+        AssetDatabase.CreateAsset(merged, Input + "/Merged" + Run + ".controller");
+        var groups = fx.parameters.Concat(add.parameters).GroupBy(p => p.name).ToArray();
+        if (groups.Any(g => g.Select(p => p.type).Distinct().Count() > 1))
+            throw new IOException("FX/Additive parameter type conflict.");
+        merged.parameters = groups.Select(g => g.First()).ToArray();
+        var layers = add.layers;
+        foreach (var layer in layers)
+            if (layer.syncedLayerIndex >= 0) layer.syncedLayerIndex += fx.layers.Length;
+        merged.layers = fx.layers.Concat(layers).ToArray();
+        EditorUtility.SetDirty(merged);
+        AssetDatabase.SaveAssets();
+        return merged;
+    }
+
+    static void FixHelpers(Animator a)
+    {
+        foreach (var name in new[] { "Spine", "Chest" })
+        {
+            var path = "AvatarDynamics/PB_Colliders/" + name;
+            var helper = a.transform.Find(path);
+            if (!helper || helper.childCount != 0 || helper.parent.Find("PB_" + name)) continue;
+            var bone = a.GetBoneTransform(name == "Spine" ? HumanBodyBones.Spine : HumanBodyBones.Chest);
+            if (!bone || bone == helper || bone.name != name) continue;
+            if (a.runtimeAnimatorController && a.runtimeAnimatorController.animationClips.Distinct().Any(c =>
+                AnimationUtility.GetCurveBindings(c).Concat(AnimationUtility.GetObjectReferenceCurveBindings(c))
+                    .Any(b => b.path == path))) continue;
+            helper.name = "PB_" + name;
+            Debug.Log("[VMB] Renamed duplicate helper " + path);
+        }
+    }
+}

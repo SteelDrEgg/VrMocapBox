@@ -61,6 +61,27 @@ namespace VrMocapBox.Integrations
         {
             profile = null;
             if (BuildCopy == null) return "Source\n" + Preview(((VmbFaceTracking)target).gameObject, out profile);
+            try
+            {
+                FaceProfile result = null;
+                var report = WithBuildCopy(((VmbFaceTracking)target).gameObject,
+                    (copy, _) => Preview(copy, out result));
+                profile = result;
+                return "NDMF preview\n" + report;
+            }
+            catch (Exception ex)
+            {
+                Debug.LogException(ex);
+                preview = null;
+                severity = MessageType.Error;
+                return "Analysis failed.";
+            }
+        }
+
+        // Consume generated assets synchronously. The preview scene and NDMF container
+        // are both destroyed before this method returns.
+        internal static T WithBuildCopy<T>(GameObject source, Func<GameObject, string, T> consume)
+        {
             var scene = EditorSceneManager.NewPreviewScene();
             string assets = null;
             try
@@ -71,19 +92,11 @@ namespace VrMocapBox.Integrations
                 if (string.IsNullOrEmpty(assets)) throw new IOException("Cannot create analysis folder.");
                 var parent = EditorUtility.CreateGameObjectWithHideFlags("Analysis", HideFlags.HideAndDontSave);
                 UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(parent, scene);
-                var copy = Instantiate(((VmbFaceTracking)target).gameObject, parent.transform);
+                var copy = Instantiate(source, parent.transform);
                 copy.transform.SetParent(null, true);
                 copy.SetActive(true);
-                if (!BuildCopy(copy, assets)) throw new InvalidOperationException("NDMF build failed.");
-                return "NDMF preview\n" + Preview(copy, out profile);
-            }
-            catch (Exception ex)
-            {
-                Debug.LogException(ex);
-                profile = null;
-                preview = null;
-                severity = MessageType.Error;
-                return "Analysis failed.";
+                if (BuildCopy != null && !BuildCopy(copy, assets)) throw new InvalidOperationException("NDMF build failed.");
+                return consume(copy, assets);
             }
             finally
             {

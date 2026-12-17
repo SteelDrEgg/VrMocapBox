@@ -1,6 +1,24 @@
 # VMB Face Profile Exporter
 
-将整个 `io.dregg.vmb.face` 目录复制到 Unity 工程的 `Packages/`，在角色根节点选择 **Add Component → VMB → VMB FT Exporter**。一个包同时提供自动导出和手动烘焙。运行时组件只保存数据。导出后在 Warudo 的 VMB Face Tracking 资源选择角色，Mapping 应显示 `(embedded)`。
+使用安装器安装，或将整个 `io.dregg.vmb.face` 目录复制到 Unity 工程的 `Packages/`。直接导出 Warudo 角色时无需添加组件。使用 Pumkin、分析面捕或手动烘焙时，在角色根节点选择 **Add Component → VMB → VMB FT Exporter**。导出后在 Warudo 的 VMB Face Tracking 资源选择角色，Mapping 应显示 `(embedded)`。
+
+## Warudo Exporter
+
+Windows 下在安装了 VRChat Avatars SDK 3.10.7 或更高版本的 Unity 2022 工程打开 **Tools → VMB → Warudo Exporter**。支持通过官方 SDK 后台生成 Humanoid 角色的 `.warudo`，无需 Pumkin。
+
+1. 确认自动找到的 Unity 2021.3.45f2，或用 **Select Unity.exe** 指定路径。
+2. 仅支持 **Warudo SDK 0.14.5.1**。建议点击 **Initialize from SDK ZIP** 直接选择官方原版 ZIP。也可以点击 **Initialize from SDK project** 选择完整解压且已关闭的工程根目录，须保留 `Library/PackageCache`。旧版专用工程请重新初始化。
+3. 工具在 `%LOCALAPPDATA%\VMB\Warudo` 下新建独立副本，检查锁定的 Git 提交、Mod Tool 包版本和 Warudo Core 单文件指纹。仅从原 Library 提取对应的 Mod Tool 作为内嵌包。首次导出时 Unity 可能需要联网获取其他依赖，并自动创建导出设置。成功后 **Settings** 自动折叠，需要检查时展开并使用 **Check setup**。重新初始化会保留旧目录。
+4. 保存源资源，关闭专用打包工程。将场景中带 VRChat 描述符的角色根节点拖入 **Avatar**，填写名称、作者和 **Version**（三段数字，默认 `1.0.0`）。可将 Project 中的 PNG 或 JPEG 贴图拖入 **Icon**，使用原图文件。切换角色会重置版本和图标。通过 **Output → Browse…** 选择目录，默认在“文档”下的 `Warudo Mods`，下次沿用上次选择。点击 **Export Warudo Mod**，同名文件需确认后才会在构建成功时替换。安装了受支持的 NDMF 时会在副本上构建一次，否则直接提取静态角色。仅检查迁移结果时可点击 **Advanced → Stage Warudo Task**。
+5. 保持 Unity 2022 打开，避免触发源工程脚本重编译。Unity 2021 自动导入、合并 FX 和 Additive、校验面捕目标、烘焙并回读 Profile，最后调用 UMod。窗口显示当前阶段。点击 **View Unity 2021 log** 查看本次后台日志，**Show last successful export** 定位最近一次成功的文件。每个 SDK 工程在下次后台构建启动时清理旧日志和状态文件。导出成功后删除本次构建副本。复制到输出目录失败时，窗口会显示已验证的构建副本路径，该文件保留供手动恢复。后台进程超时为 30 分钟。
+6. 源工程在阶段切换时检查取消请求，NDMF 执行期间需等到返回。后台运行时点击 **Cancel export** 可终止本次 Unity 2021。关闭窗口不会取消任务，重新打开可继续查看。源工程脚本重载或退出时会尝试终止后台任务。取消、超时或失败后，等后台退出再点击 **Export Warudo Mod** 重新导出。若提示工程占用，请先关闭占用专用副本的 Unity 或等待其他导出结束。
+7. NDMF 和源端迁移错误请查看 Unity 2022 Console。后台启动、迁移校验、Profile 烘焙及 SDK 打包错误请查看本次 Unity 2021 日志。失败或取消不会更新最近成功的文件。
+
+工具保留控制器的激活参数默认值。需要额外激活参数的角色请在运行时配置。Mustar 建议在 Warudo 插件中开启 **Eye Bone Tracking**。
+
+任务存放在专用工程的 `Assets/VmbInput`。每次成功暂存都会替换整个目录，请勿在其中存放自己的文件。隐藏文件 `.vmb-task.json` 记录任务 ID、角色、控制器路径和子资源 ID、目标统计、依赖 GUID 与跳过的脚本。`.profile.json` 保存面捕配置。若 GUID 与专用工程其他资源冲突，暂存会报错并保留原任务。
+
+请只使用可信源工程。导出会移除副本上的 MonoBehaviour，跳过普通脚本和 DLL。引用 UPM 版 lilToon 时，工具会将整个包（含编辑器脚本）复制到专用工程的 Packages，后续任务复用同版本包。不同版本请另行初始化工程。暂存阶段不合并 Additive，不修改面捕激活参数。
 
 ## Inspector 诊断
 
@@ -33,7 +51,7 @@
 1. 准备好 Mod 目录下的 `Character.prefab`，保存并退出 Prefab 编辑模式。建议先保存工程，首次烘焙会触发 Unity 脚本编译。
 2. 在组件点击 **Bake Profile**（有 VRChat SDK 时位于 **Advanced**），选择 Assets 下直接包含 Character.prefab 的目录。有原生 Descriptor 时，按源角色的相对 Mesh 路径与目标 Prefab 核对参数和形态键。检查 Console 中的跳过项再确认。没有可用的 Descriptor 时，选择已有的 VMB Profile v1 JSON，此路径校验配置格式，目标匹配由 Warudo 检查。
 3. 等待 Console 出现 `[VMB] Baked profile into` 后再用官方 SDK 打包。保留同目录下的 `VmbProfile_<Prefab GUID>.cs` 和 .meta。再次烘焙会更新目标 Prefab 上的同一组件。移除源组件不会撤销已经写入的副本。
-4. 官方 SDK 0.12.0、Unity 2021.3.45f2 可独立安装此包。无需 Pumkin、NDMF 或 VRChat SDK 即可使用 JSON 路径。其他 Editor 工具可调用 `VrMocapBox.Integrations.ManualBake.Bake("Assets/MyMod", json)`。第一次生成脚本时异步完成，不可紧接调用就开始打包。
+4. 在 Unity 2021.3.45f2 的官方 SDK 工程中，无需 Pumkin、NDMF 或 VRChat SDK 即可使用 JSON 路径。其他 Editor 工具可调用 `VrMocapBox.Integrations.ManualBake.Bake("Assets/MyMod", json)`。第一次生成脚本时异步完成，不可紧接调用就开始打包。
 
 ## 提取时机
 

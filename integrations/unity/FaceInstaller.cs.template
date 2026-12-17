@@ -68,41 +68,15 @@ namespace VrMocapBox
                 var message = remove
                     ? "Remove VMB FT Exporter components from avatars first to avoid Missing Script. Scenes and prefabs will not be edited."
                     : action + " FT Exporter " + (current == null ? "" : current + " to ") + Version + "?";
-                if (current != null) message += "\nThe current package will be moved to VmbFaceBackups/.";
+                if (remove) message += "\nThe installed package will be deleted without a backup.";
                 if (!Application.isBatchMode && !EditorUtility.DisplayDialog("VMB FT Exporter", message, action, "Cancel")) return;
 
-                string stage = Path.GetFullPath("Temp/VmbFace-" + Guid.NewGuid().ToString("N"));
-                try
+                if (remove)
                 {
-                    if (!remove)
-                    {
-                        Directory.CreateDirectory(stage);
-                        using (var archive = new ZipArchive(new MemoryStream(Convert.FromBase64String(Data))))
-                            archive.ExtractToDirectory(stage);
-                        if (ReadVersion(stage) != new Version(Version)) throw new InvalidDataException("Unexpected package version.");
-                    }
-                    string backup = null;
-                    if (current != null)
-                    {
-                        Directory.CreateDirectory("VmbFaceBackups");
-                        backup = "VmbFaceBackups/" + Id + "-" + current + "-" + Guid.NewGuid().ToString("N");
-                        Directory.Move(Target, backup);
-                        Debug.Log("[VMB] Backup: " + backup);
-                    }
-                    if (!remove)
-                    {
-                        try { Directory.Move(stage, Target); }
-                        catch
-                        {
-                            if (backup != null && !Directory.Exists(Target)) Directory.Move(backup, Target);
-                            throw;
-                        }
-                    }
+                    CheckLinks(Target);
+                    Directory.Delete(Target, true);
                 }
-                finally
-                {
-                    if (Directory.Exists(stage)) Directory.Delete(stage, true);
-                }
+                else InstallPackage(current != null);
                 EditorPrefs.SetBool(Dismissed, remove);
                 Debug.Log(remove ? "[VMB] Uninstalled FT Exporter" : "[VMB] Installed FT Exporter " + Version);
                 UnityEditor.PackageManager.Client.Resolve();
@@ -113,6 +87,78 @@ namespace VrMocapBox
                 Debug.LogWarning("[VMB] " + error.Message);
                 if (!automatic) EditorUtility.DisplayDialog("VMB FT Exporter", error.Message, "OK");
             }
+        }
+
+        static void InstallPackage(bool upgrade)
+        {
+            var work = Path.GetFullPath("Temp/VmbFace-" + Guid.NewGuid().ToString("N"));
+            var stage = Path.Combine(work, "new");
+            var backup = Path.Combine(work, "previous");
+            bool keep = false;
+            try
+            {
+                Directory.CreateDirectory(stage);
+                using (var archive = new ZipArchive(new MemoryStream(Convert.FromBase64String(Data))))
+                    archive.ExtractToDirectory(stage);
+                if (ReadVersion(stage) != new Version(Version)) throw new InvalidDataException("Unexpected package version.");
+                if (!upgrade)
+                {
+                    Directory.Move(stage, Target);
+                    return;
+                }
+
+                // Replacing the registered package root can hang Unity 2022.3 during Resolve.
+                Mirror(Target, backup);
+                try { Mirror(stage, Target); }
+                catch (Exception update)
+                {
+                    try { Mirror(backup, Target); }
+                    catch (Exception restore)
+                    {
+                        keep = true;
+                        throw new AggregateException("Rollback failed. Copy the previous package before closing Unity: " + backup, update, restore);
+                    }
+                    throw;
+                }
+            }
+            finally
+            {
+                if (!keep && Directory.Exists(work))
+                {
+                    try { Directory.Delete(work, true); }
+                    catch (Exception e) { Debug.LogWarning("[VMB] Could not remove " + work + ": " + e.Message); }
+                }
+            }
+        }
+
+        static void CheckLinks(string folder)
+        {
+            foreach (var entry in Directory.GetFileSystemEntries(folder))
+            {
+                var attributes = File.GetAttributes(entry);
+                if ((attributes & FileAttributes.ReparsePoint) != 0)
+                    throw new IOException("Linked package entry: " + entry);
+                if ((attributes & FileAttributes.Directory) != 0) CheckLinks(entry);
+            }
+        }
+
+        // The backup pass also rejects nested links before any installed file is changed.
+        static void Mirror(string source, string destination)
+        {
+            Directory.CreateDirectory(destination);
+            foreach (var entry in Directory.GetFileSystemEntries(source))
+            {
+                var attributes = File.GetAttributes(entry);
+                if ((attributes & FileAttributes.ReparsePoint) != 0)
+                    throw new IOException("Linked package entry: " + entry);
+                var target = Path.Combine(destination, Path.GetFileName(entry));
+                if ((attributes & FileAttributes.Directory) != 0) Mirror(entry, target);
+                else File.Copy(entry, target, true);
+            }
+            foreach (var file in Directory.GetFiles(destination))
+                if (!File.Exists(Path.Combine(source, Path.GetFileName(file)))) File.Delete(file);
+            foreach (var folder in Directory.GetDirectories(destination))
+                if (!Directory.Exists(Path.Combine(source, Path.GetFileName(folder)))) Directory.Delete(folder, true);
         }
     }
 }

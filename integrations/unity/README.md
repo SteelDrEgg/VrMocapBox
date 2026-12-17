@@ -1,8 +1,10 @@
 # Unity 发布包
 
+安装 0.2.0 后，在 Unity 2022 中打开 **Tools → VMB → Warudo Exporter** 即可直接导出角色。首次使用需准备 Unity 2021.3.45f2 和 Warudo SDK 0.14.5.1。详见[导出步骤](io.dregg.vmb.face/README.md#warudo-exporter)。
+
 ## Unity 自定义包
 
-运行 `./integrations/unity/BuildUnityPackage.ps1` 生成 `artifacts/unity/io.dregg.vmb.face-0.1.0.unitypackage`。默认使用 Unity 2021.3.45f2，可用 `-Unity` 指定编辑器路径。
+运行 `./integrations/unity/BuildUnityPackage.ps1` 生成 `artifacts/unity/io.dregg.vmb.face-0.2.0.unitypackage`。默认使用 Unity 2021.3.45f2，可用 `-Unity` 指定编辑器路径。
 
 双击安装包，点击 **Import**，等待 Unity 编译后选择 **Install**。也可通过 **Tools → VMB → Install FT Exporter** 安装。安装器将同版本 ZIP 解压至 `Packages/io.dregg.vmb.face`。安装器和 ZIP 两种安装方式只选一种。
 
@@ -12,7 +14,7 @@
 
 - **升级**　导入新版 `.unitypackage`，允许更新安装器脚本，选择 **Upgrade**。无需移除 Avatar 上的组件。同版本和更高版本保持原样。
 - **卸载**　先从场景和 prefab 中移除 **VMB FT Exporter** 组件并保存，避免出现 Missing Script。再选择 **Tools → VMB → Uninstall FT Exporter**，确认后等待 Unity 完成编译。最后可删除 `Assets/VMB/FTInstaller`。如果菜单不存在，重新导入安装器即可。
-- **备份**　升级和卸载会将原包完整移至工程根目录的 `VmbFaceBackups/`，具体路径见 Console。安装器不会编辑场景、prefab 或外部 Profile。确认不再需要旧包后可自行清理备份。
+- **临时备份**　升级时将旧包复制到工程的 `Temp/VmbFace-*/previous/`，在原目录更新文件。写入失败时自动回滚，升级成功或回滚成功后清理临时目录。若回滚也失败，请在关闭 Unity 前按 Console 提示复制旧包。卸载直接删除插件包。已有的 `VmbFaceBackups/` 保持原样。
 - **开发安装**　目录联接和外部 UPM 依赖需沿用原安装方式管理。不要删除目录联接中的源码。
 
 Pumkin 1.6.2 配合 uMod 时，直接将带 asmdef 的载体源码放在 Assets 下可能导致打包跳过脚本。请保留安装器选择的 Packages 路径。
@@ -23,6 +25,6 @@ Pumkin 1.6.2 配合 uMod 时，直接将带 asmdef 的载体源码放在 Assets 
 
 ## UPM 压缩包
 
-在仓库根目录运行 `./integrations/unity/Build.ps1`。脚本从 `package.json` 读取包名和版本，生成 `artifacts/unity/io.dregg.vmb.face-0.1.0.zip`。
+在仓库根目录运行 `./integrations/unity/Build.ps1`。脚本从 `package.json` 读取包名和版本，生成 `artifacts/unity/io.dregg.vmb.face-0.2.0.zip`。
 
 将压缩包解压到 Unity 工程的 `Packages/io.dregg.vmb.face/`，确认 `package.json` 直接位于该目录。若该目录是开发用的目录联接，请勿覆盖。具体操作见[自动导出和手动烘焙说明](io.dregg.vmb.face/README.md)。
