@@ -7,6 +7,8 @@ using VrMocapBox.Integrations;
 using VrMocapBox.Osc;
 using VrMocapBox.OscTransport;
 
+VrcftTests.Run();
+ProfileTests.Run();
 var stream = new FaceStream();
 var mirrorInput = Enum.GetNames<FaceKey>().Select((name, i) => (name, i))
     .ToDictionary(p => p.name, p => (p.i + 1) / 100f);
@@ -83,7 +85,7 @@ foreach (string[] invalid in new string[][] { ["+"], ["1","2"], ["input"], ["NaN
 var combinedRule = new FaceRule { target = "x", combine = "Multiply", min = -.1f, max = .4f,
     terms = [Expression.Input("JawOpen", 2), Expression.Input("EyeClosedLeft", 1, true)] };
 new FaceProfile { version = 1, rules = [combinedRule] }.Validate();
-foreach (int unsupported in new[] { 0, 2, 3 })
+foreach (int unsupported in new[] { 0, 3 })
 {
     try { new FaceProfile { version = unsupported, rules = [lid] }.Validate(); throw new Exception("Accepted unsupported version"); }
     catch (FormatException) { }
@@ -126,13 +128,14 @@ if (args.Length >= 2 && args[0] == "--profile")
 {
     var exported = JsonSerializer.Deserialize<FaceProfile>(File.ReadAllText(args[1]), new JsonSerializerOptions { IncludeFields = true });
     exported.Validate();
-    foreach (var term in exported.rules.SelectMany(r => r.terms))
+    foreach (var term in (exported.rules ?? []).SelectMany(r => r.terms))
         Check(Enum.TryParse<FaceKey>(term.key, out _), "Unknown VMB input " + term.key);
-    Console.WriteLine($"Validated {exported.rules.Length} exported rules");
+    Console.WriteLine($"Validated {exported.TargetCount} {exported.mode ?? "native"} targets");
     if (args.Length == 3)
     {
         var baseline = JsonSerializer.Deserialize<FaceProfile>(File.ReadAllText(args[2]), new JsonSerializerOptions { IncludeFields = true });
         baseline.Validate();
+        Check(!exported.IsVrcft && !baseline.IsVrcft, "reference parity requires native profiles");
         Check(baseline.rules.Length == exported.rules.Length, "different target count");
         var random = new Random(42);
         // Compare valid UE frames. Only gaze and normalized pupils are signed.

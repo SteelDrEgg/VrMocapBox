@@ -1,8 +1,12 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using UnityEditor;
+using UnityEditor.Animations;
 using UnityEngine;
 using Descriptor = VRC.SDK3.Avatars.Components.VRCAvatarDescriptor;
+using Parameters = VRC.SDK3.Avatars.ScriptableObjects.VRCExpressionParameters;
+using ParamType = UnityEngine.AnimatorControllerParameterType;
 
 namespace VrMocapBox.Integrations
 {
@@ -120,11 +124,100 @@ namespace VrMocapBox.Integrations
                         throw new Exception(mode + " " + s.Report);
                 }
                 Debug.Log("[VMB] Multi-mesh fixture passed: " + snapshot.Report);
+                CheckVrcft(root, d);
             }
             finally
             {
                 UnityEngine.Object.DestroyImmediate(root);
                 UnityEngine.Object.DestroyImmediate(mesh);
+            }
+        }
+
+        private static void CheckVrcft(GameObject root, Descriptor d)
+        {
+            var component = root.AddComponent<VmbFaceTracking>();
+            var expressions = ScriptableObject.CreateInstance<Parameters>();
+            var fx = new AnimatorController();
+            var additive = new AnimatorController();
+            AnimatorController worker = null;
+            var path = AssetDatabase.GenerateUniqueAssetPath("Assets/VmbProfileSmoke.controller");
+            try
+            {
+                const string jaw = "Avatar/FT/v2/JawOpen", menu = "Menu/Enable";
+                Parameters.Parameter Bool(string name, float value = 0) => new Parameters.Parameter {
+                    name = name, valueType = Parameters.ValueType.Bool, networkSynced = true, defaultValue = value };
+                expressions.parameters = new[] {
+                    new Parameters.Parameter { name = jaw, valueType = Parameters.ValueType.Float, networkSynced = false },
+                    Bool("v2/JawX1"), Bool("v2/JawX2"), Bool("v2/JawXNegative"), Bool("EyeTrackingActive"),
+                    Bool(menu, 1), Bool("Drive/FT/v2/JawOpen")
+                };
+                AnimatorControllerParameter Target(string name, ParamType type = ParamType.Float) =>
+                    new AnimatorControllerParameter { name = name, type = type };
+                fx.parameters = new[] {
+                    Target("v2/JawX1"), Target("v2/JawX2"), Target("v2/JawXNegative", ParamType.Bool),
+                    Target("v2/JawX"), Target("EyeTrackingActive"), Target(menu), Target("Drive/FT/v2/JawOpen")
+                };
+                additive.parameters = new[] { Target(jaw) };
+                d.expressionParameters = expressions;
+                d.baseAnimationLayers = new[] {
+                    new Descriptor.CustomAnimLayer { type = Descriptor.AnimLayerType.FX, animatorController = fx },
+                    new Descriptor.CustomAnimLayer { type = Descriptor.AnimLayerType.Additive, animatorController = additive }
+                };
+                d.enableEyeLook = false;
+                d.enableFaceTracking = false;
+                FaceProfile Analyze() => FaceAnalysis.Analyze(root, component, new DescriptorSnapshot { Preview = true });
+                void Reject(Action action, string error)
+                {
+                    try { action(); }
+                    catch (InvalidOperationException e) when (e.Message.Contains(error)) { return; }
+                    throw new Exception("Expected rejection: " + error);
+                }
+                var snapshot = new DescriptorSnapshot { Preview = true };
+                var profile = FaceAnalysis.Analyze(root, component, snapshot);
+                if (!profile.IsVrcft || !profile.parameters.Select(p => p.name).SequenceEqual(
+                    expressions.parameters.Take(5).Select(p => p.name)) || snapshot.TrackingDefaults.Single().name != menu)
+                    throw new Exception("Incorrect VRCFT input selection: " + snapshot.Report);
+                worker = AnimatorController.CreateAnimatorControllerAtPath(path);
+                worker.parameters = fx.parameters.Concat(additive.parameters).ToArray();
+                VrcftTargets.Validate(worker, profile, Debug.Log, snapshot.TrackingDefaults);
+                if (worker.parameters.Single(p => p.name == menu).defaultFloat != 1 ||
+                    fx.parameters.Single(p => p.name == menu).defaultFloat != 0)
+                    throw new Exception("Expression default was not isolated to the exported copy.");
+                worker.AddParameter("IsLocal", ParamType.Bool);
+                worker.AddParameter("TrackingType", ParamType.Int);
+                FaceParameter[] Defaults() => VrcftTargets.Plan(new[] { worker }, profile,
+                    Array.Empty<FaceParameter>(), Debug.Log, Debug.LogWarning);
+                if (Defaults().Single().name != "IsLocal") throw new Exception("Unexpected built-in defaults");
+                var machine = worker.layers[0].stateMachine;
+                machine.AddState("Running").AddTransition(machine.AddState("Init"))
+                    .AddCondition(AnimatorConditionMode.Equals, 0, "TrackingType");
+                VrcftTargets.Validate(worker, profile, Debug.Log, Defaults());
+                if (!worker.parameters.Single(p => p.name == "IsLocal").defaultBool ||
+                    worker.parameters.Single(p => p.name == "TrackingType").defaultInt != 3 || Defaults().Length != 0)
+                    throw new Exception("Local Humanoid initialization mismatch");
+                Reject(() => VrcftTargets.Validate(fx, profile, Debug.Log), jaw);
+                additive.parameters = new[] { Target(jaw, ParamType.Bool) };
+                Reject(() => Analyze(), "type mismatch");
+                additive.parameters = new[] { Target(jaw), Target(menu, ParamType.Bool) };
+                Reject(() => Analyze(), "type conflict");
+                additive.parameters = new[] { Target(jaw) };
+                component.Mode = FaceTrackingMode.Native;
+                Reject(() => Analyze(), "Native face tracking");
+                component.Mode = FaceTrackingMode.Auto;
+                d.enableFaceTracking = true;
+                if (Analyze().IsVrcft) throw new Exception("Auto ignored valid native mappings.");
+                d.faceTrackingBlendshapesSetList.Clear();
+                Reject(() => Analyze(), DescriptorSnapshot.InvalidMappings);
+                component.Mode = FaceTrackingMode.VRCFT;
+                if (!Analyze().IsVrcft) throw new Exception("Explicit VRCFT mode ignored.");
+                Debug.Log("[VMB] VRCFT fixture passed: " + snapshot.Report);
+            }
+            finally
+            {
+                if (worker) AssetDatabase.DeleteAsset(path);
+                UnityEngine.Object.DestroyImmediate(fx);
+                UnityEngine.Object.DestroyImmediate(additive);
+                UnityEngine.Object.DestroyImmediate(expressions);
             }
         }
     }

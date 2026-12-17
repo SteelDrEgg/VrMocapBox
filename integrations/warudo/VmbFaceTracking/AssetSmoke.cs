@@ -114,7 +114,7 @@ namespace VrMocapBox.Integrations
                 var profile = JsonConvert.DeserializeObject<FaceProfile>(File.ReadAllText(exported));
                 profile.Validate();
                 new FaceDriver(loaded.Animator, profile);
-                Debug.Log($"[VMB] PASS exported profile v{profile.version}: {profile.rules.Length} targets, eyes={profile.eyeBones != null}");
+                Debug.Log($"[VMB] PASS exported profile v{profile.version}: {profile.TargetCount} targets, eyes={profile.eyeBones != null}");
             }
             if (Context.AssetTypeRegistry.GetRegisteredTypes().Values
                 .Count(meta => meta.Type.FullName == typeof(VmbFaceTrackingAsset).FullName) != 1)
