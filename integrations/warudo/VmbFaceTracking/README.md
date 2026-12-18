@@ -1,6 +1,6 @@
 # VMB Face Tracking · Warudo
 
-角色导出和连接步骤见 [Warudo 面捕指南](../../../docs/warudo.md)。用户版为 Warudo 插件 Mod，开发时也可使用 [Playground](https://docs.warudo.app/docs/scripting/playground)。
+本目录维护 VMB 协议 v1 接收器、角色绑定和输入校准。插件 Mod 与开发用 [Playground](https://docs.warudo.app/docs/scripting/playground) 共用运行时代码。导出与接收之间的契约见 [Warudo 集成架构](../../../docs/warudo.md)。
 
 ## 插件 Mod
 
@@ -32,13 +32,13 @@
 
 脚本写入工程内的 Assets/VmbFaceTracking 和 Assets/Editor/BuildReceiver.cs。输出位于工程的 Output/VmbFaceTracking.warudo，日志为 BuildReceiver.log。不要在角色制作工程或已复制 Playground 源码的工程运行。
 
-升级测试可加 `-Test009`，将 Mod 和插件版本都设为 0.0.9。它和 0.1.0 的配置字段相同。测试包使用相同的输出路径，另存后去掉该参数重新构建正式包。
+升级测试可加 `-Test009`，将 Mod 和插件版本都设为 0.0.9。测试包使用当前源码和相同的输出路径，另存后去掉该参数重新构建正式包。
 
 此版本 uMod 编译时引用合并版 UnityEngine，SDK 的 CharacterAsset.Animator 引用分模块的 UnityEngine.AnimationModule。构建器用 Unity 自带的 Mono.Cecil 临时调整 Library/ScriptAssemblies 中 Warudo.Plugins.Core 的编译引用，在 finally 中恢复。若 Unity 意外退出，请在专用工程重新生成 Library。插件运行时使用 JsonUtility 读取载体，通过 PersistentDataManager 访问外部配置。
 
 `-EmbedProbe` 生成独立 ID 的 VmbEmbedTest.warudo，依赖专用测试角色和配置，仓库不提供测试角色。只安装在测试环境，观察 Player.log 中六次 Embedded PASS 后移走测试包。若同名 Mod 热更新后未出现插件注册日志，重启 Warudo 复核。
 
-**镜像追踪（Mirror Tracking）** 默认关闭。开启后左右表情、下颌、舌头和双眼互换，水平视线反向。设置随接收器保存，对内嵌和外部 Profile 均生效。UE Values 始终显示原始输入。
+**Mirror Tracking** 默认关闭。开启后左右表情、下颌、舌头和双眼互换，水平视线反向。该设置随接收器保存，对内嵌和外部 Profile 均生效。Input Mapping 预览显示镜像前的数据。
 
 ## Playground 安装和使用
 
@@ -63,7 +63,7 @@ $root = 'integrations/warudo/VmbFaceTracking'
 
 On 优先使用 eyeBones 或 optionalEyeBones。旧配置两者都缺失时采用水平 30°、垂直 25° 的默认限位，Profile Status 显示 Eye bones: default limits。缺少 Humanoid 双眼时只跳过眼骨，其他表情继续工作。
 
-接收器支持 [Unity 自动导出的 Profile v1](../../unity/io.dregg.vmb.face/README.md)。安装脚本保留用户另存的 JSON。
+接收器兼容 v1 的 Native 规则和 [Unity 导出器](../../unity/io.dregg.vmb.face/README.md) 生成的 v2 配置。VRCFT 模式按 parameters 绑定 Animator Float 和 Bool，保留角色 FX 的解码逻辑。安装脚本保留用户另存的 JSON。
 
 - [协议 v1](../../../docs/vmb-protocol.md) 的 OSC 消息可跨数据报。仅在 Face/End 提交，忽略 Head。首个 Hello 前正常接收，版本错误后等待版本 1。未提交的数据 250 ms 后丢弃。500 ms 无有效标量帧时复位已驱动的目标，收到下一帧自动恢复。
 - 每帧重新计算。缺键不沿用旧值，对线性公式贡献为零。显式零在预览中显示为 0。协议仅在 End 携带序号，没有每个分片的编号，无法保证识别所有丢失或乱序。不要混发多个来源。

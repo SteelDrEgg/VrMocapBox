@@ -1,6 +1,6 @@
 # Unity 发布包
 
-安装 0.2.0 后，在 Unity 2022 中打开 **Tools → VMB → Warudo Exporter** 即可直接导出角色。首次使用需准备 Unity 2021.3.45f2 和 Warudo SDK 0.14.5.1。详见[导出步骤](io.dregg.vmb.face/README.md#warudo-exporter)。
+本目录维护 Warudo Exporter 的 UPM 源码和安装器。Unity 2022 在角色工程中处理构建副本，Unity 2021.3.45f2 在独立的 Warudo SDK 0.14.5.1 工程中打包。普通导出不依赖面捕组件。参见[导出流程与诊断](io.dregg.vmb.face/README.md#warudo-exporter)和[跨组件设计](../../docs/warudo.md)。
 
 ## Unity 自定义包
 

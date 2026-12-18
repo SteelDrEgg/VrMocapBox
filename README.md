@@ -37,7 +37,7 @@ dotnet run --project src/VrMocapBox.App
 The documentation is in Chinese.
 
 - [Usage](docs/usage.md): getting started and common setups
-- [Warudo face tracking](docs/warudo.md) for avatars with native VRChat face tracking
+- [Warudo integration](docs/warudo.md) covers standalone avatar export, optional Native and VRCFT profiles, and input calibration.
 - [Reference](docs/reference.md): UI, command line, profile format, firewall
 - [Design](docs/design.md)
 - [VMB protocol](docs/vmb-protocol.md)

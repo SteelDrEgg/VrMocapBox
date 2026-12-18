@@ -107,7 +107,7 @@ VMC 的骨骼是局部旋转，所以手指会跟着身体的手走。`Root` 和
 
 根据接收端选择面捕输出。
 
-- **VMB 面捕**适用于 VMB Face Tracking 插件。使用支持 VRChat 原生面捕的角色时，参见 [Warudo 面捕指南](warudo.md)。
+- **VMB 面捕**输出向 Warudo 的 VMB Face Tracking 插件发送统一面捕帧。Native 与 VRCFT 角色使用同一种输出，驱动方式由角色的 [Face Profile](warudo.md#face-profile-契约) 决定。
 - **iFacialMocap** 输出 ARKit 52。发给 Warudo 时，目标填 Warudo 所在的电脑，在 Warudo 里把 iPhone 地址填成运行 VrMocapBox 的电脑。同一台电脑上的 iFacialMocap 输入和输出不能同时使用端口 49983。
 - **VMC 面捕**使用 Perfect Sync 形态键，详见 [VMC 适配器](../src/VrMocapBox.Adapters.Vmc/README.md)。
 

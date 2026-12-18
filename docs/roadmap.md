@@ -11,7 +11,7 @@
 | VMB 协议 | 追踪器（含速度和设备信息）、姿态、面捕的输入和输出，跨机器转发 |
 | SteamVR | 设备输入；虚拟追踪器输出（附带的 VMB 驱动，自动下发房间矩阵）；`steamvr.vrsettings` 无头显选项 |
 | 面捕 | iFacialMocap 输入和输出、VMC Perfect Sync 输入和输出、PaperTracker 输入、VRCFT 输入 |
-| [Warudo 面捕](warudo.md) | Unity 导出原生面捕配置，Warudo 插件通过 VMB 面捕协议驱动角色 |
+| [Warudo 集成](warudo.md) | Unity 直接导出普通角色或带 Native / VRCFT 配置的角色，Warudo 插件负责输入校准与动画驱动 |
 | 界面 | Avalonia 图形界面（中文、英文）、命令行 `vrmocapbox-cli` |
 
 ## 待实机核对

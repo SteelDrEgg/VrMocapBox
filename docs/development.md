@@ -147,7 +147,7 @@ GitHub Release 使用 `release-YYYY.MM.N`，月份补零，月内序号从 1 开
 - **VMB**　同步修改 [Directory.Build.props](../Directory.Build.props) 的 `VersionPrefix` 和 [release.json](../release.json) 的 `components.vmb.version`。源码、内置驱动和本体构建配置变化时递增版本。用 `./build.ps1 -Official` 验证正式版。
 - **Warudo**　同步修改 `VmbFaceTracking.cs` 的 Version 和 `BuildReceiver.cs` 的 ModVersion，按照 [Mod 构建说明](../integrations/warudo/VmbFaceTracking/README.md) 使用独立 SDK 工程。
 - **Unity**　修改 `integrations/unity/io.dregg.vmb.face/package.json` 的 version。按 [Unity 构建说明](../integrations/unity/README.md) 导出安装器和 ZIP。
-- **共享代码**　修改 FaceProfile.cs 时同时更新两个 FT 组件。协议或 Profile 格式变更时同步核对清单的 compatibility 和实机兼容性。
+- **共享代码**　修改两个组件共用的 Editor/Shared 源码时，核对双方构建输入并同步更新产物。0.2.0 的清单使用 `faceProfile = 2` 和 `vmbProtocol = 1`。接收器仍兼容 v1 角色和外部 JSON。
 
 以下示例同时更新两个本地组件。单独更新时只运行对应构建命令，并只传对应的入库参数。禁止使用测试包或探针。
 
