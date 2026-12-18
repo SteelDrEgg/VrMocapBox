@@ -6,6 +6,7 @@ namespace VrMocapBox.Integrations
     using System.Linq;
     using System.Net;
     using System.Net.Sockets;
+    using System.Runtime.CompilerServices;
     using Cysharp.Threading.Tasks;
     using Newtonsoft.Json;
     using UnityEngine;
@@ -108,6 +109,35 @@ namespace VrMocapBox.Integrations
         private EyeBoneMode appliedEyeMode;
         private CharacterAsset previous;
         private Animator profileAnimator;
+        // Warudo can leave Direct Blend Tree defaults bound to the wrong channels
+        // during character setup. Let the graph evaluate once before rebinding.
+        // Share this guard across profile reloads and receivers without retaining avatars.
+        private sealed class ControllerBinding
+        {
+            public RuntimeAnimatorController Controller;
+            public int Frame;
+            public bool Ready;
+        }
+        private static readonly ConditionalWeakTable<Animator, ControllerBinding> bindings =
+            new ConditionalWeakTable<Animator, ControllerBinding>();
+
+        private static bool PrepareController(Animator animator)
+        {
+            var controller = animator.runtimeAnimatorController;
+            if (!controller || !animator.isActiveAndEnabled || !animator.isInitialized) return false;
+            var state = bindings.GetValue(animator, _ => new ControllerBinding());
+            if (state.Controller != controller)
+            {
+                state.Controller = controller;
+                state.Frame = Time.frameCount;
+                state.Ready = false;
+            }
+            if (state.Ready) return true;
+            if (state.Frame == Time.frameCount) return false;
+            animator.Rebind();
+            state.Ready = true;
+            return true;
+        }
         internal static Animator AnimatorOf(CharacterAsset character) =>
             character?.Animator;
         internal string EmbeddedJson { get; private set; }
@@ -223,11 +253,16 @@ namespace VrMocapBox.Integrations
             {
                 try
                 {
-                    driver = new FaceDriver(animator, profile, EyeBones);
-                    appliedEyeMode = EyeBones;
-                    binding = "Ready: " + profile.TargetCount + (profile.IsVrcft ? " VRCFT inputs" : " targets");
-                    if (EmbeddedJson != null) binding += " (embedded)";
-                    Debug.Log($"[VMB] {binding}" + (EmbeddedJson == null ? $" ({Profile})" : ""));
+                    if (profile.IsVrcft && !PrepareController(animator)) binding = "Waiting for Animator";
+                    else
+                    {
+                        driver = new FaceDriver(animator, profile, EyeBones);
+                        appliedEyeMode = EyeBones;
+                        refresh = 0;
+                        binding = "Ready: " + profile.TargetCount + (profile.IsVrcft ? " VRCFT inputs" : " targets");
+                        if (EmbeddedJson != null) binding += " (embedded)";
+                        Debug.Log($"[VMB] {binding}" + (EmbeddedJson == null ? $" ({Profile})" : ""));
+                    }
                 }
                 catch (Exception e) { binding = e.Message; retry = now + 1; }
             }

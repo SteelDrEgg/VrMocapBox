@@ -31,6 +31,8 @@ VMB 面捕帧 → Input Mapping → Mirror Tracking → 当前 Profile 的驱动
 - **Native** 根据规则计算目标值。形态键使用相对路径定位渲染器，归一化结果乘 100。公式、集合权重和限幅见 [Native 规则](../integrations/unity/io.dregg.vmb.face/README.md#native-规则v1-和-v2)。
 - **VRCFT** 从构建后的 Expression Parameters 记录支持的参数名、类型和默认值，再与最终 Animator 核对。接收器只写清单中的输入，由角色 FX 负责解码、平滑和组合修正。这里的 VRCFT 指角色使用的参数约定，VMB 的输入来源可以是其他设备。
 
+首次绑定 VRCFT 角色时，接收器等 Animator 初始化后再跨一帧执行一次 `Animator.Rebind()`，避免 Warudo 加载角色后出现 Direct Blend Tree 输出异常。重新绑定会重置动画状态。同一 Animator 和控制器连续使用期间，重载 Profile、切换镜像和恢复数据流都不会再次触发。Native 路径跳过此步骤。
+
 兼容范围限于本工具导出的角色。接收器不会扫描第三方 Animator 推测参数，也不完整模拟 VRChat 菜单和 Parameter Driver。依赖运行时切换的角色需要单独检查激活参数与 FX 初始状态。
 
 ## 构建与验证

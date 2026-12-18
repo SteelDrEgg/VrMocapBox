@@ -167,6 +167,17 @@ namespace VrMocapBox.Integrations
             if (phase != 3)
             {
                 Value("JawOpen", .8f * strength);
+                if (Sample == "Mustar")
+                {
+                    float weight = phase == 1 || phase == 2 ? .04f : phase == 6 ? .2f : 0f;
+                    Value("MouthStretchLeft", weight);
+                    Value("MouthStretchRight", weight);
+                    Value("MouthRaiserLower", weight);
+                    Value("LipPuckerUpperLeft", weight);
+                    Value("LipPuckerUpperRight", weight);
+                    Value("LipPuckerLowerLeft", weight);
+                    Value("LipPuckerLowerRight", weight);
+                }
                 Value("JawLeft", .6f * strength);
                 Value("MouthFrownLeft", .6f * strength);
                 Value("MouthCornerPullRight", .8f * strength);
@@ -249,6 +260,17 @@ namespace VrMocapBox.Integrations
             Debug.Log($"[VMB02] {Sample} {Phases[phase]} live={receiver.Stream.Live} eye={eye:F1} " +
                 $"shapes={changes.Count} {string.Join(" ", changes.Take(28))} | {string.Join(" ", values)}");
             if (receiver.Stream.Live != (phase != 5 && phase != 7)) throw new Exception("Unexpected receiver state");
+            if (Sample == "Mustar" && phase != 3 && phase != 5 && phase != 7)
+            {
+                var body = Animator.GetComponentsInChildren<SkinnedMeshRenderer>(true).First(r => r.name == "Body");
+                float expected = phase == 1 || phase == 2 ? 4 : phase == 6 ? 20 : 0;
+                foreach (var key in new[] { "MouthStretchLeft", "MouthStretchRight", "MouthRaiserLower", "LipPucker" })
+                {
+                    int id = body.sharedMesh.GetBlendShapeIndex("FT_" + key);
+                    if (id < 0 || Math.Abs(body.GetBlendShapeWeight(id) - expected) > 1)
+                        throw new Exception("Unexpected Mustar weight: " + key + " at " + Phases[phase]);
+                }
+            }
             if (phase == 1 || phase == 2)
             {
                 string blink = phase == 1 ? "EyeClosedLeft=" : "EyeClosedRight=";
