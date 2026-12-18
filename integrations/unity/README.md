@@ -4,7 +4,7 @@
 
 ## Unity 自定义包
 
-运行 `./integrations/unity/BuildUnityPackage.ps1` 生成 `artifacts/unity/io.dregg.vmb.face-0.2.0.unitypackage`。默认使用 Unity 2021.3.45f2，可用 `-Unity` 指定编辑器路径。
+运行 `./integrations/unity/BuildUnityPackage.ps1` 生成 `artifacts/unity/io.dregg.vmb.face-0.2.1.unitypackage`。默认使用 Unity 2021.3.45f2，可用 `-Unity` 指定编辑器路径。
 
 双击安装包，点击 **Import**，等待 Unity 编译后选择 **Install**。也可通过 **Tools → VMB → Install FT Exporter** 安装。安装器将同版本 ZIP 解压至 `Packages/io.dregg.vmb.face`。安装器和 ZIP 两种安装方式只选一种。
 
@@ -25,6 +25,6 @@ Pumkin 1.6.2 配合 uMod 时，直接将带 asmdef 的载体源码放在 Assets 
 
 ## UPM 压缩包
 
-在仓库根目录运行 `./integrations/unity/Build.ps1`。脚本从 `package.json` 读取包名和版本，生成 `artifacts/unity/io.dregg.vmb.face-0.2.0.zip`。
+在仓库根目录运行 `./integrations/unity/Build.ps1`。脚本从 `package.json` 读取包名和版本，生成 `artifacts/unity/io.dregg.vmb.face-0.2.1.zip`。
 
 将压缩包解压到 Unity 工程的 `Packages/io.dregg.vmb.face/`，确认 `package.json` 直接位于该目录。若该目录是开发用的目录联接，请勿覆盖。具体操作见[自动导出和手动烘焙说明](io.dregg.vmb.face/README.md)。

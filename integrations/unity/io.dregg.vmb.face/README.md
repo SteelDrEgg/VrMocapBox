@@ -1,6 +1,6 @@
 # VMB Face Profile Exporter
 
-0.2.0 支持普通角色和带 Face Profile 的角色。直接导出时，根节点没有启用 **VMB FT Exporter** 组件就不生成 Profile 或载体，角色可独立加载。需要面捕时在 **FT Profile** 区域添加或编辑组件。新导出的 v2 配置需要 Warudo 插件 0.2.0，接收器在 **Profile Status** 显示绑定结果。
+0.2.1 支持普通角色和带 Face Profile 的角色。直接导出时，根节点没有启用 **VMB FT Exporter** 组件就不生成 Profile 或载体，角色可独立加载。需要面捕时在 **FT Profile** 区域添加或编辑组件。新导出的 v2 配置需要 Warudo 插件 0.2.0，接收器在 **Profile Status** 显示绑定结果。
 
 ## Warudo Exporter
 
