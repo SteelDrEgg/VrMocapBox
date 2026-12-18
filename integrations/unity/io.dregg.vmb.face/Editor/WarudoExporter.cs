@@ -275,7 +275,7 @@ namespace VrMocapBox.Integrations
             var component = avatar.GetComponent<VmbFaceTracking>();
             using (new EditorGUILayout.HorizontalScope())
             {
-                EditorGUILayout.PrefixLabel("Face tracking");
+                EditorGUILayout.PrefixLabel(new GUIContent("FT Profile", "Face Tracking Profile"));
                 GUILayout.Label(!component ? "None" : component.enabled ? component.Mode.ToString() : "Disabled");
                 using (new EditorGUI.DisabledScope(EditorApplication.isCompiling || EditorApplication.isPlayingOrWillChangePlaymode))
                 {
