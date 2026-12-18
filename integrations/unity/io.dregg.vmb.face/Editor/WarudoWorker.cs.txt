@@ -173,10 +173,58 @@ public static class VmbWarudoWorker
             }
             if (json != null) ValidateProfile(a);
             FixHelpers(a);
+            NormalizeHumanoid(a);
             PrefabUtility.SaveAsPrefabAsset(root, Mod + "/Character.prefab", out var saved);
             if (!saved) throw new IOException("Cannot save character.");
         }
         finally { Object.DestroyImmediate(root); }
+    }
+
+    // Warudo normalizes the entire hierarchy when it finds a rotated humanoid
+    // bone. That changes the axes of secondary bones without converting their FX
+    // curves. Normalize just the humanoid here, keeping the original skin frames.
+    static void NormalizeHumanoid(Animator animator)
+    {
+        var root = animator.transform;
+        var human = Enumerable.Range(0, (int)HumanBodyBones.LastBone)
+            .Select(i => animator.GetBoneTransform((HumanBodyBones)i)).Where(t => t).ToArray();
+        if (!human.Any(t => Quaternion.Angle(t.localRotation, Quaternion.identity) > 0.01f)) return;
+        var description = animator.avatar.humanDescription;
+        var hierarchy = root.GetComponentsInChildren<Transform>(true);
+        var skin = new System.Collections.Generic.Dictionary<Transform, Transform>();
+        foreach (var bone in hierarchy.Where(human.Contains))
+        {
+            var rotation = bone.localRotation;
+            if (rotation == Quaternion.identity) continue;
+            var children = bone.Cast<Transform>().ToArray();
+            bone.localRotation = Quaternion.identity;
+            foreach (var child in children)
+            {
+                child.localPosition = rotation * child.localPosition;
+                child.localRotation = rotation * child.localRotation;
+            }
+            var frame = new GameObject(bone.name + "_VmbSkin").transform;
+            frame.SetParent(bone, false);
+            frame.localRotation = rotation;
+            skin.Add(bone, frame);
+        }
+        foreach (var renderer in root.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+        {
+            Transform Map(Transform bone) => bone && skin.TryGetValue(bone, out var frame) ? frame : bone;
+            renderer.bones = renderer.bones.Select(Map).ToArray();
+            renderer.rootBone = Map(renderer.rootBone);
+        }
+        description.skeleton = hierarchy.Where(t => t == root || human.Any(h => h.IsChildOf(t)))
+            .Select(t => new SkeletonBone { name = t.name, position = t.localPosition,
+                rotation = t.localRotation, scale = t.localScale }).ToArray();
+        var avatar = AvatarBuilder.BuildHumanAvatar(animator.gameObject, description);
+        if (!avatar || !avatar.isValid || !avatar.isHuman)
+            throw new IOException("Could not build normalized humanoid avatar.");
+        AssetDatabase.CreateAsset(avatar, Mod + "/Humanoid.asset");
+        var serialized = new SerializedObject(animator);
+        serialized.FindProperty("m_Avatar").objectReferenceValue = avatar;
+        serialized.ApplyModifiedPropertiesWithoutUndo();
+        Debug.Log($"[VMB] Normalized humanoid with {skin.Count} skin frames.");
     }
 
     static void ValidateProfile(Animator animator)
