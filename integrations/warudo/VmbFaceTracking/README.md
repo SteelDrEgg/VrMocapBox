@@ -6,6 +6,14 @@
 
 关闭 Warudo，备份场景。若已安装开发版，将 `Playground/VmbFaceTracking.cs` 移出 Playground。将 `VmbFaceTracking.warudo` 放入 Warudo 数据目录的 `Plugins`，重启后添加 VMB Face Tracking。插件和 Asset 沿用原 ID，两版不能同时安装。开发版的 UDP Probe 测试节点不随包发布。已有 `VmbFaceTracking/*.json` 可继续使用。
 
+### 输入校准（0.2.0）
+
+在 **Input Mappings** 添加需要调整的 UE 参数，打开 **Enable Input Mapping**。每项可独立关闭，配置随场景保存。**Raw → Mapped** 显示镜像前的原值和校准结果，缺少输入时显示「—」。**Monitor UE Values** 始终显示原值。
+
+- 例如张嘴时 JawOpen 最大只到 0.7，可把 Source Max 设为 0.7，保留 Target Max 为 1。输入 0.35 就会输出 0.5，超过 0.7 时输出 1。
+- 视线和归一化瞳孔可分别调整中心两侧的范围。正视时将当前读数填入 Source Center，Target Center 保持 0。Source Min 必须小于中心，Source Max 必须大于中心。视线端点允许超过 ±1。毫米单位的瞳孔直径不参与映射。
+- 重复启用同一参数或输入范围无效时，该参数保留原值，预览栏显示原因。校准在 Mirror Tracking 之前执行，Native、VRCFT 与眼骨共用结果。
+
 ### 升级、卸载与重装
 
 从早期测试版迁移时，先退出 Warudo，将 `Plugins/VmbReceiver.warudo` 或 `Playground/VmbReceiver.cs` 移出数据目录，再安装新版。将数据目录下的 `VmbReceiver` 文件夹改名为 `VmbFaceTracking`。若新目录已存在，先备份两边的 JSON，再合并并核对同名文件。

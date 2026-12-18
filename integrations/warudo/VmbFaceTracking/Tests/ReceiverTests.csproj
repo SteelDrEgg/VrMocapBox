@@ -6,6 +6,7 @@
   <ItemGroup>
     <ProjectReference Include="../../../../src/VrMocapBox.Adapters.Vmb/VrMocapBox.Adapters.Vmb.csproj" />
     <Compile Include="../FaceStream.cs" />
+    <Compile Include="../InputMapping.cs" />
     <Compile Include="../../../unity/io.dregg.vmb.face/Editor/Shared/FaceProfile.cs" />
     <Compile Include="../../../unity/io.dregg.vmb.face/Editor/Shared/Vrcft.cs" />
     <Compile Include="../../../unity/io.dregg.vmb.face/Editor/Expression.cs" />

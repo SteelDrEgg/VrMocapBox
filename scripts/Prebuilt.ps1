@@ -31,7 +31,7 @@ function Get-SourceHash($Paths) {
     $lines = foreach ($file in $Paths) { Normalize-Source ([IO.File]::ReadAllText($file)) }
     [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes(($lines -join [char]0))))
 }
-$inputs = foreach ($name in 'VmbFaceTracking.cs','FaceAsset.cs','FaceStream.cs','FaceDriver.cs','VmbFaceTracking.json','BuildReceiver.cs','Build.ps1') { "$warudo/$name" }
+$inputs = foreach ($name in 'VmbFaceTracking.cs','FaceAsset.cs','FaceStream.cs','InputMapping.cs','FaceDriver.cs','VmbFaceTracking.json','BuildReceiver.cs','Build.ps1') { "$warudo/$name" }
 $inputs += $shared
 $inputs += "$package/Editor/Shared/Vrcft.cs"
 $sourceHash = Get-SourceHash $inputs

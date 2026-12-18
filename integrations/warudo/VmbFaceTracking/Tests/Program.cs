@@ -7,6 +7,24 @@ using VrMocapBox.Integrations;
 using VrMocapBox.Osc;
 using VrMocapBox.OscTransport;
 
+Check(InputMapping.Parameters.SetEquals(Enum.GetNames<FaceKey>().Where(k => !k.StartsWith("PupilDiameter"))),
+    "mapping choices");
+var raw = new Dictionary<string, float> { ["JawOpen"] = .35f };
+var mapped = new Dictionary<string, float>(raw);
+Check(InputMapping.Apply(raw, mapped, "JawOpen", .05f, 0, .65f, 0, 0, 1)
+    && Math.Abs(mapped["JawOpen"] - .5f) < 1e-6 && raw["JawOpen"] == .35f, "linear mapping preserves raw");
+Check(InputMapping.Apply(raw, mapped, "EyeLeftX", -1, 0, 1, -1, 0, 1)
+    && !mapped.ContainsKey("EyeLeftX"), "mapping preserves missing input");
+foreach (var (x, y) in new[] { (-2f, -1f), (-.6f, -1f), (-.3f, -.5f), (0f, 0f), (.4f, .5f), (.8f, 1f), (2f, 1f) })
+{
+    raw["EyeLeftX"] = x;
+    Check(InputMapping.Apply(raw, mapped, "EyeLeftX", -.6f, 0, .8f, -1, 0, 1)
+        && Math.Abs(mapped["EyeLeftX"] - y) < 1e-6, "signed mapping " + x);
+}
+raw["EyeLeftX"] = .15f;
+Check(InputMapping.Apply(raw, mapped, "EyeLeftX", -2, .15f, 2, -1, 0, 1)
+    && mapped["EyeLeftX"] == 0, "gaze center");
+Check(!InputMapping.Apply(raw, mapped, "EyeLeftX", 0, 0, 1, -1, 0, 1), "invalid center");
 VrcftTests.Run();
 ProfileTests.Run();
 var stream = new FaceStream();

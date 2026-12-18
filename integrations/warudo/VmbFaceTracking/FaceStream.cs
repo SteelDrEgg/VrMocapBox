@@ -14,7 +14,7 @@ namespace VrMocapBox.Integrations
             frame.ContainsKey("EyeWideLeft") || frame.ContainsKey("EyeWideRight") ||
             frame.ContainsKey("EyeSquintLeft") || frame.ContainsKey("EyeSquintRight");
 
-        private static readonly string[] FaceKeys =
+        internal static readonly string[] FaceKeys =
         {
             "BrowPinchRight", "BrowPinchLeft", "BrowLowererRight", "BrowLowererLeft",
             "BrowInnerUpRight", "BrowInnerUpLeft", "BrowOuterUpRight", "BrowOuterUpLeft",

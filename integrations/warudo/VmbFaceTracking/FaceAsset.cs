@@ -14,6 +14,47 @@ namespace VrMocapBox.Integrations
     using Warudo.Core.Scenes;
     using Warudo.Plugins.Core.Assets.Character;
 
+    public class InputMappingEntry : StructuredData<VmbFaceTrackingAsset>, ICollapsibleStructuredData
+    {
+        [DataInput, Label("Enabled")] public bool ApplyMapping = true;
+        [DataInput, Label("Parameter"), AutoComplete(nameof(Choices), true)] public string Parameter;
+        // Separate minima keep the correct defaults without resetting saved values on load.
+        [DataInput, Label("Source Min"), HiddenIf(nameof(IsSigned))] public float SourceMin;
+        [DataInput, Label("Source Min"), HiddenIf(nameof(IsUnsigned))] public float SignedSourceMin = -1;
+        [DataInput, Label("Source Center"), HiddenIf(nameof(IsUnsigned))] public float SourceCenter;
+        [DataInput, Label("Source Max")] public float SourceMax = 1;
+        [DataInput, Label("Target Min"), HiddenIf(nameof(IsSigned))] public float TargetMin;
+        [DataInput, Label("Target Min"), HiddenIf(nameof(IsUnsigned))] public float SignedTargetMin = -1;
+        [DataInput, Label("Target Center"), HiddenIf(nameof(IsUnsigned))] public float TargetCenter;
+        [DataInput, Label("Target Max")] public float TargetMax = 1;
+        [DataInput, Disabled, Transient, Label("Raw → Mapped")] public string Preview;
+
+        public bool IsSigned() => InputMapping.Signed(Parameter);
+        public bool IsUnsigned() => !IsSigned();
+        public string GetHeader() => string.IsNullOrEmpty(Parameter) ? "Select parameter" : Parameter;
+        public UniTask<AutoCompleteList> Choices() => UniTask.FromResult(AutoCompleteList.Single(
+            InputMapping.Parameters.OrderBy(k => k).Select(k => new AutoCompleteEntry { label = k, value = k })));
+
+        internal void Map(IReadOnlyDictionary<string, float> raw, Dictionary<string, float> output,
+            bool enabled, bool duplicate, bool preview)
+        {
+            string warning = null;
+            if (enabled && ApplyMapping && !string.IsNullOrEmpty(Parameter))
+            {
+                if (duplicate) warning = "Duplicate parameter";
+                else if (!InputMapping.Apply(raw, output, Parameter,
+                    IsSigned() ? SignedSourceMin : SourceMin, SourceCenter, SourceMax,
+                    IsSigned() ? SignedTargetMin : TargetMin, TargetCenter, TargetMax))
+                    warning = "Invalid mapping";
+            }
+            if (!preview) return;
+            string value = Parameter != null && raw.TryGetValue(Parameter, out float x)
+                ? $"{x:G5} → {output[Parameter]:G5}" : "—";
+            if (warning != null) value += " | " + warning;
+            if (Preview != value) SetDataInput(nameof(Preview), value, true);
+        }
+    }
+
     [AssetType(Id = TypeId, Title = "VMB Face Tracking", Category = "VMB")]
     public class VmbFaceTrackingAsset : Asset
     {
@@ -37,6 +78,28 @@ namespace VrMocapBox.Integrations
         [DataInput, Disabled, Transient, Label("Mapping")] public string Binding;
         [DataInput, Label("Monitor UE Values")] public bool Monitor;
         [DataInput, Disabled, Transient, MultilineInput, Label("UE Values")] public string Values;
+
+        [DataInput, Label("Enable Input Mapping")] public bool EnableInputMapping;
+        [DataInput, Label("Input Mappings")] public InputMappingEntry[] Mappings = Array.Empty<InputMappingEntry>();
+
+        private readonly Dictionary<string, float> mapped = new Dictionary<string, float>();
+        private readonly HashSet<string> seen = new HashSet<string>();
+        private readonly HashSet<string> duplicates = new HashSet<string>();
+
+        private IReadOnlyDictionary<string, float> MapInputs(bool preview)
+        {
+            var raw = stream.Values;
+            if (Mappings == null || Mappings.Length == 0 || (!EnableInputMapping && !preview)) return raw;
+            mapped.Clear();
+            foreach (var pair in raw) mapped.Add(pair.Key, pair.Value);
+            seen.Clear();
+            duplicates.Clear();
+            foreach (var item in Mappings)
+                if (item != null && item.ApplyMapping && !seen.Add(item.Parameter)) duplicates.Add(item.Parameter);
+            foreach (var item in Mappings)
+                item?.Map(raw, mapped, EnableInputMapping, duplicates.Contains(item.Parameter), preview);
+            return EnableInputMapping ? mapped : raw;
+        }
 
         private const string Folder = "VmbFaceTracking";
         private static void EnsureFolder()
@@ -150,8 +213,9 @@ namespace VrMocapBox.Integrations
             float now = Time.realtimeSinceStartup;
             Receive(now);
             // Both animation passes consume the same input. Keep the UE monitor raw.
-            if (Mirror) TrackingInputs.Mirror(stream.Values, mirrored);
-            tracking = Mirror ? mirrored : stream.Values;
+            var inputs = MapInputs(now >= refresh);
+            if (Mirror) TrackingInputs.Mirror(inputs, mirrored);
+            tracking = Mirror ? mirrored : inputs;
             var animator = AnimatorOf(Target);
             if (loaded != Profile || Target != previous || !ReferenceEquals(profileAnimator, animator)
                 || (driver != null && !driver.Matches(animator))) ReloadProfile();

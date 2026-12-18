@@ -23,7 +23,7 @@ $name = if ($EmbedProbe) { 'VmbEmbedTest' } else { 'VmbFaceTracking' }
 $mod = "$assets/$name"
 New-Item -ItemType Directory -Force "$mod/Localizations","$assets/Editor" | Out-Null
 Copy-Item "$PSScriptRoot/VmbFaceTracking.json" "$mod/Localizations/"
-$parts = @('VmbFaceTracking.cs','FaceStream.cs','../../unity/io.dregg.vmb.face/Editor/Shared/FaceProfile.cs','../../unity/io.dregg.vmb.face/Editor/Shared/Vrcft.cs','FaceDriver.cs','FaceAsset.cs')
+$parts = @('VmbFaceTracking.cs','FaceStream.cs','InputMapping.cs','../../unity/io.dregg.vmb.face/Editor/Shared/FaceProfile.cs','../../unity/io.dregg.vmb.face/Editor/Shared/Vrcft.cs','FaceDriver.cs','FaceAsset.cs')
 if ($EmbedProbe) { $parts += 'EmbedProbe.cs' }
 foreach ($part in $parts) {
     $source = [IO.File]::ReadAllText("$PSScriptRoot/$part")
