@@ -11,6 +11,8 @@ permissions:
 jobs:
   prepare:
     runs-on: windows-latest
+    outputs:
+      tag_pattern: ${{ steps.release.outputs.tag_pattern }}
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
@@ -20,6 +22,7 @@ jobs:
         with:
           global-json-file: global.json
       - name: Verify components and assemble release
+        id: release
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
@@ -27,6 +30,9 @@ jobs:
           $PSNativeCommandUseErrorActionPreference = $true
           $previous = gh release list --repo $env:GITHUB_REPOSITORY --exclude-drafts --exclude-pre-releases --limit 1 --json tagName --jq '.[0].tagName // empty'
           ./scripts/PrepareRelease.ps1 -Tag $env:GITHUB_REF_NAME -Repository $env:GITHUB_REPOSITORY -PreviousTag "$previous"
+          # Failed release tags must not truncate the changelog.
+          $tags = @($env:GITHUB_REF_NAME, $previous) | Where-Object { $_ } | ForEach-Object { [regex]::Escape($_) }
+          "tag_pattern=^($($tags -join '|'))$" >> $env:GITHUB_OUTPUT
       - uses: actions/upload-artifact@v4
         with:
           name: distribution
@@ -50,6 +56,7 @@ jobs:
           args: --current --strip header
         env:
           OUTPUT: CHANGELOG.md
+          GIT_CLIFF__GIT__TAG_PATTERN: ${{ needs.prepare.outputs.tag_pattern }}
       - uses: actions/download-artifact@v4
         with:
           name: distribution
