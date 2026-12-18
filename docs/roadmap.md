@@ -38,3 +38,7 @@
 - 实现 VRChat 的 OSCQuery（mDNS + HTTP），扮演 VRChat 完成握手，更稳定地从 VRCFT 取数据，不再依赖 VRCFT 现在的启动行为（见 [Adapters.VrChat/VRCFT.md](../src/VrMocapBox.Adapters.VrChat/VRCFT.md) 第 4 节）
 - 追踪器空间对齐校准：把多个来源的追踪器对齐到同一个空间
 - 修改 OpenVR 驱动，让虚拟追踪器能接受速度
+- 在 [Warudo](warudo.md) 中复用 VRChat 表情菜单，让用户无需逐项搭建蓝图就能换装或切换配饰
+  - Unity 导出时将构建后的 `VRCExpressionsMenu` 层级、图标、参数绑定和参数默认值嵌入 `.warudo` 角色文件
+  - 优先在 Warudo 的 Asset 面板中自动生成子菜单、开关、按钮、滑动条和双轴、四轴控件，通过 Animator 参数驱动原有 FX 动画
+  - 单独验证依赖 Parameter Driver 和参数互斥逻辑的菜单项，后续再评估可选的轮盘界面
