@@ -9,10 +9,7 @@ $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 $PSNativeCommandUseErrorActionPreference = $true
 Set-Location (Split-Path $PSScriptRoot)
-function Get-ReleaseNumber([string]$Name) {
-    if ($Name -cnotmatch '^release-(20\d\d)\.(0[1-9]|1[0-2])\.([1-9]\d*)$') { throw "Invalid release tag $Name" }
-    [version]"$($Matches[1]).$($Matches[2]).$($Matches[3])"
-}
+. "$PSScriptRoot/ReleaseTag.ps1"
 $number = Get-ReleaseNumber $Tag
 & "$PSScriptRoot/Prebuilt.ps1"
 $c = (Get-Content release.json -Raw | ConvertFrom-Json).components

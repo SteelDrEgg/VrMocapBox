@@ -138,7 +138,7 @@ dotnet run --project src/VrMocapBox.App -- --screenshots docs/screenshots   # �
 
 ## 发行
 
-GitHub Release 使用 `release-YYYY.MM.N`，月份补零，月内序号从 1 开始。旧 `v*` 标签只用于历史记录。推送合法的新发行标签会**直接公开正式版**。当前流程不处理预发布标签。日常 push 和 PR 运行 [CI](../.github/workflows/ci.yml)，产物带 `-dev`，无需 Unity。
+GitHub Release 推荐使用 `release-YYYY.MM.DD.N`，月、日补零，当日序号从 1 开始。仍支持旧格式 `release-YYYY.MM.N`，月内序号无需补零。两种格式按各段数字比较，例如 `release-2026.12.18` < `release-2026.12.18.1` < `release-2026.12.19.1`。旧 `v*` 标签只用于历史记录。推送合法的新发行标签会**直接公开正式版**。当前流程不处理预发布标签。日常 push 和 PR 运行 [CI](../.github/workflows/ci.yml)，产物带 `-dev`，无需 Unity。
 
 ### 准备组件
 
@@ -166,11 +166,11 @@ $sdk = "$HOME/Warudo/VmbModBuild"
 
 1. 运行 `./scripts/Prebuilt.ps1` 和 `./build.ps1`。确认源码、清单和预构建文件均已提交，主分支 CI 通过。
 2. 用 `git-cliff --unreleased` 预览说明。使用 `fix(warudo): ...`、`feat(unity): ...` 等提交范围区分组件。
-3. 确认目标提交和发行序号后创建标签，例如 `git tag release-2026.12.1`，再执行 `git push origin release-2026.12.1`。等待本次发布结束再推送下一个标签。
+3. 确认目标提交和发行序号后创建标签，例如 `git tag release-2026.12.18.1`，再执行 `git push origin release-2026.12.18.1`。等待本次发布结束再推送下一个标签。
 4. [Release 工作流](../.github/workflows/release.yml) 对比上次正式发行。首次或本体升级时构建正式 ZIP，否则下载上次的 ZIP 并与 GitHub 提供的附件摘要核对 SHA-256。复用失败会中止，避免同版本重新构建。FT 直接使用仓库内的验收文件。检查 GitHub 下载表和四个附件，并检查 Workshop 订阅安装。
 
 仅在本地预览首次发行时，可在正式构建后运行以下命令。输出目录须不存在，示例不会推送标签或发布。
 
 ```powershell
-./scripts/PrepareRelease.ps1 -Tag release-2026.12.1 -Repository SteelDrEgg/VrMocapBox -UseLocalBuild
+./scripts/PrepareRelease.ps1 -Tag release-2026.12.18.1 -Repository SteelDrEgg/VrMocapBox -UseLocalBuild
 ```
