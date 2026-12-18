@@ -41,7 +41,7 @@ VMB FT Exporter 从角色的 VRChat Avatar Descriptor 提取面捕规则，生�
 ## 连接 Warudo
 
 1. 在 [Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3857134932) 订阅插件，或退出 Warudo 后将 [VmbFaceTracking.warudo](../prebuilt/VmbFaceTracking.warudo) 放入 Warudo 数据目录的 `Plugins`。只安装一份。
-2. 打开 Warudo，加载角色，添加 **VMB Face Tracking** 资源，在 **Target Character** 选择角色。无需创建 VMC 蓝图。**Mapping** 显示 `Ready` 和目标数时，绑定成功。`(embedded)` 表示正在使用内嵌配置。
+2. 打开 Warudo，加载角色，添加 **VMB Face Tracking** 资源，在 **Target Character** 选择角色。无需创建 VMC 蓝图。**Profile Status** 显示 `Ready` 和目标数时，绑定成功。`(embedded)` 表示正在使用内嵌配置。
 3. 启用 **Enable Receiver**。在 VrMocapBox 中[配置面捕输入](usage.md#转发面捕)，添加 **VMB 面捕**输出（`vmb-face`），将输入路由到该输出。同机目标为 `127.0.0.1:39590`，跨机请填写 Warudo 所在电脑的局域网地址。接收器监听所有 IPv4 网卡，请在可信网络中使用。
 4. 分别测试张嘴、单眼眨眼和左右视线。需要交换左右时开启 **Mirror Tracking**。保存 Warudo 场景。
 
@@ -56,7 +56,7 @@ VMB FT Exporter 从角色的 VRChat Avatar Descriptor 提取面捕规则，生�
 | 现象 | 检查方法 |
 |---|---|
 | Analyze 显示 `Legacy VRCFT detected. Unsupported.` | 确认模型是否提供原生 FT 版本。传统 VRCFT 模型的参数映射不受支持。VRCFT 仍可作为 VMB 的面捕输入。 |
-| 接收器没有数据 | 核对输出类型、路由和端口，检查是否有其他接收器占用同一端口。开启 **Monitor UE Values** 查看原始输入。 |
-| 有数据但表情不动 | 查看 **Mapping**。导出器保留模型参数默认值。Hash 需要将两个 Float 参数 `EyeTrackingActive`、`LipTrackingActive` 都设为 `1`。核对 FX 控制器、网格路径和形态键名称，检查其他蓝图是否覆盖同一目标。 |
+| 接收器没有数据 | 核对输出类型、路由和端口，检查是否有其他接收器占用同一端口。在 **Input Mapping** 分组添加要检查的参数，查看 **Raw → Mapped**。监看时可以关闭映射。 |
+| 有数据但表情不动 | 查看 **Profile Status**。导出器保留模型参数默认值。Hash 需要将两个 Float 参数 `EyeTrackingActive`、`LipTrackingActive` 都设为 `1`。核对 FX 控制器、网格路径和形态键名称，检查其他蓝图是否覆盖同一目标。 |
 | 眨眼正常但眼球不转 | 将 **Eye Bone Tracking** 从 **Profile** 改为 **On**，确认角色具备 Humanoid 双眼。若视线幅度过大或重复转动，改回 **Profile** 或选择 **Off**。 |
 | 表情和 VRChat 内不同 | 使用模型默认值或已烘焙的校准。Warudo 不运行 VRChat 的交互校准流程，部分权重和重叠规则的计算结果也可能不同。 |

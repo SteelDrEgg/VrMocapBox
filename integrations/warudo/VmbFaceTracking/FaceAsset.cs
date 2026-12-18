@@ -66,21 +66,8 @@ namespace VrMocapBox.Integrations
         [DataInput, Label("Target Character")] public CharacterAsset Target;
         [DataInput, Label("Mirror Tracking")] public bool Mirror;
         [DataInput, Label("Eye Bone Tracking")] public EyeBoneMode EyeBones = EyeBoneMode.Profile;
+        [DataInput, Disabled, Transient, Label("Profile Status")] public string Binding;
         [DataInput, Label("Face Profile"), AutoComplete(nameof(Profiles), true)] public string Profile;
-
-        [Trigger, Label("Open Profile Folder")]
-        public void OpenProfileFolder()
-        {
-            EnsureFolder();
-            Application.OpenURL(new Uri(Context.PersistentDataManager.GetFullPath(Folder)).AbsoluteUri);
-        }
-
-        [DataInput, Disabled, Transient, Label("Mapping")] public string Binding;
-        [DataInput, Label("Monitor UE Values")] public bool Monitor;
-        [DataInput, Disabled, Transient, MultilineInput, Label("UE Values")] public string Values;
-
-        [DataInput, Label("Enable Input Mapping")] public bool EnableInputMapping;
-        [DataInput, Label("Input Mappings")] public InputMappingEntry[] Mappings = Array.Empty<InputMappingEntry>();
 
         private readonly Dictionary<string, float> mapped = new Dictionary<string, float>();
         private readonly HashSet<string> seen = new HashSet<string>();
@@ -207,12 +194,23 @@ namespace VrMocapBox.Integrations
             return json;
         }
 
+        [Trigger, Label("Open Profile Folder")]
+        public void OpenProfileFolder()
+        {
+            EnsureFolder();
+            Application.OpenURL(new Uri(Context.PersistentDataManager.GetFullPath(Folder)).AbsoluteUri);
+        }
+
+        [Section("Input Mapping")]
+        [DataInput, Label("Enable Input Mapping")] public bool EnableInputMapping;
+        [DataInput, Label("Input Mappings")] public InputMappingEntry[] Mappings = Array.Empty<InputMappingEntry>();
+
         public override void OnUpdate()
         {
             base.OnUpdate();
             float now = Time.realtimeSinceStartup;
             Receive(now);
-            // Both animation passes consume the same input. Keep the UE monitor raw.
+            // Both animation passes consume the same mapped and mirrored input.
             var inputs = MapInputs(now >= refresh);
             if (Mirror) TrackingInputs.Mirror(inputs, mirrored);
             tracking = Mirror ? mirrored : inputs;
@@ -249,10 +247,6 @@ namespace VrMocapBox.Integrations
                 : stream.Frames == 0 ? "Receiver started, waiting for data" : "Stream lost");
             if (Status != status) SetDataInput(nameof(Status), status, true);
             SetDataInput(nameof(Binding), binding + driver?.EyeNote, true);
-            SetDataInput(nameof(Values), Monitor && stream.Live
-                ? $"#{stream.Sequence} | {stream.Values.Count} values | gaps {stream.Gaps}\n" +
-                  string.Join("\n", stream.Values.OrderBy(x => x.Key).Select(x => $"{x.Key} = {x.Value:G6}"))
-                : "", true);
         }
 
         // Run after graph Update, before Unity evaluates the character controller.

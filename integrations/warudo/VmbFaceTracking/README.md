@@ -8,7 +8,7 @@
 
 ### 输入校准（0.2.0）
 
-在 **Input Mappings** 添加需要调整的 UE 参数，打开 **Enable Input Mapping**。每项可独立关闭，配置随场景保存。**Raw → Mapped** 显示镜像前的原值和校准结果，缺少输入时显示「—」。**Monitor UE Values** 始终显示原值。
+在 **Input Mapping** 分组的 **Input Mappings** 列表中添加需要调整的 UE 参数，打开 **Enable Input Mapping**。每项可独立关闭，配置随场景保存。**Raw → Mapped** 显示镜像前的原值和校准结果，缺少输入时显示「—」。只想监看时，保持全局开关关闭即可。
 
 - 例如张嘴时 JawOpen 最大只到 0.7，可把 Source Max 设为 0.7，保留 Target Max 为 1。输入 0.35 就会输出 0.5，超过 0.7 时输出 1。
 - 视线和归一化瞳孔可分别调整中心两侧的范围。正视时将当前读数填入 Source Center，Target Center 保持 0。Source Min 必须小于中心，Source Max 必须大于中心。视线端点允许超过 ±1。毫米单位的瞳孔直径不参与映射。
@@ -52,21 +52,21 @@ $root = 'integrations/warudo/VmbFaceTracking'
 安装脚本将运行时代码合并到 `Playground/VmbFaceTracking.cs`，复制样例到 `VmbFaceTracking/EggSalt.json`，重复安装会更新这两个文件。自定义配置请另存为其他文件名。Playground 会一起重新编译其他脚本。不要同时安装相同 ID 的插件。
 
 1. 在 Warudo 中加载通过 VMB Unity 包导出的角色。添加 **VMB Face Tracking** 资源，已有资源可直接复用。
-2. 在 Target Character 选择角色。内嵌配置自动生效，Mapping 显示 (embedded)。没有内嵌配置时，在 Face Profile 选择与角色匹配的 JSON。点击下方的 Open Profile Folder 可打开配置目录，编辑配置后点击 Reload Profile。配置错误或缺少目标时整份配置暂停驱动，接收和监视仍可用。
+2. 在 Target Character 选择角色。内嵌配置自动生效，Profile Status 显示 (embedded)。没有内嵌配置时，在 Face Profile 选择与角色匹配的 JSON。点击下方的 Open Profile Folder 可打开配置目录，编辑配置后点击 Reload Profile。配置错误或缺少目标时整份配置暂停驱动，接收和监视仍可用。
 3. 开启 Enable Receiver，默认端口 39590。VMB 将面捕输入路由到 `vmb-face` 输出，同机发往 127.0.0.1，跨机发往 Warudo 主机的局域网 IPv4 地址。接收器监听所有 IPv4 网卡，协议没有认证，请仅在可信网络使用。一个端口只配一个发送端。
-4. 顶部提示框只显示当前接收状态。打开 Monitor UE Values 后每 200 ms 刷新序号、条目数、序号跳变次数及本帧存在的键值，包括零和负值。关闭接收或删除资源会释放端口。
+4. 顶部提示框只显示当前接收状态。在 Input Mapping 中选择参数后，Raw → Mapped 每 200 ms 刷新一次。关闭接收或删除资源会释放端口。
 5. 保存自己的场景以保留角色和配置选择。配置文件单独存放，迁移场景时一并复制。
 
 ## 驱动与限制
 
 在 Target Character 下用 **Eye Bone Tracking** 即时切换。Profile 跟随配置，On 额外驱动 Humanoid 双眼，Off 释放接收器对眼骨的控制。三种模式都保留 Animator 参数和形态键。设置随接收器保存，切换角色后仍然生效。
 
-On 优先使用 eyeBones 或 optionalEyeBones。旧配置两者都缺失时采用水平 30°、垂直 25° 的默认限位，Mapping 显示 Eye bones: default limits。缺少 Humanoid 双眼时只跳过眼骨，其他表情继续工作。
+On 优先使用 eyeBones 或 optionalEyeBones。旧配置两者都缺失时采用水平 30°、垂直 25° 的默认限位，Profile Status 显示 Eye bones: default limits。缺少 Humanoid 双眼时只跳过眼骨，其他表情继续工作。
 
 接收器支持 [Unity 自动导出的 Profile v1](../../unity/io.dregg.vmb.face/README.md)。安装脚本保留用户另存的 JSON。
 
 - [协议 v1](../../../docs/vmb-protocol.md) 的 OSC 消息可跨数据报。仅在 Face/End 提交，忽略 Head。首个 Hello 前正常接收，版本错误后等待版本 1。未提交的数据 250 ms 后丢弃。500 ms 无有效标量帧时复位已驱动的目标，收到下一帧自动恢复。
-- 每帧重新计算。缺键不沿用旧值，对线性公式贡献为零。显式零保留在监视列表。协议仅在 End 携带序号，没有每个分片的编号，无法保证识别所有丢失或乱序。不要混发多个来源。
+- 每帧重新计算。缺键不沿用旧值，对线性公式贡献为零。显式零在预览中显示为 0。协议仅在 End 携带序号，没有每个分片的编号，无法保证识别所有丢失或乱序。不要混发多个来源。
 - [样例](Profiles/EggSalt.json) 中每个目标的值为 offset 加各项加权和。offset 默认 0，也是断流中性值。weight 默认 1。direction 默认 0 保留符号，1 或 -1 取对应方向并限制到 0–1。例如 EyeLeftX 为负时用 -1 提取左眼向外。JawLeft 已是独立通道。
 - 无 mesh 的规则写角色 Animator 的 Float。带 mesh 的规则按 Animator 下的相对路径查找 SkinnedMeshRenderer，权重乘 100。使用 OnPostUpdate 写 Animator，OnPostLateUpdate 写形态键。其他后执行的同键驱动仍可能覆盖，请避免重复配置同一目标。
 - 只接管 Animator 已声明的 Bool。视线、闭眼、眯眼或睁大通道激活 `UserEyeTracking`，眉毛、口鼻等非眼部 UE 通道激活 `UserFaceTracking`。显式零有效，只有瞳孔数据时不激活。无对应输入、断流或解除绑定时恢复接管前的值。通道存在仅用于近似可用性，无法判断设备置信度或 VRChat 权限。
